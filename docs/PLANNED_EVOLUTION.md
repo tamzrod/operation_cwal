@@ -7,6 +7,30 @@ Status: PROPOSED — design only; not active execution authority.
 
 The existing framework delegates engineering execution but still requires the owner to prepare Active Work, often by asking another AI to compose technical prompts and transferring those into the repository. This is a human bottleneck. The target is to accept an ordinary natural-language request and have the coding agent produce a repository-grounded, bounded work package itself.
 
+## Bootstrap architecture — AGENTS.md
+
+AGENTS.md shall be the primary bootstrap and lightweight router for the evolved framework. A human should be able to submit an ordinary prompt without memorizing or explicitly invoking internal operation commands. The host agent must load AGENTS.md at session entry (or be configured to do so where native discovery is unavailable).
+
+Proposed bootstrap sequence:
+
+1. Read the applicable project authority rules and reconcile the latest handoff, active-work markers and Git state before creating or promoting new work. Detect unfinished work, blockers and conflicting authority. Never silently overwrite, duplicate, abandon or resume unrelated work.
+2. Classify the prompt: inquiry/discussion/status (read-only), planning request (draft only), implementation request (plan then execute only within granted authority), explicit operation invocation (route to the corresponding directive), or ambiguous/conflicting intent (resolve before mutation).
+3. For new development intent, route to the planning directive: analyze the task, inspect ICC/INDEX.md, zoom in/out through relevant verified map nodes, perform bounded source reads where needed and compose an ordered microtask package.
+4. Check promotion and execution authority. Route authorized CURRENT to operation cwal.md; retain unpromoted proposals separately. Existing authorization rules remain binding until a revised policy is approved.
+5. Update the durable handoff at every significant planning or execution milestone, including routing decisions, discoveries, task composition, verification and blockers. Preserve actual Git checkpoints subject to publication authority.
+
+Keep AGENTS.md small: it defines routing, essential invariants and pointers, not the entire planning or execution procedure. Load only the directive and context necessary for the selected path. Read-only inquiries must not flow into implementation or promote work; they do not authorize repository mutations. Explicit operation commands remain available as shortcuts. Implicit routing is a proposed change requiring owner-approved directive updates; it is not active today.
+
+Responsibility boundaries:
+- AGENTS.md: bootstrap, intent classification, continuity precheck and routing.
+- Planning directive (filename TBD): task analysis and microtask composition.
+- ICC/INDEX.md and BLACK_SHEEP_WALL.md: targeted repository knowledge and authorized map maintenance.
+- operation cwal.md: bounded authorized execution and verification.
+- handoff.md: durable progress and precise next safe action across planning and execution.
+- Git: authoritative implementation and evidence.
+
+Bootstrap acceptance: an ordinary implementation request routes correctly without a handcrafted technical prompt; inquiries remain read-only; unfinished work is detected before new package creation; unrelated directives are not loaded unnecessarily; a fresh session resumes from coherent handoff and Git state without replaying completed work. Validate native AGENTS.md loading or explicit host configuration for each pilot agent.
+
 ## Proposed workflow
 
 1. Check the prompt: capture original intent, explicit constraints, desired outcome and granted authority; distinguish an instruction to implement from a question or discussion.

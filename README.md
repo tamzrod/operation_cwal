@@ -1,5 +1,17 @@
 # Operation CWAL
 
+**Default: Version 2** — intent-driven planning and continuous handoff.
+
+| Version | Workflow | Select |
+|---|---|---|
+| [V1](versions/v1/README.md) | Original explicit operations, human-promoted tasks | `use CWAL v1` |
+| [V2](versions/v2/README.md) | Ordinary prompts, progressive microtasks, bounded delegation | `use CWAL v2` (default) |
+
+Start with [AGENTS.md](AGENTS.md). Version selection is an agent instruction, not an executable CLI command. Existing unfinished packages pin their version; no implicit migration. V1 is an unchanged snapshot of commit 2dd8d3666979a9c6fea16db1225fb2daa6ac5c2e. Root legacy directives and templates are retained for compatibility, but the selector uses version-owned files only. When adopting, copy root selector and both bundles; preserve project safety rules. V2 runtime state is separate from V1.
+
+V2 is active as the default specification, not a tested automation runner. Runtime validation remains pending; see [V2 README](versions/v2/README.md). The [original evolution plan](docs/PLANNED_EVOLUTION.md) is historical design context.
+
+
 A model-agnostic framework for reliable AI-assisted engineering with bounded context, human authority and restart-safe Git checkpoints.
 
 - OPERATION CWAL: execute a human-promoted work package.
@@ -10,7 +22,7 @@ A model-agnostic framework for reliable AI-assisted engineering with bounded con
 
 Full visibility does not require full context consumption. Zoom navigates; delta maintains; reveal only necessary unmapped territory. Git is authoritative; ICC is a cache.
 
-Start with AGENTS.md. Adopt the templates in a target repository and establish project-specific safety and authority rules. This initial framework is a documentation specification, not an installed agent runner or automatic context limiter. See docs/VALIDATION.md for outstanding verification.
+The framework remains model-agnostic and documentation-driven. See the version-specific instructions for adoption and verification.
 
 ## Acknowledgments — StarCraft
 

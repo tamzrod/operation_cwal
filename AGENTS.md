@@ -1,9 +1,7 @@
-# Operation router
+# Operation CWAL — version bootstrap
 
-Read only the directive relevant to the explicit invocation:
-- OPERATION CWAL: operation cwal.md
-- BLACK SHEEP WALL: BLACK_SHEEP_WALL.md
-- THE GATHERING: the gathering.md
-- THERE IS NO COW LEVEL: there is no cow level.md
+Default: **V2**. Explicit user selection `use CWAL v1` or `use CWAL v2` overrides the default for the session/package. A selection alone is not permission to implement. Unsupported or conflicting selections: stop and clarify. An existing unfinished package pins its version: resume that version unless the user authorizes a deliberate migration; never mix rules or overwrite unfinished work. Check relevant state before mutation or resume; ordinary read-only questions need no full state reconciliation. If both versions have unfinished work, resolve which package is intended before mutation.
 
-Human approval owns scope, roles and promotion. Git source owns facts. ICC never grants authority. No operation implicitly authorizes another. Never infer task assignment from numbering. Do not read queued task bodies, archives or unrelated source. Project-specific safety rules constrain every operation. Report actual evidence and stop on unresolved authority or safety conflicts.
+Load only the selected router: [V1](versions/v1/AGENTS.md) or [V2](versions/v2/ROUTER.md). Resolve version-owned directives and templates within the selected version directory, not by searching for similarly named root files. For V1, existing target-repository runtime paths in its directives remain relative to the target repository root. V2 uses workflow/v2/ and the target ICC map. Project safety and explicit human restrictions always apply. Version selection changes workflow, not permissions. No automatic migration. Report selected version when initiating or resuming work.
+
+When adopting in another repository, copy this selector and both version bundles, preserve the target project's authority rules, and configure host discovery of root AGENTS.md if necessary. This is an instruction framework, not a runtime enforcement engine.

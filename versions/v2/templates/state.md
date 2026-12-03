@@ -11,5 +11,6 @@ Checkpoint ID: 0
 Failed task attempt count: 0
 Per-task failed attempt counts / attempt IDs: NONE
 Split lineage / dispositions: NONE
-Split trigger: 1 unsuccessful completed attempt
+Failure threshold (per task, owner configurable): 3
+Threshold authorization / change reference: DEFAULT
 Maximum split depth: 3

@@ -4,6 +4,10 @@ Read STATE.md; verify pinned version, package, actual checkout, CURRENT, assigne
 
 After every significant milestone, update handoff and checkpoint via STATE.md. Record affected ICC source dependencies; do not certify stale nodes. Map maintenance only under authorized MAP.md operation. Before context exhaustion checkpoint and stop/resume fresh; never assume automatic compaction.
 
-On acceptance, archive task/evidence and coherently advance state; elaborate next queued objective via PLAN.md only within original bounded authority. Stop at independent role boundary or real blocker; keep CURRENT and precise next action. At queue end mark WORK_PACKAGE_READY, not merge/release/deployment approval. Separate publication authority required, non-force only, verify remote SHA.
+On acceptance, archive task/evidence and coherently advance state; elaborate next queued objective via PLAN.md only within original bounded authority. Stop at independent role boundary or real blocker; keep CURRENT and precise next action. Apply failure accounting and decomposition below before retrying an unfinished task. At queue end mark WORK_PACKAGE_READY, not merge/release/deployment approval. Separate publication authority required, non-force only, verify remote SHA.
 
 Context discipline: ask what missing fact each read resolves; prefer index, semantic node, symbols, ranges, diffs and bounded test summaries. Redirect verbose output to evidence, preserve actual exit status, avoid full logs/binaries. No fixed arbitrary depth or compulsory whole-repo reads.
+
+## Failed task attempt → split
+
+Assign a unique attempt ID at the start of each bounded attempt. If unable to finish, preserve partial changes and actual evidence, close the attempt as unsuccessful and increment the persistent counters in STATE.md exactly once. Update handoff immediately. Do not blindly retry the unchanged task. Route to PLAN.md failure decomposition at the default threshold of one failure; only resume implementation after new CURRENT and checkpoint validation. A real blocker may allow independently useful in-scope diagnostic work only if it genuinely reduces the problem and does not bypass a dependency or role gate; otherwise BLOCKED. Ordinary restart with actionable continuation is not a failure. Never hide failed tests or claim parent acceptance merely because children were created.

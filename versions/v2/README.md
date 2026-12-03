@@ -1,3 +1,5 @@
 # Operation CWAL Version 2
 
 Default instruction framework from 2026-12-04. Start at root AGENTS.md, then ROUTER.md. V2 is intent-driven, progressively planned, with one authoritative state and continuous significant-progress handoff. Copy templates into target workflow/v2/ only when initializing authorized work; do not migrate V1 state implicitly. Target ICC map may be reused only under verified provenance and compatible format. This is a documentation-level implementation; host routing, crash recovery, role separation and real workload benchmarks remain NOT_RUN. No executable validator or automatic runtime enforcement is provided yet. See historical docs/PLANNED_EVOLUTION.md for design origin.
+
+V2 also maintains persistent package and per-task failure counters. One unsuccessful completed attempt triggers smaller-task decomposition where feasible, with original acceptance preserved, bounded split depth and continuous handoff. External or indivisible blockers stop safely. This is directive-level behavior; failure/split/resume scenarios have not been runtime tested.

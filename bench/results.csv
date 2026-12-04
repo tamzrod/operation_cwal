@@ -1,0 +1,1 @@
+run_id,arm,task,model,agent_version,seed_sha,setup_seconds,human_prep_seconds,human_interventions,wall_seconds,input_tokens,output_tokens,peak_context_tokens,source_reads,repeated_reads,test_runs,failed_attempts,splits,missing_handoffs,recovery_seconds,acceptance_pass,acceptance_total,regressions,scope_violations,status,notes

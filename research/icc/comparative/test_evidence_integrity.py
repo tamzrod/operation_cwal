@@ -181,7 +181,65 @@ def main():
             "observations-absent-everywhere-rejected",
             lambda: harness.require_submission(run, str(ap))))
 
-        # 12. Scoring rules unchanged: truth/stale_map still deterministic.
+        # 12. Slice 2: submission_problems reports a fresh run as incomplete.
+        run = make_run(tmp, "r12")
+        problems = harness.submission_problems(run)
+        results.append(("submission-fresh-incomplete",
+                        len(problems) == 3, json.dumps(sorted(problems))))
+
+        # 13. Slice 2: a complete packet reports no problems.
+        run = make_run(tmp, "r13")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        write_answer(run, COMPLETE, name="answer-stale.json")
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        problems = harness.submission_problems(run)
+        results.append(("submission-complete-clean", not problems, json.dumps(problems)))
+
+        # 14. Slice 2: an answer edited after its receipt is reported.
+        run = make_run(tmp, "r14")
+        ap = write_answer(run, COMPLETE, name="answer-initial.json")
+        write_answer(run, COMPLETE, name="answer-stale.json")
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        harness.require_submission(run, str(ap))  # records the receipt
+        ap.write_text(json.dumps(dict(COMPLETE, retry=999)), encoding="utf-8")
+        problems = harness.submission_problems(run)
+        results.append(("submission-tampered-answer-reported",
+                        any("modified after submission" in p for p in problems),
+                        json.dumps(problems)))
+
+        # 15. Slice 2: sealing then editing sealed evidence is detected by validate.
+        run = make_run(tmp, "r15")
+        ap = write_answer(run, COMPLETE, name="answer-initial.json")
+        write_answer(run, COMPLETE, name="answer-stale.json")
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        harness.seal_packet(run)
+        results.append(("seal-clean-before-tamper",
+                        not harness.packet_problems_from_manifest(run), "sealed"))
+        ap.write_text(json.dumps(dict(COMPLETE, retry=999)), encoding="utf-8")
+        problems = harness.packet_problems_from_manifest(run)
+        results.append(("seal-detects-modified-evidence",
+                        any("modified after sealing" in p for p in problems),
+                        json.dumps(problems)))
+
+        # 16. Slice 2: removing sealed evidence is detected.
+        run = make_run(tmp, "r16")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        write_answer(run, COMPLETE, name="answer-stale.json")
+        obs = run / "participant" / "observations.json"
+        obs.write_text("{}", encoding="utf-8")
+        harness.seal_packet(run)
+        obs.unlink()
+        problems = harness.packet_problems_from_manifest(run)
+        results.append(("seal-detects-removed-evidence",
+                        any("removed after sealing" in p for p in problems),
+                        json.dumps(problems)))
+
+        # 17. Slice 2: an unsealed run has no manifest complaints (sealing is optional).
+        run = make_run(tmp, "r17")
+        results.append(("unsealed-run-no-manifest-errors",
+                        harness.packet_problems_from_manifest(run) == [], "no manifest"))
+
+        # 18. Scoring rules unchanged: truth/stale_map still deterministic.
         run = make_run(tmp, f"r{len(results)+100}")
         fixture = run / "fixture"
         for rel, key, val in (

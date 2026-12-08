@@ -40,7 +40,16 @@ recorded in [`operator/EXPECTED.md`](operator/EXPECTED.md) and computed by the c
 
 `harness.py validate <run>` checks: unique node IDs, reciprocal parent/child, connectors target
 existence, node files and declared sources exist, JSON/JSONL well-formedness, INDEX/manifest
-parity, and participant-packet contents. A structural pass never certifies semantic truth.
+parity, participant-packet contents, and any sealed packet manifest. A structural pass never
+certifies semantic truth.
+
+Submission completeness is a separate concern: `harness.py submission <run>` reports whether the
+participant wrote `observations.json` and both answer files, and whether either answer was edited
+after its receipt hash was recorded. It is kept out of `validate` because `validate` is legitimately
+run on a freshly prepared run that has no submission yet. `harness.py seal <run>` records SHA-256
+digests of the submitted evidence in `<run>/packet-manifest.json`, written outside the participant
+packet so the participant cannot rewrite it; `validate` then reports sealed evidence that was
+modified or removed.
 
 ## Scaling beyond this instrument version (planned, not implemented)
 

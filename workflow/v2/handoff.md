@@ -1,6 +1,6 @@
 # V2 latest handoff
 Package reference: ICC-RESEARCH-COMPARATIVE-002
-Checkpoint reference: 23
+Checkpoint reference: 24
 Owner decision: reconstruct ICC-P004 from scratch; prior work unavailable, historical existence UNKNOWN. Authorization and full scope persisted in workflow/v2/tasks/ICC-P004.md. No further approval needed for bounded implementation/publication. ICC-P003 remains paused.
 Significant progress: M1 plan published at 3e7f0c651e4e4d10c8fccb1805f494e9603a8f68. Prior checkpoint 18 preserved in Git at 860f8e3. Owner exclusion of disputed run recorded; primary n=0/36, historical three executions preserved.
 M2 first slice IMPLEMENTED (this checkpoint): submission-before-scoring and answer hash re-verification.
@@ -30,6 +30,32 @@ Unresolved issues: (1) The receipt lives beside the answer in the participant di
 Next exact safe action: Continue M2 slice 2 — require `observations.json` and both answer files in `validate_run`, then add sealed packet manifests. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
 
 Blockers: none for the current slice. Live runner availability still unverified; do not claim live isolation from synthetic tests. No registered cells until human readiness approval.
+
+## M2 slice 2 IMPLEMENTED — checkpoint 24
+
+What changed: submission completeness and sealed packet manifests are now available to the operator. New `submission_problems(run)` plus a `submission` CLI command audit whether the participant wrote `observations.json` and both answer files, and whether either answer was edited after its receipt hash was recorded. New `seal_packet(run)` / `packet_problems_from_manifest(run)` plus a `seal` CLI command record SHA-256 digests of the submitted evidence in `<run>/packet-manifest.json`; `validate_run` now reports sealed evidence that was modified or removed.
+
+Design decision, and why it differs from the task's literal wording: the task said to require observations and both answers *in `validate_run`*. Implementing that literally broke the documented contract — `DESIGN.md` defines `validate` as a **structural** check (graph, paths, JSON, index parity), and `SMOKE.md` records "validate mapped arm C → valid, no errors" on freshly prepared runs that have no submission yet. Folding submission completeness in made every prepared-but-unanswered run invalid and turned smoke red (`validate-C`, `validate-A-no-map`). Submission state is therefore a separate, explicit audit command rather than a structural-validation failure, which preserves the documented contract while still giving the operator the required check. Sealing *is* folded into `validate` because a manifest only exists once an operator has sealed, so it cannot invalidate an unsubmitted run.
+
+The manifest is written at `<run>/packet-manifest.json`, **outside** the participant packet, so a participant with write access to its own packet cannot rewrite the digests. This partially addresses unresolved issue (1) from checkpoint 23 but does not fully close it: the manifest is still local and unsigned, so durable independently verifiable bundles remain for a later slice.
+
+Test results / evidence / provenance:
+- `py_compile` on harness.py and test_evidence_integrity.py — exit 0. VERIFIED.
+- `test_evidence_integrity.py` — 21/21 probes PASS, exit 0 (was 14/14; seven new slice-2 probes: fresh-incomplete, complete-clean, tampered-answer-reported, seal-clean-before-tamper, seal-detects-modified, seal-detects-removed, unsealed-no-manifest-errors). VERIFIED (synthetic; instrument self-test only).
+- `harness.py smoke` — `SMOKE PASS`, exit 0, unchanged from the checkpoint 21/23 baseline. VERIFIED.
+- End-to-end on a disposable prepared arm-C run under a temporary root: `submission` on a fresh run exits 1 listing all three missing files; after writing the complete packet it exits 0 with no problems; `seal` writes the manifest and `validate` reports `valid: true`; editing `answer-initial.json` afterwards makes `validate` exit 1 with "sealed evidence modified after sealing"; deleting sealed `observations.json` adds "sealed evidence removed after sealing". Run deleted afterwards; no registered cell executed, no registered run touched. VERIFIED.
+- Scoring rules untouched: diff review shows no change to `truth`, `stale_map`, `mutate`, `SOURCES`, `build_map` or the `ok = phase_ok and actual == expected` rule. VERIFIED.
+- Source fingerprints after slice 2: `harness.py` SHA-256 `2992bc832cea587927edf7ac1ac7b75831a4f14520c975d1d9406439ab670db8`; `test_evidence_integrity.py` SHA-256 `b02100aba5cdff907f26fdf6361b02a2459abc56e1592b19881b6429488238e6`.
+- Documentation updated to match: `DESIGN.md` (structural vs submission separation, sealing), `operator/README.md` (steps 6 and the new commands), `README.md` (command list). VERIFIED by readback.
+- Environment: Python 3.14.4, Linux, single worktree `/home/sysadmin/apps/icc-opencode-test`, branch `proposal/icc-validation-and-utilization`.
+
+Failure accounting: no bounded attempt failed. Two in-scope implementation defects were found and repaired within the same M2 attempt A1 (a misplaced `elif` causing a SyntaxError, and the `validate_run` contract break caught by smoke), so per STATE.md neither increments the failure counters; ICC-P004 remains 0 failed attempts.
+
+Decisions and rationale: keeping submission auditing separate from structural validation preserves an existing documented contract that other records depend on, rather than silently redefining `validate`. Sealing outside the packet is what makes the manifest meaningful against a participant with packet write access.
+
+Unresolved issues: (1) The receipt and the manifest are both local and unsigned; a participant or operator with filesystem write access can still rewrite them. Durable independently verifiable evidence bundles remain for a later M2 slice. (2) Live runner availability unverified; no claim of real isolation from synthetic tests. (3) Owner negative tests only partially addressed — unauthorized access and session reuse remain unimplemented (M3/M5). (4) Raw evidence remains gitignored, blocking E3. (5) No independent human review.
+
+Next exact safe action: Continue M2 slice 3 — durable independently verifiable evidence bundles. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
 
 ## M2 slice 1 defect found and repaired — checkpoint 23
 

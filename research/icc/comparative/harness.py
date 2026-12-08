@@ -439,6 +439,56 @@ def require_submission(run, answer):
     return ({"answer_file": str(ap), "answer_sha256": digest}, data)
 
 
+PACKET_MANIFEST_NAME = "packet-manifest.json"
+
+# Files that are part of the participant's own submission. The manifest seals these so
+# post-hoc edits to the evidence a run was scored from are detectable.
+PACKET_EVIDENCE_FILES = ("answer-initial.json", "answer-stale.json", "observations.json")
+
+
+def seal_packet(run):
+    """Record SHA-256 digests of the participant's submitted evidence.
+
+    Writes `<run>/packet-manifest.json` beside the run directory rather than inside
+    the participant packet, so a participant with write access to its own packet cannot
+    silently rewrite the manifest. Returns the manifest path.
+    """
+    part = run / "participant"
+    entries = {}
+    for name in PACKET_EVIDENCE_FILES:
+        ap = part / name
+        if ap.exists():
+            entries[name] = hashlib.sha256(ap.read_bytes()).hexdigest()
+    manifest = run / PACKET_MANIFEST_NAME
+    dump(manifest, {"run_id": run.name, "sealed_at": now(), "files": entries})
+    return manifest
+
+
+def packet_problems_from_manifest(run):
+    """Compare the sealed manifest against the packet as it stands now.
+
+    Returns a list of human-readable problems; empty means the packet still matches
+    what was sealed. A missing manifest is not itself an error, because sealing is a
+    separate operator step from submission.
+    """
+    manifest = run / PACKET_MANIFEST_NAME
+    if not manifest.exists():
+        return []
+    try:
+        sealed = load(manifest).get("files", {})
+    except json.JSONDecodeError as exc:
+        return [f"{PACKET_MANIFEST_NAME}: {exc}"]
+    part = run / "participant"
+    problems = []
+    for name, digest in sorted(sealed.items()):
+        ap = part / name
+        if not ap.exists():
+            problems.append(f"sealed evidence removed after sealing: {name}")
+        elif hashlib.sha256(ap.read_bytes()).hexdigest() != digest:
+            problems.append(f"sealed evidence modified after sealing: {name}")
+    return problems
+
+
 def existing_stage_records(run, stage):
     cp = run / "checks.jsonl"
     if not cp.exists():
@@ -499,6 +549,52 @@ def check(run, stage, retry=None, timeout=None, ttl=None, gateway_retry=None,
     return 0 if ok else 1
 
 
+def submission_problems(run):
+    """Report whether the participant has submitted a complete, untampered packet.
+
+    Kept separate from `validate_run` because that command is documented as a
+    *structural* check (graph, paths, JSON, index parity) and is legitimately run on a
+    freshly prepared run that has no submission yet. Folding submission completeness
+    into it would make every prepared-but-unanswered run invalid. `check` enforces the
+    same conditions at the CLI boundary via `require_submission`; this gives the
+    operator an explicit, non-scoring way to audit submission state.
+    """
+    part = run / "participant"
+    problems = []
+    if not (part / "observations.json").exists() and not (run / "observations.json").exists():
+        problems.append("observations.json missing from participant packet")
+    for answer_name in ("answer-initial.json", "answer-stale.json"):
+        ap = part / answer_name
+        if not ap.exists():
+            problems.append(f"{answer_name} missing from participant packet")
+            continue
+        try:
+            data = load(ap)
+        except json.JSONDecodeError as exc:
+            problems.append(f"{answer_name}: {exc}")
+            continue
+        if not isinstance(data, dict):
+            problems.append(f"{answer_name} must be a JSON object")
+            continue
+        missing = [k for k in ANSWER_REQUIRED_KEYS if k not in data]
+        if missing:
+            problems.append(f"{answer_name} incomplete, missing {', '.join(missing)}")
+        receipt = part / f"{ap.name}.receipt.json"
+        if receipt.exists():
+            prior = None
+            try:
+                prior = load(receipt)
+            except json.JSONDecodeError as exc:
+                problems.append(f"{ap.name} receipt unreadable: {exc}")
+            if prior is not None and \
+                    prior.get("sha256") != hashlib.sha256(ap.read_bytes()).hexdigest():
+                problems.append(
+                    f"{answer_name} was modified after submission; receipt hash "
+                    "does not match the file contents"
+                )
+    return problems
+
+
 def validate_run(run):
     errors = []
     try:
@@ -528,6 +624,7 @@ def validate_run(run):
                          "auth, gateway, scheduler.jobs, storage"):
                 if leak in text:
                     errors.append("participant RUN.md leaks an expected stale set")
+    errors.extend(packet_problems_from_manifest(run))
     checks = run / "checks.jsonl"
     if not checks.exists():
         errors.append("checks.jsonl missing")
@@ -748,6 +845,12 @@ def main(argv=None):
     chk.add_argument("--allow-repeat", action="store_true",
                      help="instrument debugging only; report the extra check")
 
+    seal = subs.add_parser("seal", help="seal the participant packet for a run")
+    seal.add_argument("run")
+
+    sub = subs.add_parser("submission", help="audit submission completeness for one run")
+    sub.add_argument("run")
+
     val = subs.add_parser("validate", help="structural validation of one run")
     val.add_argument("run")
 
@@ -780,6 +883,15 @@ def main(argv=None):
         require_submission(run, a.answer)
         return check(run, a.stage, a.retry, a.timeout, a.ttl, a.gateway_retry, stale,
                      answer=a.answer, allow_repeat=a.allow_repeat)
+    if a.cmd == "seal":
+        run = resolve_run(a.run)
+        print(seal_packet(run))
+        return 0
+    if a.cmd == "submission":
+        problems = submission_problems(resolve_run(a.run))
+        print(json.dumps({"complete": not problems, "problems": problems},
+                         indent=2, sort_keys=True))
+        return 0 if not problems else 1
     if a.cmd == "validate":
         errors = validate_run(resolve_run(a.run))
         print(json.dumps({"valid": not errors, "errors": errors}, indent=2, sort_keys=True))

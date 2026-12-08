@@ -33,10 +33,20 @@ python3 research/icc/comparative/harness.py mutate <run> --scenario unrelated
 python3 research/icc/comparative/harness.py check <run> --stage stale \
     --answer <run>/participant/answer-stale.json
 
-# 6. Operator validates and aggregates
+# 6. Operator audits submission completeness, seals the packet, validates and aggregates
+python3 research/icc/comparative/harness.py submission <run>
+python3 research/icc/comparative/harness.py seal <run>
 python3 research/icc/comparative/harness.py validate <run>
 python3 research/icc/comparative/harness.py summary <study-dir>
 ```
+
+`validate` is a **structural** check (graph, paths, JSON, index parity) and stays valid on a
+freshly prepared run that has no submission yet. Submission completeness is audited separately
+by `submission`, which exits 1 while the packet is incomplete or its answers were edited after
+the receipt was recorded. `seal` writes `<run>/packet-manifest.json` **outside** the participant
+packet, so a participant with write access to its own packet cannot rewrite the manifest; after
+sealing, `validate` reports any sealed evidence that was modified or removed. Sealing is optional
+and an unsealed run produces no manifest complaints.
 
 ## Boundaries and limits
 

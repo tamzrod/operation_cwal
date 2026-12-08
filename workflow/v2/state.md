@@ -4,12 +4,12 @@ Repository: tamzrod/operation_cwal
 Branch: proposal/icc-validation-and-utilization
 Package: CWAL-DEVELOPER-PILOT-001
 Authority / scope: Owner 2026-12-09 authorizes roadmap, enrollment and autonomous release preparation with non-force publication on this branch. Scope: planning/CWAL-V2-DEVELOPER-PILOT-ROADMAP.md and workflow/v2/tasks/CWAL-REL-001.md. No main mutation, PR creation, merge, external project installation, registered experiment, scoring/eligibility change or research readiness approval.
-CURRENT: CWAL-REL-001 — R4 review documentation and claims
-Queued objectives: R5–R6 within authorized roadmap; ICC-P003 suspended, not executable.
+CURRENT: CWAL-REL-001 — R5 independently rerun environment-independent suites from fresh checkout
+Queued objectives: R6 within authorized roadmap; ICC-P003 suspended, not executable.
 Status: TASK_IN_PROGRESS
-Checkpoint ID: 43
+Checkpoint ID: 44
 Failed task attempt count: 0 (new package)
-Per-task failed attempt counts / attempt IDs: CWAL-REL-001: 0; R1 complete at checkpoint 41, R2 complete at checkpoint 42, R3 complete at checkpoint 43.
+Per-task failed attempt counts / attempt IDs: CWAL-REL-001: 0; R1 complete at checkpoint 41, R2 complete at checkpoint 42, R3 complete at checkpoint 43, R4 complete at checkpoint 44.
 Split lineage / dispositions: NONE
 Failure threshold (per task, owner configurable): 3
 Threshold authorization / change reference: DEFAULT
@@ -22,3 +22,5 @@ R1 baseline reconciliation and installation surface inventory COMPLETE (checkpoi
 R2 generalized remote-first router COMPLETE (checkpoint 42): created versions/v2/ROUTER-GENERALIZED.md removing hardcoded research authority and adding explicit handling for target repository states (no upstream, dirty tree, diverged state, unexpected upstream, fetch failure). Generalized authority designation to "target repository's published workflow records". Added target-specific configuration checklist. Preserved all core dispatch logic, classification rules, and safety constraints. Published at 7545b1506707356ea1c161cc4698f2aeb13a33bd, remote SHA verified matching, non-force push.
 
 R3 install/upgrade manifest COMPLETE (checkpoint 43): created planning/R3-install-upgrade-manifest.md with explicit 25-file installation manifest, documented procedure with pre-checks and post-config, conflict resolution strategies for AGENTS.md/workflow/ICC, dry-run and rollback procedures, and test scenarios covering clean install, upgrade, conflicts, repeated install, no upstream, stale checkout, and resume. Published at 89a1be75e382547594f988ae1d3c8246145442e2, remote SHA verified matching, non-force push.
+
+R4 documentation review COMPLETE (checkpoint 44): created planning/R4-documentation-review.md distinguishing directive-level behavior from runtime enforcement, research harness from installable framework, and planned delta reduction/context scheduling from implemented features. Identified accurate claims (intent-driven routing, state management, failure accounting) versus inaccurate claims (automatic prompt interpretation, runtime enforcement, performance improvements). Provided recommended clarifications for target repository documentation. Published at edd43b15b1693904a61659fb50d80afc4c8053ba, remote SHA verified matching, non-force push.

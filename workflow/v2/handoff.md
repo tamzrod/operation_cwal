@@ -63,3 +63,24 @@ Owner authorized new release preparation roadmap on same branch and armed autono
 **Unresolved issues:** (1) Automated installer script NOT implemented (manual procedure documented only). (2) Automated conflict resolution NOT implemented (manual merge required). (3) Runtime validation NOT performed (directive-level specification only). (4) Real workload benchmarks NOT_RUN. (5) No installation into actual external projects yet (per roadmap scope).
 
 **Next exact safe action:** Proceed to R4 — review documentation and claims; distinguish directive-level behavior from runtime enforcement, research harness from installable framework, planned delta reduction/context scheduling from implemented features. No implementation of new ICC optimization features in this package. Commit and push non-force, verify remote SHA, then continue immediately to R5–R6 under roadmap. No registered runs, no real target install, no PR creation or merge. Stop at independent role/readiness gate or genuine blocker; otherwise continue after every published checkpoint. ICC-P003 paused; ICC-P004 independent review pending.
+
+## R4 COMPLETE — checkpoint 44
+
+**What changed:** Created `planning/R4-documentation-review.md` (218 lines) reviewing documentation and claims to ensure accurate representation of CWAL V2 capabilities. Key findings:
+- **Directive-level vs runtime enforcement:** CWAL V2 is an instruction framework that agents follow, not an automated system with technical enforcement. No executable validator, automatic routing, crash recovery, or role separation enforcement is provided.
+- **Research harness vs installable framework:** The research harness (`research/icc/comparative/`) is separate from the installable framework (25 files in Category A). Research artifacts must NOT be installed into target repositories.
+- **Planned vs implemented features:** Intent-to-Task Compiler, bounded delegation, automatic prompt interpretation are PROPOSED future capabilities, not current behavior. Current framework requires manual task promotion and directive-based execution.
+- **Accurate claims:** Intent-driven routing, state management, failure accounting, documentation-level implementation, NOT_RUN status for runtime validation.
+- **Inaccurate claims to avoid:** Automatic prompt interpretation, runtime enforcement, crash recovery automation, performance improvements before measurement.
+- **Recommended clarifications:** Framework is instructions not enforcement; installation provides directives not automation; runtime validation NOT performed; research experiments do not certify production readiness.
+
+**Evidence:**
+- Published at edd43b15b1693904a61659fb50d80afc4c8053ba, remote SHA verified matching, non-force push.
+- File: planning/R4-documentation-review.md (218 lines)
+- Documents reviewed: versions/v2/README.md, docs/PLANNED_EVOLUTION.md, planning/R1-installation-surface-inventory.md, planning/R3-install-upgrade-manifest.md
+
+**Decisions and rationale:** The review explicitly separates what CWAL V2 is (instruction framework) from what it is not (automated enforcement system) to prevent overstated claims in target repository documentation. Accurate vs inaccurate claims are identified with evidence from source documents. Recommended clarifications provide concrete language for target repositories to avoid misleading representations.
+
+**Unresolved issues:** (1) Independent research review NOT performed (owner action required). (2) Runtime validation NOT performed (directive-level specification only). (3) Real workload benchmarks NOT_RUN. (4) Host routing, crash recovery, role separation NOT tested at runtime. (5) No automated installer or validator provided yet.
+
+**Next exact safe action:** Proceed to R5 — independently rerun environment-independent suites from fresh checkout, inspect code and diff for secrets, scope, evidence and regressions; record actual commands/results and limitations. Use independent verifier where required; do not self-certify. Preserve main planning commit; check integration without destructive reset or force. Do not merge main. No registered experiment. Commit and push non-force, verify remote SHA, then continue immediately to R6 under roadmap. No registered runs, no real target install, no PR creation or merge. Stop at independent role/readiness gate or genuine blocker; otherwise continue after every published checkpoint. ICC-P003 paused; ICC-P004 independent review pending.

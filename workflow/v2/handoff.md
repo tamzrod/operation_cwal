@@ -105,3 +105,38 @@ Owner authorized new release preparation roadmap on same branch and armed autono
 **Unresolved issues:** (1) Runner tests not independently verified due to file absence in fresh checkout — investigate whether file needs to be committed/pushed or intentionally excluded. (2) Live integration tests (M4 slices 1-3) not re-executed per roadmap scope. (3) Runtime validation NOT performed (directive-level specification only). (4) Real workload benchmarks NOT_RUN. (5) Independent human review NOT performed (owner action required).
 
 **Next exact safe action:** Proceed to R6 — prepare pre-install/pre-PR report, exact installable manifest, known limitations, rollback and real-dev pilot test plan; report readiness and stop for owner approval before PR creation, merge, actual target installation or research resumption. If independent verifier unavailable, record blocker at affected gate, complete independent authorized work first. Commit and push non-force, verify remote SHA. This is the final roadmap item; after R6 completion, report WORK_PACKAGE_READY and stop for owner approval. No registered runs, no real target install, no PR creation or merge. Stop at independent role/readiness gate or genuine blocker; otherwise continue after every published checkpoint. ICC-P003 paused; ICC-P004 independent review pending.
+
+## R6 COMPLETE — checkpoint 46
+
+**What changed:** Created `planning/R6-pre-install-report.md` (395 lines) providing the pre-install/pre-PR report and real-dev pilot test plan. Key components:
+- **Exact installable manifest:** 25 required files enumerated with explicit exclusions for research artifacts, workflow state, planning docs, and design docs
+- **Known limitations:** Directive-level specification only (no runtime enforcement), runner tests not independently verified, no runtime validation, real workload benchmarks NOT_RUN, independent human review NOT performed
+- **Rollback procedure:** Git-based restoration and manual cleanup if not committed
+- **Real-dev pilot test plan:** 3 phases — Phase 1 disposable repository testing (1-2 days, no risk), Phase 2 real repository pilot with owner approval (1-2 weeks, low risk), Phase 3 extended pilot for sustained operation (4-6 weeks, metrics collection)
+- **Test scenarios:** Clean installation, installation with existing AGENTS.md, installation with unfinished work, operation CWAL execution, resume from checkpoint, failure accounting and decomposition
+- **Success criteria:** Installation successful, operation stable, checkpoints reliable, no secrets leaked, user feedback positive
+- **Readiness assessment:** All roadmap items R1–R6 complete; owner approval required before PR creation, merge, actual target installation or research resumption
+
+**Evidence:**
+- Published at 3f959b896293a34887a1d948a201403803ceaffc, remote SHA verified matching, non-force push.
+- File: planning/R6-pre-install-report.md (395 lines)
+
+**Decisions and rationale:** The pre-install report explicitly separates what is ready (installation manifest, documented procedures, test plan) from what is not (runtime validation, real workload benchmarks, independent human review). The pilot test plan provides a graduated approach starting with disposable repositories to validate installation without risk, then progressing to real repository pilots with owner approval. Success criteria and metrics are defined to enable objective assessment of pilot results.
+
+**Package status:** WORK_PACKAGE_READY. All roadmap items R1–R6 complete. Owner approval required before PR creation, merge, actual target installation or research resumption.
+
+**Blockers for production use:**
+1. Independent human review NOT performed (owner action required)
+2. Real workload benchmarks NOT_RUN
+3. Runtime validation NOT performed (directive-level specification only)
+4. Runner tests not independently verified from fresh checkout
+
+**Recommended next steps:**
+1. Owner review of this report and approval or request changes
+2. Investigate runner test absence (why `test_runner.py` was absent from fresh checkout)
+3. Disposable repository pilot testing (Phase 1) to validate installation and basic operation
+4. Real repository pilot with owner approval (Phase 2)
+5. Extended pilot for sustained operation (Phase 3)
+6. Production decision based on pilot results
+
+**Final status:** PACKAGE COMPLETE. WORK_PACKAGE_READY. Stop for owner approval. ICC-P003 paused; ICC-P004 independent review pending.

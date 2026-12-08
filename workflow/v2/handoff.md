@@ -251,3 +251,38 @@ Decisions and rationale: enforcing at the scoring boundary rather than only repo
 Unresolved issues: (1) Separation is still detection plus refusal, not enforcement; hard isolation requires a container or packet-only checkout (M4/M6). (2) The bundle is integrity detection, not a cryptographic signature. (3) Live runner availability unverified; no claim of real isolation from synthetic tests. (4) Owner negative tests still outstanding — unauthorized access and session reuse remain unimplemented (M5). (5) Raw evidence remains gitignored, blocking E3. (6) No independent human review. (7) The replay covers the arm-C happy path and the isolation boundary; it does not yet cover arms A/B, the other scenarios, or a participant working from an exported packet in a separate checkout.
 
 Next exact safe action: Continue M3 remaining work — extend the workflow replay to arms A/B and the remaining scenarios, then move to M4 (configurable runner and scoped inference endpoint). Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
+
+## M3 slice 5 started — checkpoint 31 (attempt A1)
+
+Attempt ID: ICC-P004-M3-A1 (continuing). Scope: extend `test_workflow_replay.py` to arms A and B and the remaining mutation scenarios, so the replay covers the pre-registered matrix rather than only the arm-C/`relevant` path. Begins from the checkpoint-30 fingerprint (`harness.py` SHA-256 `fa7543a58829c08f6f3f0881785b54cfc152975896b5e28396898f3bd96b2b5d`, published at 045c1cf).
+
+Checkpoint 30 published and verified: remote SHA `045c1cf4e5ccf86b5e84ddb4e3a0acbfff6da986` matches local, non-force push, no divergence.
+
+## M3 slice 5 IMPLEMENTED — replay covers the full pre-registered matrix (checkpoint 31)
+
+What changed: `research/icc/comparative/test_workflow_replay.py` only. `replay()` is parameterized over arm and scenario, and the suite iterates all of `harness.ARMS` × `harness.SCENARIOS`. No harness change; `harness.py` SHA-256 unchanged at `fa7543a58829c08f6f3f0881785b54cfc152975896b5e28396898f3bd96b2b5d`.
+
+The gap this closes: the checkpoint-30 replay covered only arm C with the `relevant` scenario — the one combination exercised by hand when the checkpoint-23 and checkpoint-29 defects were found. A path defect hides in whichever combination nobody ran, so a single-cell replay reproduced exactly that blind spot at a smaller scale. The suite now covers all three arms against all four scenarios.
+
+Result: 19/19 probes PASS (was 8/8; twelve new matrix probes plus the seven retained boundary and regression probes). Every arm/scenario combination completes 10/10 steps and scores both stages, so no combination of the pre-registered matrix breaks the documented flow.
+
+Two defects found by the expansion and repaired within this same attempt, both in the test file:
+1. Probe 2 read its run from the loop variable `root`, which after parameterization pointed at whichever matrix cell ran last rather than a known run. Made self-contained with its own root.
+2. Probe 3 reused the directory name `root2` that probe 2 now owned, so the two probes would have collided. Renamed to `root-legacy-obs`.
+
+Test results / evidence / provenance:
+- `py_compile` on test_workflow_replay.py — exit 0. VERIFIED.
+- `test_workflow_replay.py` — 19/19 probes PASS, exit 0 (was 8/8). VERIFIED (synthetic; instrument self-test only).
+- `test_evidence_integrity.py` — 50/50 probes PASS, exit 0, unchanged. VERIFIED.
+- `harness.py smoke --keep` — `SMOKE PASS`, exit 0, unchanged from the checkpoint 21/23/24/26/27/28/29/30 baseline. VERIFIED.
+- Scoring rules untouched: no change to harness.py at all this slice; the diff is confined to the test file. VERIFIED by `git status`.
+- Source fingerprints after M3 slice 5: `harness.py` SHA-256 `fa7543a58829c08f6f3f0881785b54cfc152975896b5e28396898f3bd96b2b5d` (unchanged); `test_workflow_replay.py` SHA-256 `c7a376eb15abc08fc58533739073c22c581e9796e519e6f9930baa891faa58fe`.
+- Environment: Python 3.14.4, Linux, single worktree `/home/sysadmin/apps/icc-opencode-test`, branch `proposal/icc-validation-and-utilization`.
+
+Failure accounting: no bounded attempt failed. Both defects were found and repaired within the same M3 attempt A1, so per STATE.md neither increments the failure counters; ICC-P004 remains 0 failed attempts.
+
+Decisions and rationale: iterating `harness.ARMS` and `harness.SCENARIOS` rather than hard-coding a list means the replay automatically covers any arm or scenario added to the pre-registered matrix, instead of silently drifting out of coverage when one is added.
+
+Unresolved issues: (1) Separation is still detection plus refusal, not enforcement; hard isolation requires a container or packet-only checkout (M4/M6). (2) The bundle is integrity detection, not a cryptographic signature. (3) Live runner availability unverified; no claim of real isolation from synthetic tests. (4) Owner negative tests still outstanding — unauthorized access and session reuse remain unimplemented (M5). (5) Raw evidence remains gitignored, blocking E3. (6) No independent human review. (7) The replay synthesizes participant answers from `truth`/`stale_map`, so it validates the workflow plumbing and gate ordering, not a participant's actual reasoning; that is M4/M5 territory and cannot be closed by this suite.
+
+Next exact safe action: M3 remaining work is complete. Move to M4 — configurable runner and scoped inference endpoint, fresh conversation per run, recording session/model/runtime/sampling/context and provenance, with no provider lock-in. Actual LLM integration must be tested; if unavailable mark BLOCKED rather than substituting simulation as live evidence. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.

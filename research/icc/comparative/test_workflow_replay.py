@@ -64,8 +64,13 @@ def observations_payload(run_id):
             "final_disposition": "COMPLETED"}
 
 
-def replay(root, tmp, label):
-    """Drive the documented flow end to end. Returns (ok, detail)."""
+def replay(root, arm="C", scenario="relevant"):
+    """Drive the documented flow end to end. Returns (ok, detail).
+
+    Parameterized over arm and scenario so the replay covers the pre-registered matrix
+    rather than only the arm-C/`relevant` path that was exercised manually when the
+    checkpoint-23 and checkpoint-29 defects were found.
+    """
     steps = []
 
     def step(name, expect_ok, *args):
@@ -75,8 +80,8 @@ def replay(root, tmp, label):
         return code, out
 
     # 1. Prepare a run exactly as the operator runbook describes.
-    code, out = step("prepare", True, "prepare", "replay-study", "--arm", "C",
-                     "--capacity", "reference", "--repeat", "1", "--scenario", "relevant")
+    code, out = step("prepare", True, "prepare", "replay-study", "--arm", arm,
+                     "--capacity", "reference", "--repeat", "1", "--scenario", scenario)
     if code != 0:
         return False, steps
     run = pathlib.Path(out.splitlines()[-1])
@@ -106,7 +111,7 @@ def replay(root, tmp, label):
          "--answer", str(transferred))
 
     # 7. Exactly one controlled mutation.
-    code, out = step("mutate", True, "mutate", str(run), "--scenario", "relevant")
+    code, out = step("mutate", True, "mutate", str(run), "--scenario", scenario)
     if code != 0:
         return False, steps
     applied = json.loads(out)
@@ -156,16 +161,24 @@ def main():
     tmp = tempfile.mkdtemp(prefix="icc-workflow-replay-")
     results = []
     try:
-        # 1. The documented flow completes end to end on a real prepared run.
-        root = pathlib.Path(tmp) / "root"
-        root.mkdir()
-        ok, detail = replay(root, tmp, "documented-flow")
-        results.append(("documented-workflow-completes", ok, detail))
+        # 1. The documented flow completes end to end across the pre-registered matrix.
+        #    Every arm and every scenario must survive the full flow, because a path
+        #    defect hides in whichever combination nobody exercised by hand.
+        for arm in harness.ARMS:
+            for scenario in harness.SCENARIOS:
+                root = pathlib.Path(tmp) / f"root-{arm}-{scenario}"
+                root.mkdir()
+                ok, detail = replay(root, arm=arm, scenario=scenario)
+                results.append((f"documented-workflow-completes[{arm}/{scenario}]",
+                                ok, detail))
 
-        # 2. The scored record carries VERIFIED provenance and the expected values, so
-        #    the replay proves scoring actually happened rather than merely that the
-        #    commands exited 0.
-        run = next(iter(sorted((root / "replay-study").iterdir())), None)
+        # 2. The scored record carries VERIFIED provenance and both stages pass, so the
+        #    replay proves scoring actually happened rather than merely that the commands
+        #    exited 0. Self-contained rather than reusing loop state.
+        root2 = pathlib.Path(tmp) / "root-scored"
+        root2.mkdir()
+        replay(root2, arm="C", scenario="relevant")
+        run = next(iter(sorted((root2 / "replay-study").iterdir())), None)
         if run is None:
             results.append(("scored-record-verified", False, "no run produced"))
         else:
@@ -183,9 +196,9 @@ def main():
         # 3. Regression guard for the checkpoint-23/29 defect class: observations.json
         #    written ONLY at the run root (a location no document specifies) must not be
         #    what makes scoring work. The packet is authoritative.
-        root2 = pathlib.Path(tmp) / "root2"
-        root2.mkdir()
-        code, out = cli(root2, "prepare", "replay-study", "--arm", "C")
+        root_legacy = pathlib.Path(tmp) / "root-legacy-obs"
+        root_legacy.mkdir()
+        code, out = cli(root_legacy, "prepare", "replay-study", "--arm", "C")
         run2 = pathlib.Path(out.splitlines()[-1])
         truth = harness.truth(run2 / "fixture")
         ans = answer_payload("initial", {k: truth[k] for k in harness.ANSWER_REQUIRED_KEYS},
@@ -195,11 +208,11 @@ def main():
         # Observations at the run root only — the legacy fallback, not the documented path.
         (run2 / "observations.json").write_text(
             json.dumps(observations_payload(run2.name)), encoding="utf-8")
-        code, out = cli(root2, "transfer", str(run2), "--from",
+        code, out = cli(root_legacy, "transfer", str(run2), "--from",
                         str(run2 / "participant" / "answer-initial.json"),
                         "--stage", "initial")
         transferred = pathlib.Path(out.splitlines()[-1])
-        code, out = cli(root2, "check", str(run2), "--stage", "initial",
+        code, out = cli(root_legacy, "check", str(run2), "--stage", "initial",
                         "--answer", str(transferred))
         results.append(("packet-observations-authoritative", code == 0,
                         f"exit {code}" + (f": {out[:110]}" if code else "")))

@@ -7,7 +7,7 @@ Authority / scope: Owner 2026-12-08 authorizes ICC-P004 reconstruction, autonomo
 CURRENT: ICC-P004 (workflow/v2/tasks/ICC-P004.md) — M2 evidence integrity, slice 1 done; slice 2 next
 Queued objectives: ICC-P003 paused, not executable until separate human readiness approval; no automatic promotion.
 Status: TASK_IN_PROGRESS
-Checkpoint ID: 21
+Checkpoint ID: 22
 Failed task attempt count: 0 (package)
 Per-task failed attempt counts / attempt IDs: ICC-P002: 0 (A1 PASS archived); ICC-P003: 0 failed (three historical functional executions, not eligible); ICC-MAINT-002: 0 (archived PASS); ICC-P004: 0, M1 plan published, M2 attempt A1 in progress — slice 1 implemented and tested at checkpoint 21, no failed bounded attempt. Pre-activation baseline diagnostic repeat-guard abort resolved by fetch; not a completed P004 attempt.
 Split lineage / dispositions: NONE; historical archive unchanged.
@@ -19,3 +19,5 @@ Eligibility criteria / amendment: AMENDMENT-001 E1–E5 unchanged; future infras
 Continuation: operation cwal synchronizes trusted upstream before reading CURRENT under proposal V2 router; clean fast-forward is routine, not an authority conflict. Update handoff and state after EVERY significant milestone; publish actual artifacts with checkpoint and verify remote SHA. Reconcile interruptions under STATE.md. No repeated approval for authorized scope. Stop at genuine blocker or readiness gate.
 M2 slice 1 evidence (checkpoint 21): `require_submission` gate in harness.py at the CLI boundary; receipt-based SHA-256 re-verification; synthetic suite 11/11 PASS; smoke unchanged 15/15 SMOKE PASS; scoring rules untouched. harness.py SHA-256 9c7727bc9338fb83a3cada02aa9fb35a148291b08ec03857564e0400a6eaef6a (baseline 3fd4a9a7228825a4c36dfe8d97af77da5abdbe65ec2de56ae8e85c554d652333). No experimental cell executed; no registered run touched.
 Historical package record: ICC-RESEARCH-PILOT-001 closed WORK_PACKAGE_READY at checkpoint 10; package failed attempts 1 (ICC-P001 A1 recorder TypeError; A2 PASS); preserved in archive.
+
+Autonomous execution: ARMED by explicit owner instruction 2026-12-08 (`now arm autonomous operation cwal`). Continue remaining authorized ICC-P004 slices without voluntary stops at successful checkpoints; publish and verify each significant milestone, then continue. Existing failure accounting, context recovery, scope and readiness gate unchanged. No automatic ICC-P003 promotion.

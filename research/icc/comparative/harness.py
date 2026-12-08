@@ -876,6 +876,31 @@ def require_transfer(run, answer, stage):
     return dest
 
 
+def require_isolation(run, allow_unisolated=False):
+    """Refuse to score a run whose operator/participant separation does not hold.
+
+    Returns the isolation problems found (empty when separated). `isolation_problems`
+    only *detects*; this is the half that makes detection binding at the scoring
+    boundary, so an unseparated run cannot be silently counted as isolated evidence.
+
+    Fails closed by default. `--allow-unisolated` is the single explicit override and
+    records the reason in `checks.jsonl`, because a run scored without separation is
+    not comparable with one that had it and must never look identical to it.
+    """
+    problems = isolation_problems(run)
+    if not problems:
+        return []
+    if not allow_unisolated:
+        raise SystemExit(
+            "operator/participant separation does not hold; refusing to score:\n"
+            + "\n".join(f"  - {p}" for p in problems)
+            + "\nExport the packet outside the repository with `export-packet` and run "
+              "the participant there, or pass --allow-unisolated to record this run as "
+              "unisolated (it is then excluded from comparative interpretation)"
+        )
+    return problems
+
+
 def existing_stage_records(run, stage):
     cp = run / "checks.jsonl"
     if not cp.exists():
@@ -890,7 +915,7 @@ def existing_stage_records(run, stage):
 
 
 def check(run, stage, retry=None, timeout=None, ttl=None, gateway_retry=None,
-          stale_nodes=None, answer=None, allow_repeat=False):
+          stale_nodes=None, answer=None, allow_repeat=False, isolation_problems_found=None):
     if existing_stage_records(run, stage) and not allow_repeat:
         raise SystemExit(
             f"stage {stage!r} already checked once; one check per stage. "
@@ -926,10 +951,17 @@ def check(run, stage, retry=None, timeout=None, ttl=None, gateway_retry=None,
     expected = {**exp, "stale_nodes": expected_stale}
     phase_ok = (stage == "stale") == (run / "mutation.json").exists()
     ok = phase_ok and actual == expected
+    # A run scored under an explicit --allow-unisolated override is not comparable with
+    # a separated one, so the override travels with the record rather than living only in
+    # the operator's terminal history.
+    isolation_meta = {}
+    if isolation_problems_found:
+        isolation_meta["isolation"] = "UNISOLATED_OVERRIDE"
+        isolation_meta["isolation_problems"] = list(isolation_problems_found)
     append(run, {"stage": stage, "head": git(p, "rev-parse", "HEAD"),
                  "actual": actual, "expected": expected,
                  "phase_ok": phase_ok, "pass": ok, "provenance": "VERIFIED",
-                 **answer_meta})
+                 **answer_meta, **isolation_meta})
     print(("PASS" if ok else "FAIL"), stage, json.dumps(actual, sort_keys=True))
     if not ok:
         print("expected", json.dumps(expected, sort_keys=True))
@@ -1231,6 +1263,9 @@ def main(argv=None):
     chk.add_argument("--answer", help="participant answer JSON written before the check")
     chk.add_argument("--allow-repeat", action="store_true",
                      help="instrument debugging only; report the extra check")
+    chk.add_argument("--allow-unisolated", action="store_true", dest="allow_unisolated",
+                     help="score despite failed separation; records the run as UNISOLATED "
+                          "and excludes it from comparative interpretation")
 
     seal = subs.add_parser("seal", help="seal the participant packet for a run")
     seal.add_argument("run")
@@ -1298,8 +1333,12 @@ def main(argv=None):
         # The answer must also have arrived through an explicit recorded transfer, so
         # scoring cannot read a file the operator merely pointed at.
         require_transfer(run, a.answer, a.stage)
+        # Separation is enforced here rather than only reported: an unseparated run
+        # cannot be scored unless the operator explicitly accepts it as unisolated.
+        unisolated = require_isolation(run, a.allow_unisolated)
         return check(run, a.stage, a.retry, a.timeout, a.ttl, a.gateway_retry, stale,
-                     answer=a.answer, allow_repeat=a.allow_repeat)
+                     answer=a.answer, allow_repeat=a.allow_repeat,
+                     isolation_problems_found=unisolated)
     if a.cmd == "seal":
         run = resolve_run(a.run)
         print(seal_packet(run))

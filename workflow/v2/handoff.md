@@ -213,3 +213,41 @@ Decisions and rationale: the packet is authoritative for observations because bo
 Unresolved issues: (1) Separation remains detection plus refusal, not enforcement; hard isolation requires a container or packet-only checkout (M4/M6). (2) The bundle is integrity detection, not a cryptographic signature. (3) Live runner availability unverified; no claim of real isolation from synthetic tests. (4) Owner negative tests still outstanding — unauthorized access and session reuse remain unimplemented (M5). (5) Raw evidence remains gitignored, blocking E3. (6) No independent human review. (7) The participant-facing workflow is not replayed automatically by any suite; the two path defects found in M2 and M3 were both invisible to smoke and the synthetic probes until a real run was exercised manually.
 
 Next exact safe action: Continue M3 remaining work — fail closed when isolation cannot be established, and add an automated end-to-end workflow replay so the participant-facing document flow is exercised by a suite rather than only manually. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
+
+## M3 slice 4 started — checkpoint 30 (attempt A1)
+
+Attempt ID: ICC-P004-M3-A1 (continuing). Scope: fail closed when isolation cannot be established at the scoring boundary, plus an automated end-to-end workflow replay suite that exercises the participant-facing document flow instead of relying on manual runs. Begins from the checkpoint-29 fingerprint (`harness.py` SHA-256 `ec65cef04c7366d7be8cb2c0bd745d73d0fb1927d5d38c67889028083ee69936`, tests `bf5199544a2cb763ba1cf84eca27262789f0ad15fab5505b0d13f08c8333955e`, published at 24fa3d9).
+
+Resume reconciliation: fetched `origin` once; local and upstream both at `24fa3d9`, clean working tree, no divergence, no fast-forward needed. Fingerprints verified matching the recorded checkpoint-29 baseline before building on them. No registered cell executed, no scoring change, no ICC-P003 work.
+
+## M3 slice 4 IMPLEMENTED — enforced separation and automated workflow replay (checkpoint 30)
+
+What changed: `research/icc/comparative/harness.py` gains `require_isolation(run, allow_unisolated)` invoked from the `check` CLI branch after `require_transfer`, plus a `--allow-unisolated` flag on `check`. New file `research/icc/comparative/test_workflow_replay.py` is an automated end-to-end replay of the participant-facing workflow (8 probes).
+
+The gap this closes, part 1: M3 slice 1 made separation *detectable* but nothing binding — `isolation` reported findings and exited 1, yet `check` would still score an unseparated run, so an unisolated run could silently become comparable evidence. `require_isolation` now refuses to score when separation does not hold, listing the findings. `--allow-unisolated` is the single explicit override; it scores anyway but records `isolation: UNISOLATED_OVERRIDE` and the findings in `checks.jsonl`, so such a run can never be mistaken for separated evidence at aggregation time.
+
+The gap this closes, part 2 — the material one: the two path defects found at checkpoints 23 and 29 were both invisible to `smoke` (which calls `check()` directly and never writes `observations.json`) and to the synthetic integrity suite (which placed files where the implementation expected them). Both surfaced only when a real run was exercised by hand. `test_workflow_replay.py` drives the **actual CLI** through the flow the documents describe — prepare, answer in the packet, transfer, check, mutate, re-answer, transfer, check, submission audit, seal, bundle, validate — and asserts it completes and scores both stages with `provenance: VERIFIED`. Using the subprocess boundary rather than direct calls is deliberate: the historical defects lived in the CLI wiring and were invisible to direct calls.
+
+Probes: documented-workflow-completes (10/10 steps), scored-record-verified, packet-observations-authoritative, missing-observations-still-refused, isolated-run-scores-without-override, unisolated-run-refused-at-boundary, override-records-unisolated, scoring-truth-deterministic.
+
+Two defects found by the replay and repaired within this same attempt:
+1. The replay ran `submission` mid-flow, before `answer-stale.json` existed. That was a **replay** error, not an implementation defect: `operator/README.md` step 6 places the submission audit after both answer files exist, because it is a whole-packet audit. Moved to match the documented order.
+2. The replay derived stale nodes from the mutated path list (`src/transport/config.cfg` → one node). The `relevant` scenario also makes `gateway` and `gateway.policy` stale, because transport config is a source for both in `SOURCES`. Deriving from `stale_map` instead mirrors what a participant reading the map would conclude. This was a replay error too; it initially produced a genuine FAIL on the stale stage rather than masking one.
+
+Test results / evidence / provenance:
+- `py_compile` on harness.py, test_evidence_integrity.py and test_workflow_replay.py — exit 0. VERIFIED.
+- `test_evidence_integrity.py` — 50/50 probes PASS, exit 0, unchanged from the checkpoint-29 baseline. VERIFIED (synthetic; instrument self-test only).
+- `test_workflow_replay.py` — 8/8 probes PASS, exit 0. VERIFIED (synthetic; instrument self-test only).
+- `harness.py smoke --keep` — `SMOKE PASS`, exit 0, unchanged from the checkpoint 21/23/24/26/27/28/29 baseline. VERIFIED.
+- Scoring rules untouched: diff review shows no change to `truth`, `stale_map`, `mutate`, `SOURCES`, `build_map` or the `ok = phase_ok and actual == expected` rule; the harness diff is additive (45 insertions, 3 deletions, all three deletions being signature/wiring lines). VERIFIED by diff review.
+- Documentation updated to match: `DESIGN.md` (separation enforced at the scoring boundary; new "Automated workflow replay" section), `operator/README.md` (isolation enforcement and the override), `README.md` (both test files listed in the layout table). VERIFIED by readback.
+- Source fingerprints after M3 slice 4: `harness.py` SHA-256 `fa7543a58829c08f6f3f0881785b54cfc152975896b5e28396898f3bd96b2b5d`; `test_evidence_integrity.py` SHA-256 `bf5199544a2cb763ba1cf84eca27262789f0ad15fab5505b0d13f08c8333955e` (unchanged); `test_workflow_replay.py` SHA-256 `f08147bd3e61cc2dc4cee1e72c596078cfd2ae6ffcf896bd1f7518b935ab9f99`.
+- Environment: Python 3.14.4, Linux, single worktree `/home/sysadmin/apps/icc-opencode-test`, branch `proposal/icc-validation-and-utilization`, HEAD at resume `24fa3d9e1c4145d2075b4398e24ad257e7bd8d5c`.
+
+Failure accounting: no bounded attempt failed. Both defects were found and repaired within the same M3 attempt A1, so per STATE.md neither increments the failure counters; ICC-P004 remains 0 failed attempts.
+
+Decisions and rationale: enforcing at the scoring boundary rather than only reporting is what makes separation binding, but the override must remain possible for instrument debugging — so it records its own use in the evidence instead of leaving a trace only in the operator's terminal history. The replay drives the CLI rather than calling functions because that is where both historical defects lived; a suite that called `check()` directly would have reproduced the same blind spot it exists to close.
+
+Unresolved issues: (1) Separation is still detection plus refusal, not enforcement; hard isolation requires a container or packet-only checkout (M4/M6). (2) The bundle is integrity detection, not a cryptographic signature. (3) Live runner availability unverified; no claim of real isolation from synthetic tests. (4) Owner negative tests still outstanding — unauthorized access and session reuse remain unimplemented (M5). (5) Raw evidence remains gitignored, blocking E3. (6) No independent human review. (7) The replay covers the arm-C happy path and the isolation boundary; it does not yet cover arms A/B, the other scenarios, or a participant working from an exported packet in a separate checkout.
+
+Next exact safe action: Continue M3 remaining work — extend the workflow replay to arms A/B and the remaining scenarios, then move to M4 (configurable runner and scoped inference endpoint). Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.

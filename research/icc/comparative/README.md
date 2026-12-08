@@ -39,6 +39,8 @@ The instrument is `harness.py`: Python 3 standard library + Git only. It has no 
 | `PREREGISTRATION.md` | frozen study matrix, hypotheses, thresholds, stopping rules |
 | `AMENDMENT-001.md` | exposure remediation amendment |
 | `SMOKE.md` | disposable instrument smoke-test record (actual results) |
+| `test_evidence_integrity.py` | synthetic probes for the evidence-integrity and separation gates |
+| `test_workflow_replay.py` | automated end-to-end replay of the participant-facing workflow |
 | `operator/` | operator-only expected answers and runbook |
 
 ## Quick start (one run per fresh session)

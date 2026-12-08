@@ -79,10 +79,32 @@ location outside the run tree and the repository, where operator files, history 
 genuinely absent rather than merely forbidden. It refuses to write inside the repository or the run
 tree, and refuses to overwrite an existing destination.
 
-Both are detection and refusal, not enforcement. On a shared workspace under one OS user nothing in
-this instrument can technically block a read; hard isolation requires running the participant in a
+Separation is enforced at the scoring boundary, not merely reported. `check` refuses to score a run
+whose separation does not hold, listing the findings, so an unseparated run cannot silently become
+comparable evidence. `--allow-unisolated` is the single explicit override: it scores anyway but
+records `isolation: UNISOLATED_OVERRIDE` and the findings in `checks.jsonl`, so such a run can never
+be mistaken for separated evidence when results are aggregated.
+
+Both remain detection and refusal, not enforcement. On a shared workspace under one OS user nothing
+in this instrument can technically block a read; hard isolation requires running the participant in a
 container or checkout containing only the exported packet. That limitation is recorded in
 `PARTICIPANT.md` section 6 and must be reported in `observations.json.limitations`.
+
+## Automated workflow replay
+
+Two defects found during M2 and M3 were path assumptions that contradicted the participant-facing
+documents: `require_submission` looked for `observations.json` somewhere no document told the
+participant to write it, so every correctly-followed submission was rejected. Both were invisible to
+`smoke` (which calls `check()` directly and never writes observations) and to the synthetic integrity
+suite (which placed files where the implementation expected them), and surfaced only when a real run
+was exercised by hand.
+
+`test_workflow_replay.py` closes that blind spot by driving the actual CLI through the flow the
+documents describe — prepare, answer in the packet, transfer, check, mutate, re-answer, check,
+submission audit, seal, bundle, validate — and asserting the documented workflow completes and scores
+both stages. It also asserts the negative cases (missing observations still refused) and the
+isolation boundary (unisolated run refused, override recorded), so a document/implementation
+disagreement fails a suite instead of being discovered at some later slice.
 
 ## Unique runs and explicit answer transfer
 

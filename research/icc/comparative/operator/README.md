@@ -73,9 +73,12 @@ files inside the packet, a symlinked fixture, a `.git` in the packet, a packet l
 repository, or sibling runs reachable by traversal. It exits 1 with findings instead of passing
 silently. `export-packet --to <path>` copies the packet outside the run tree and repository, where
 operator material is genuinely absent; it refuses to write inside the repository or run tree and
-refuses to overwrite an existing destination. Neither command enforces isolation on a shared
-workspace under one OS user — hard isolation requires running the participant in a container or
-checkout containing only the exported packet.
+refuses to overwrite an existing destination. `check` enforces separation at the scoring boundary:
+it refuses to score an unseparated run unless `--allow-unisolated` is passed, which records
+`isolation: UNISOLATED_OVERRIDE` in `checks.jsonl` so the run cannot be mistaken for separated
+evidence. Neither command enforces isolation on a shared workspace under one OS user — hard
+isolation requires running the participant in a container or checkout containing only the exported
+packet.
 
 `prepare` refuses an existing run directory instead of reusing it, so every run has a unique
 directory and prior evidence cannot be contaminated. Answers move by explicit recorded transfer:

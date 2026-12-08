@@ -7,7 +7,7 @@ Authority / scope: Owner request 2026-12-08 (second bounded authorization): reco
 CURRENT: ICC-P003 (workflow/v2/tasks/ICC-P003.md)
 Queued objectives: NONE (ICC-P002 preparation archived PASS; ICC-P003 covers the pre-registered matrix)
 Status: TASK_IN_PROGRESS
-Checkpoint ID: 11
+Checkpoint ID: 12
 Failed task attempt count: 0 (package ICC-RESEARCH-COMPARATIVE-002)
 Per-task failed attempt counts / attempt IDs: ICC-P002: 0 (A1 PASS, archived); ICC-P003: 0 (not started)
 Split lineage / dispositions: NONE; ICC-P002 archived PASS at workflow/v2/archive/ICC-P002.md; pilot ICC-RESEARCH-PILOT-001 archived at workflow/v2/archive/ICC-RESEARCH-PILOT-001/

@@ -286,3 +286,19 @@ Decisions and rationale: iterating `harness.ARMS` and `harness.SCENARIOS` rather
 Unresolved issues: (1) Separation is still detection plus refusal, not enforcement; hard isolation requires a container or packet-only checkout (M4/M6). (2) The bundle is integrity detection, not a cryptographic signature. (3) Live runner availability unverified; no claim of real isolation from synthetic tests. (4) Owner negative tests still outstanding — unauthorized access and session reuse remain unimplemented (M5). (5) Raw evidence remains gitignored, blocking E3. (6) No independent human review. (7) The replay synthesizes participant answers from `truth`/`stale_map`, so it validates the workflow plumbing and gate ordering, not a participant's actual reasoning; that is M4/M5 territory and cannot be closed by this suite.
 
 Next exact safe action: M3 remaining work is complete. Move to M4 — configurable runner and scoped inference endpoint, fresh conversation per run, recording session/model/runtime/sampling/context and provenance, with no provider lock-in. Actual LLM integration must be tested; if unavailable mark BLOCKED rather than substituting simulation as live evidence. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
+
+## M4 assessed — BLOCKED on live inference (checkpoint 32)
+
+Checkpoint 31 published and verified: remote SHA `bfef3d79c0ba4977de282b2d7cfd3c00ad03d7d3` matches local, non-force push, no divergence. M3 is complete.
+
+M4 requires actual LLM integration to be tested, and explicitly forbids substituting simulation as live evidence. Before implementing, I probed whether live inference is reachable from this environment:
+
+- No LLM-related environment variables are set (no API key, base URL or token in the 61-variable environment).
+- No provider credentials are configured: `~/.local/share/opencode/auth.json` does not exist; `~/.config/opencode/` holds only configuration files.
+- Network egress itself is NOT the blocker: `https://api.openai.com/v1/models` and `https://api.anthropic.com/v1/models` both return HTTP 401, meaning the endpoints are reachable and reject only for lack of credentials.
+
+Conclusion: the blocker is absent provider credentials, not network reachability or a runtime limit. Per the M4 acceptance rule I am marking this BLOCKED rather than writing a simulated runner and presenting it as live integration evidence. No implementation was attempted, so no bounded attempt failed and ICC-P004 remains 0 failed attempts; this is an external blocker, which STATE.md treats as BLOCKED immediately regardless of failure count.
+
+What is NOT blocked: the provider-agnostic runner scaffolding (configuration surface, fresh-conversation-per-run, provenance recording of session/model/runtime/sampling/context) can be built and tested without live credentials, since its correctness does not depend on a real model. That work would still leave M4's acceptance gate unmet until real integration is exercised, so it must not be presented as closing M4.
+
+Owner action required: provide provider credentials (or a scoped inference endpoint) for this environment. Until then M4 cannot meet acceptance and ICC-P003 remains paused. No new permission is requested beyond what the owner already holds; this is a missing-credential blocker, not an authority question.

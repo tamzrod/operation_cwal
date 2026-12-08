@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "run_id": "oh-20261208T030312Z",
+  "harness": "OpenHands",
+  "model": "UNAVAILABLE",
+  "runtime": {
+    "os": "Linux container",
+    "python": "3.13.15",
+    "git": "2.47.3",
+    "provenance": "OBSERVED"
+  },
+  "capabilities": {
+    "filesystem": {
+      "value": true,
+      "provenance": "OBSERVED"
+    },
+    "shell": {
+      "value": true,
+      "provenance": "OBSERVED"
+    },
+    "git": {
+      "value": true,
+      "provenance": "OBSERVED"
+    },
+    "python3": {
+      "value": true,
+      "provenance": "OBSERVED"
+    },
+    "model_identity": {
+      "value": null,
+      "provenance": "UNAVAILABLE"
+    },
+    "independent_tool_event_capture": {
+      "value": null,
+      "provenance": "UNAVAILABLE"
+    },
+    "token_metrics": {
+      "value": null,
+      "provenance": "UNAVAILABLE"
+    },
+    "context_events": {
+      "value": null,
+      "provenance": "UNAVAILABLE"
+    }
+  },
+  "exposure": [
+    {
+      "event": "SOURCE_INSPECTION",
+      "path": "research/icc/pilot.py",
+      "lines": "1-106",
+      "reason": "init crashed with TypeError; full read used to diagnose the recorder defect",
+      "consequence": "Revealed fixture source values and expected answers; this session can no longer produce an honest blind initial answer.",
+      "provenance": "AGENT_REPORTED"
+    }
+  ],
+  "stages": [],
+  "recorder_failure": {
+    "command": "python3 research/icc/pilot.py init oh-20261208T030312Z",
+    "exit_status": 1,
+    "error": "TypeError: Object of type function is not JSON serializable",
+    "location": "research/icc/pilot.py:48 (also 24, 69)",
+    "cause": "now referenced as a value instead of now()",
+    "artifacts_created": [
+      "fixture/"
+    ],
+    "artifacts_missing": [
+      "configuration.json",
+      "question.txt",
+      "checks.jsonl"
+    ],
+    "evidence": "research/icc/.local/oh-20261208T030312Z/init-error.txt",
+    "provenance": "OBSERVED"
+  },
+  "limitations": [
+    "Recorder init failed; no question.txt, configuration.json or checks.jsonl was produced.",
+    "No initial or stale stage was executed; zero experimental outcomes exist.",
+    "check() and mutate() share the same timestamp defect by code inspection and were not run to avoid corrupting the fixture.",
+    "Blind lookup was compromised by the diagnostic read of pilot.py.",
+    "Agent-reported paths and events are not independent observation.",
+    "This run is a workflow failure, not an experimental result."
+  ],
+  "final_disposition": "BLOCKED"
+}

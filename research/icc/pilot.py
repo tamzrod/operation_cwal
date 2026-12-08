@@ -21,7 +21,7 @@ def head(p):
     return git(p, "rev-parse", "HEAD")
 def append(run, record):
     with (run / "checks.jsonl").open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"timestamp": now, **record}) + "\n")
+        f.write(json.dumps({"timestamp": now(), **record}) + "\n")
 def init(run):
     run.mkdir(parents=True, exist_ok=False)
     p = fixture(run)
@@ -45,7 +45,7 @@ def init(run):
     write(p / "ICC/INDEX.md", "# Fixture ICC\n- root: context/root.md\n  - transport: context/transport.md\n  - storage: context/storage.md\n")
     git(p, "add", "ICC")
     git(p, "-c", "user.name=ICC Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "Fixture map")
-    dump(run / "configuration.json", {"schema":1,"run_id":run.name,"fixture_head":head(p),"source_baseline":base,"created_at":now})
+    dump(run / "configuration.json", {"schema":1,"run_id":run.name,"fixture_head":head(p),"source_baseline":base,"created_at":now()})
     write(run / "question.txt", QUESTION + "\n")
     append(run, {"stage":"init","head":head(p),"provenance":"VERIFIED","pass":True})
     print("Initialized", run)
@@ -66,7 +66,7 @@ def mutate(run):
         raise ValueError("Unexpected fixture changes before mutation")
     write(p / "src/transport.cfg", "retry=7\n")
     write(p / "src/unrelated.cfg", "theme=green\n")
-    dump(run / "mutation.json", {"timestamp":now,"paths":["src/transport.cfg","src/unrelated.cfg"]})
+    dump(run / "mutation.json", {"timestamp":now(),"paths":["src/transport.cfg","src/unrelated.cfg"]})
     print("Controlled working-tree mutation applied. Determine relevant freshness before answering.")
 def check(run, stage, retry, timeout, transport, storage):
     p = fixture(run)

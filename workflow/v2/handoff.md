@@ -1,6 +1,6 @@
 # V2 latest handoff
 Package reference: ICC-RESEARCH-COMPARATIVE-002
-Checkpoint reference: 24
+Checkpoint reference: 25
 Owner decision: reconstruct ICC-P004 from scratch; prior work unavailable, historical existence UNKNOWN. Authorization and full scope persisted in workflow/v2/tasks/ICC-P004.md. No further approval needed for bounded implementation/publication. ICC-P003 remains paused.
 Significant progress: M1 plan published at 3e7f0c651e4e4d10c8fccb1805f494e9603a8f68. Prior checkpoint 18 preserved in Git at 860f8e3. Owner exclusion of disputed run recorded; primary n=0/36, historical three executions preserved.
 M2 first slice IMPLEMENTED (this checkpoint): submission-before-scoring and answer hash re-verification.
@@ -84,3 +84,6 @@ Next exact safe action: Continue M2 slice 2 — require `observations.json` and 
 
 ## Autonomous operation armed — checkpoint 22
 Owner instruction: `now arm autonomous operation cwal`. Continue all remaining ICC-P004 slices M2–M6 automatically within existing scope. After each significant milestone persist state, handoff, task progress and actual artifacts, publish non-force and verify remote; then continue without waiting for a user turn. On context exhaustion or runtime guard termination, recover in a fresh session using `operation cwal` alone. Stop at genuine blocker, authority/role boundary or final readiness gate. ICC-P003 remains paused. No new tests or implementation changes in this authorization checkpoint.
+
+## Checkpoint 25 — autonomous continuation correction
+Owner rejected voluntary stop after checkpoint 24. EXECUTE.md now explicitly requires immediate next bounded slice when armed, with concrete evidence for runtime/context stops. M2 slice 3 remains next; no implementation or test changes. No new approval needed. Prior voluntary stop is a workflow deviation, not a failed implementation attempt.

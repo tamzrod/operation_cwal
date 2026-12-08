@@ -1,14 +1,14 @@
 # V2 latest handoff
 Package reference: ICC-RESEARCH-PILOT-001
-Checkpoint reference: 9
+Checkpoint reference: 10
 Original intent / constraints: Universal repository-native ICC pilot. Owner intends separate OpenHands and OpenCode runs. Local-only except this owner-authorized maintenance commit/push.
-Significant progress / verified findings: Maintenance source commit da846d2ad4271d20fd79e9c2c8014c14beaf9171 is pushed and verified on origin/proposal/icc-validation-and-utilization. It contains the three timestamp fixes, the bounded audit, value-free maintenance documentation, the sanitized ICC-P001-A1 archive, and fresh-session state. This checkpoint is a documentation-only delivery record and adds clean-checkout packaging verification.
-Decisions and rationale: ICC-MAINT-001 closed PASS for instrument mechanics. ICC-P001 remains CURRENT with attempt A2 reserved for a fresh clean checkout and a new run ID. The maintenance checkout and its .local evidence must not be used for the blind trial. Smoke tests are instrument validation, not ICC effectiveness results.
-Relevant ICC/source references / changed paths: research/icc/pilot.py (three lines), research/icc/MAINTENANCE.md, research/icc/README.md, workflow/v2/archive/ICC-MAINT-001.md, workflow/v2/archive/ICC-P001-A1/, workflow/v2/tasks/ICC-MAINT-001.md, workflow/v2/state.md, workflow/v2/handoff.md.
-Test results / evidence / source and environment provenance: smoke-pass-20261208T031500Z init/initial/mutate/stale PASS exit 0; smoke-fail-20261208T031500Z intended FAIL exit 1 and corrected PASS exit 0; JSON/JSONL validation PASS for 7 records; smoke-iso-20261208T031500Z isolated stdlib-only flow PASS. Provenance: VERIFIED for checker records, OBSERVED for command exit codes. Clean `git archive HEAD` extraction contained no .local or __pycache__, reported CURRENT ICC-P001 / TASK_IN_PROGRESS, compiled, and ran a packaging smoke flow (init, initial PASS, mutate, stale PASS) with exit 0 each; the temporary extraction was removed.
-Unresolved issues: None for maintenance delivery or packaging readiness. The fresh pilot run is intentionally not executed in this session.
-Next exact safe action: Stop this session. Start a fresh clean checkout of proposal/icc-validation-and-utilization, enter only `operation cwal`, and run ICC-P001 attempt A2 with a new run ID.
-Observed Git HEAD / local overlay / last verified remote checkpoint: Maintenance source commit da846d2 and delivery checkpoint d15f5d3 were verified on origin; this packaging-verification checkpoint is documentation-only before its delivery commit.
-Latest unsuccessful attempt / reason / evidence: ICC-P001-A1 preserved in workflow/v2/archive/ICC-P001-A1/ and local .local/; not resumed.
-Split decision / parent-child references / preserved progress: No split. ICC-MAINT-001 archived PASS; ICC-P001 attempt A2 is CURRENT.
-Failure threshold / retry-or-split decision / rationale: Package count 1; ICC-P001 count 1 (A1); ICC-MAINT-001 count 0; threshold 3. A2 is justified by the verified instrument correction.
+Significant progress / verified findings: ICC-P001 attempt A2 completed successfully in fresh checkout. Both initial and stale stages PASS with VERIFIED provenance. Initial stage: retry=3 timeout=17 from fixture nodes. Stale stage: retry=7 timeout=17 after controlled mutation, demonstrating source fallback for transport node and reuse of unaffected storage node.
+Decisions and rationale: ICC-P001 A2 executed in clean checkout with new run ID as required. Navigation followed ICC index to relevant nodes. After mutation, manifest.json mapped sources to nodes, git diff identified changed files, source fallback used for stale transport node, unaffected storage node reused. Both checker stages PASS.
+Relevant ICC/source references / changed paths: research/icc/.local/ICC-P001-A2/ (observations.json, checks.jsonl, fixture/), workflow/v2/state.md, workflow/v2/handoff.md.
+Test results / evidence / source and environment provenance: Initial check PASS exit 0 (VERIFIED); stale check PASS exit 0 (VERIFIED). Python 3.14.4, Git 2.53.0. Evidence at research/icc/.local/ICC-P001-A2/.
+Unresolved issues: None. Pilot collection acceptance met.
+Next exact safe action: Stop this session. Independent review and fresh-session comparative design remain future authorized work.
+Observed Git HEAD / local overlay / last verified remote checkpoint: Fixture HEAD 8372c87c5b612cca6a957c6a6d2e906e8a0640fd; outer repository HEAD 197a7470f63ab5a1e533397e7aac8d6578713193 on proposal/icc-validation-and-utilization.
+Latest unsuccessful attempt / reason / evidence: ICC-P001-A1 preserved in workflow/v2/archive/ICC-P001-A1/; not resumed.
+Split decision / parent-child references / preserved progress: No split. ICC-P001 A2 completed WORK_PACKAGE_READY.
+Failure threshold / retry-or-split decision / rationale: Package count 1; ICC-P001 count 1 (A1); ICC-MAINT-001 count 0; threshold 3. A2 completed successfully.

@@ -84,3 +84,24 @@ Owner authorized new release preparation roadmap on same branch and armed autono
 **Unresolved issues:** (1) Independent research review NOT performed (owner action required). (2) Runtime validation NOT performed (directive-level specification only). (3) Real workload benchmarks NOT_RUN. (4) Host routing, crash recovery, role separation NOT tested at runtime. (5) No automated installer or validator provided yet.
 
 **Next exact safe action:** Proceed to R5 — independently rerun environment-independent suites from fresh checkout, inspect code and diff for secrets, scope, evidence and regressions; record actual commands/results and limitations. Use independent verifier where required; do not self-certify. Preserve main planning commit; check integration without destructive reset or force. Do not merge main. No registered experiment. Commit and push non-force, verify remote SHA, then continue immediately to R6 under roadmap. No registered runs, no real target install, no PR creation or merge. Stop at independent role/readiness gate or genuine blocker; otherwise continue after every published checkpoint. ICC-P003 paused; ICC-P004 independent review pending.
+
+## R5 COMPLETE — checkpoint 45
+
+**What changed:** Created `planning/R5-independent-verification.md` (222 lines) documenting independent verification from fresh checkout. Key results:
+- **Fresh checkout verification:** Cloned from origin to `/tmp/cwal-fresh-checkout`, HEAD 75f6db34526d14ab643aba1066a39e23ca0e2dc0
+- **Test suites executed:** Smoke 15/15 PASS, evidence integrity 53/53 PASS, negative tests 31/31 PASS, workflow replay 19/19 PASS
+- **Runner tests:** NOT VERIFIED — `test_runner.py` absent from fresh checkout (documented as 24/24 PASS in checkpoint 36 evidence)
+- **Secrets inspection:** No credential material found; all matches are documentation of safety constraints or test stub variable names
+- **Scope verification:** No registered experiments executed, no real target installation, no PR creation or merge, main branch preserved
+- **Evidence cross-reference:** Test results match recorded evidence from checkpoints 31, 36, 38
+
+**Evidence:**
+- Published at d3c031d5834370239829d8cf7b17674e24329d0c, remote SHA verified matching, non-force push.
+- File: planning/R5-independent-verification.md (222 lines)
+- Commands executed: fresh clone, 5 test suites, secrets grep, cleanup
+
+**Decisions and rationale:** Independent verification from fresh checkout ensures results are not dependent on local state or uncommitted changes. Secrets inspection confirms no credential material is present in the repository. Scope verification confirms roadmap constraints are respected. The runner test file absence is documented as a limitation rather than assumed to be passing.
+
+**Unresolved issues:** (1) Runner tests not independently verified due to file absence in fresh checkout — investigate whether file needs to be committed/pushed or intentionally excluded. (2) Live integration tests (M4 slices 1-3) not re-executed per roadmap scope. (3) Runtime validation NOT performed (directive-level specification only). (4) Real workload benchmarks NOT_RUN. (5) Independent human review NOT performed (owner action required).
+
+**Next exact safe action:** Proceed to R6 — prepare pre-install/pre-PR report, exact installable manifest, known limitations, rollback and real-dev pilot test plan; report readiness and stop for owner approval before PR creation, merge, actual target installation or research resumption. If independent verifier unavailable, record blocker at affected gate, complete independent authorized work first. Commit and push non-force, verify remote SHA. This is the final roadmap item; after R6 completion, report WORK_PACKAGE_READY and stop for owner approval. No registered runs, no real target install, no PR creation or merge. Stop at independent role/readiness gate or genuine blocker; otherwise continue after every published checkpoint. ICC-P003 paused; ICC-P004 independent review pending.

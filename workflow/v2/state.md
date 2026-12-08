@@ -2,15 +2,16 @@
 Version: 2
 Repository: tamzrod/operation_cwal
 Branch: proposal/icc-validation-and-utilization
-Package: ICC-RESEARCH-PILOT-001
-Authority / scope: Owner request 2026-12-08 to redesign universal ICC testing and prepare Operation CWAL activation for OpenHands then OpenCode. On explicit operation cwal activation, authorize local pilot execution, bounded fixture reads and controlled fixture mutation via research/icc/pilot.py, disposable nested fixture Git initialization and local fixture commits only, local evidence and workflow checkpoints. Read-only research navigation. No package publication, network calls, external agents, dependency installation, main changes, production directives or actual ICC map writes. Comparative trials require separate fresh-session authorization. Corrective maintenance authority (owner 2026-12-08): bounded repair and smoke test of research/icc/pilot.py, value-free documentation, sanitized failure archive, and non-force commit/push to proposal/icc-validation-and-utilization only. Fresh-session requirement: execute ICC-P001 attempt A2 only in a clean checkout with a new run ID; do not use this maintenance checkout or its .local evidence. Maintenance delivery da846d2ad4271d20fd79e9c2c8014c14beaf9171 and delivery checkpoint d15f5d3 are verified on origin/proposal/icc-validation-and-utilization; clean-checkout packaging smoke test PASS.
-CURRENT: ICC-P001 (workflow/v2/tasks/ICC-P001.md)
-Queued objectives: NONE (comparative study is future work, not authorized CURRENT)
-Status: WORK_PACKAGE_READY
-Checkpoint ID: 10
-Failed task attempt count: 1
-Per-task failed attempt counts / attempt IDs: ICC-P001: 1 (A1 unsuccessful - recorder init TypeError; no experimental stages); ICC-MAINT-001: 0 (A1 PASS, archived)
-Split lineage / dispositions: NONE; ICC-MAINT-001 archived PASS at workflow/v2/archive/ICC-MAINT-001.md
+Package: ICC-RESEARCH-COMPARATIVE-002
+Authority / scope: Owner request 2026-12-08 (second bounded authorization): reconcile the terminal pilot state; record the owner-reported parameter-escalation/human-intervention as OWNER_REPORTED additive evidence while preserving VERIFIED results; consolidate a sanitized pilot report; archive the pilot without deleting evidence; prepare a harness-/model-independent A/B/C comparative package (larger fixture, cross-module controlled stale scenarios, pre-registered metrics and independent acceptance); optional capacity strata reference/32K/20K; smoke-validate; non-force commit/push to proposal/icc-validation-and-utilization and verify remote SHA. Prohibited: main, production CWAL directives, actual ICC map writes, fabricated measurements, and comparative effectiveness claims before testing. Fresh-session requirement: execute ICC-P003 runs one per fresh isolated session with a new run ID; an external human/orchestrator starts each session; do not reuse this preparation checkout's .local evidence for an execution run.
+CURRENT: ICC-P003 (workflow/v2/tasks/ICC-P003.md)
+Queued objectives: NONE (ICC-P002 preparation archived PASS; ICC-P003 covers the pre-registered matrix)
+Status: TASK_IN_PROGRESS
+Checkpoint ID: 11
+Failed task attempt count: 0 (package ICC-RESEARCH-COMPARATIVE-002)
+Per-task failed attempt counts / attempt IDs: ICC-P002: 0 (A1 PASS, archived); ICC-P003: 0 (not started)
+Split lineage / dispositions: NONE; ICC-P002 archived PASS at workflow/v2/archive/ICC-P002.md; pilot ICC-RESEARCH-PILOT-001 archived at workflow/v2/archive/ICC-RESEARCH-PILOT-001/
 Failure threshold (per task, owner configurable): 3
 Threshold authorization / change reference: DEFAULT
 Maximum split depth: 3
+Historical package record: ICC-RESEARCH-PILOT-001 closed WORK_PACKAGE_READY at checkpoint 10; package failed attempts 1 (ICC-P001 A1 recorder TypeError; A2 PASS); owner-reported escalation/intervention recorded as OWNER_REPORTED; preserved in archive, not reset or reused.

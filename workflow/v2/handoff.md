@@ -1,6 +1,6 @@
 # V2 latest handoff
 Package reference: ICC-RESEARCH-COMPARATIVE-002
-Checkpoint reference: 34
+Checkpoint reference: 35
 Owner decision: reconstruct ICC-P004 from scratch; prior work unavailable, historical existence UNKNOWN. Authorization and full scope persisted in workflow/v2/tasks/ICC-P004.md. No further approval needed for bounded implementation/publication. ICC-P003 remains paused.
 Significant progress: M1 plan published at 3e7f0c651e4e4d10c8fccb1805f494e9603a8f68. Prior checkpoint 18 preserved in Git at 860f8e3. Owner exclusion of disputed run recorded; primary n=0/36, historical three executions preserved.
 M2 first slice IMPLEMENTED (this checkpoint): submission-before-scoring and answer hash re-verification.
@@ -363,3 +363,44 @@ Decisions and rationale: keeping the runner out of the instrument proper preserv
 Unresolved issues: (1) The runner drives a single-turn completion, not a full agentic participant loop with tool use over the packet; the live response shows the model reasoning about reading files it cannot access, so a scorable answer through the documented flow is not yet produced end to end. (2) Hard isolation remains unimplemented — separation is still detection plus refusal; a container or packet-only checkout is M4/M6 territory. (3) The bundle is integrity detection, not a cryptographic signature. (4) Owner negative tests still outstanding — unauthorized access and session reuse remain unimplemented (M5). (5) Raw evidence remains gitignored, blocking E3. (6) No independent human review. (7) The live endpoint was exercised on a disposable fixture only; no registered cell was executed and no comparative claim is made.
 
 Next exact safe action: Continue M4 — extend the runner into an agentic participant loop that can actually read the packet and produce a scorable answer through the documented flow, then verify hard isolation on a packet-only checkout. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
+
+## M4 slice 2 IMPLEMENTED — agentic participant loop (checkpoint 35)
+
+Attempt ID: ICC-P004-M4-A1 (continuing). Scope: extend the runner into a tool-using participant loop that reads its packet and produces a scorable answer. Begins from the checkpoint-34 fingerprint (`harness.py` SHA-256 `7591f544de4ff9e70d6fb52977cc228b62ad8e25c29ab41ec2ba4d70d098805a`, published at 544bf4f).
+
+### What changed
+
+`research/icc/comparative/harness.py` gains `AGENT_TOOLS`, `AGENT_SYSTEM`, `packet_read`, `packet_list`, `agent_answer` and `run_agent`, plus the `run-agent` CLI. `test_runner.py` grows from 13 to 19 probes.
+
+The gap this closes: a single completion cannot answer the study question, because the participant must read files in its own packet to find the values. The live slice-1 run showed exactly this — the model reasoned about reading files it had no way to access and produced no answer. `run_agent` gives the model two packet-scoped tools, `read_packet_file` and `list_packet_dir`, and iterates until it emits an answer or the step budget (`--max-steps`, default 8) runs out.
+
+Both tools check containment on the **resolved** path rather than the request string, so `../` traversal and absolute paths are refused rather than followed. Answer extraction tolerates prose and fenced code blocks because models emit those, but a missing or partial object fails closed rather than being scored. Provenance records steps used, the packet files actually read, usage and timing, so a run can be audited for what the participant really saw rather than what it claims.
+
+### Two defects found and repaired within this attempt
+
+1. **No directory-listing tool.** The first live agent runs stalled: the model repeatedly requested `fixture/` as though it were a file, saying it could not browse or list directories. It read only the four top-level packet files across 6 and 10 steps and never reached the fixture. This was a capability gap in the loop rather than a model failure — navigation is impossible without a way to discover what exists. Adding `list_packet_dir` unblocked real ICC navigation immediately.
+2. **Inverted directory marker.** `packet_list` appended `/` to files instead of directories, so a listing read `ok.txt/,sub`. Caught by probe 15 (`packet-list-works`) rather than by inspection; the probe failed first and the implementation was corrected.
+
+### Test results / evidence / provenance
+
+- `py_compile` on harness.py and test_runner.py — exit 0. VERIFIED.
+- `test_runner.py` — 19/19 probes PASS, exit 0 (was 13/13; six new agent probes: packet-read-containment, packet-list-containment, packet-list-works, answer-extraction, agent-loop-runs-and-records, agent-step-budget-respected). VERIFIED (synthetic; stub endpoint; instrument self-test only).
+- `test_evidence_integrity.py` — 50/50 probes PASS, exit 0, unchanged. VERIFIED.
+- `test_workflow_replay.py` — 19/19 probes PASS, exit 0, unchanged. VERIFIED.
+- `harness.py smoke --keep` — `SMOKE PASS`, exit 0, unchanged from the checkpoint 21/23/24/26/27/28/29/30/31/34 baseline. VERIFIED.
+- **Live agentic run 1** (disposable non-registered arm-C run, temporary root, deleted afterwards): 16 steps, 14 packet reads, navigating `RUN.md`, `ARM.md`, `configuration.json`, `fixture/ICC/INDEX.md`, then context nodes `root`, `transport`, `gateway`, `gateway.policy`, `auth`, `storage`, then fixture source `src/transport/config.cfg`, `src/gateway/config.cfg`, `src/storage/config.cfg`, `src/auth/keys.cfg`. Answer `{"retry":3,"timeout":38,"ttl":432,"gateway_retry":3}` matched deterministic ground truth **exactly**. VERIFIED.
+- **That answer scored through the documented flow**: written to the packet, transferred with `transfer --stage initial`, then `check` returned `PASS initial` exit 0 with `checks.jsonl` recording `pass: true, provenance: VERIFIED` and the answer SHA-256. The gates behaved correctly on the way: `submission` refused while the stale answer was absent, and `check` refused until `observations.json` existed. VERIFIED.
+- **Live agentic run 2** (a second independent disposable run, after the directory-marker fix): 17 steps, 14 reads, answer `{"retry":2,"timeout":42,"ttl":523,"gateway_retry":2}` matched ground truth exactly. Two separate runs agreeing with two different ground truths is stronger evidence than one. VERIFIED.
+- Containment verified directly: `packet_read` refused `../secret.txt`, `/etc/passwd` and `../../etc/shadow` while reading an in-packet file normally; `packet_list` refused `../` and `/etc`. VERIFIED.
+- Scoring rules untouched: the harness diff is purely additive — 239 insertions and **zero deletions** — with no change to `truth`, `stale_map`, `mutate`, `SOURCES`, `build_map` or the `ok = phase_ok and actual == expected` rule. VERIFIED by diff review.
+- Documentation updated to match: `DESIGN.md` (new "Agentic participant loop" subsection), `README.md` (command list). VERIFIED by readback.
+- Source fingerprints after M4 slice 2: `harness.py` SHA-256 `f3e89d2ff17c0b8c896043a4ea725bb93c55fbec85ea668fb632b060ae21db94`; `test_runner.py` SHA-256 `fcdf87f19f9714cfb1294ed655374a7d8f6e1794ee032f252a2a3f4b7a145b89`.
+- Environment: Python 3.14, Linux, single worktree `/home/sysadmin/apps/icc-opencode-test`, branch `proposal/icc-validation-and-utilization`.
+
+Failure accounting: no bounded attempt failed. Both defects were found and repaired within the same M4 attempt A1, so per STATE.md neither increments the failure counters; ICC-P004 remains 0 failed attempts.
+
+Decisions and rationale: the listing tool is part of the loop rather than left to the operator because a participant that cannot discover paths cannot navigate, and pretending otherwise would make the isolation claim hollow. Containment on the resolved path is what makes packet-only access a property of the implementation rather than an instruction; a string check would be bypassed by `..` segments. Failing closed on a partial answer object matters here specifically because the model is prompted to emit JSON and sometimes emits prose around it — accepting a partial object would let a guessed value be scored as a finding.
+
+Unresolved issues: (1) Hard isolation remains unimplemented — separation is still detection plus refusal; a container or packet-only checkout is M4/M6 territory. (2) The stale stage has not been driven through the agent loop; only `initial` was exercised live. (3) The bundle is integrity detection, not a cryptographic signature. (4) Owner negative tests still outstanding — unauthorized access and session reuse remain unimplemented (M5). (5) Raw evidence remains gitignored, blocking E3. (6) No independent human review. (7) The agent's answers were verified against ground truth on disposable fixtures only; no registered cell was executed and no comparative claim is made. (8) Step budget and token limits are operator-set per run and are not yet part of the pre-registered configuration surface.
+
+Next exact safe action: Continue M4 — implement hard isolation so the participant runs from a packet-only checkout with no reachable operator tree, then drive the stale stage through the agent loop. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.

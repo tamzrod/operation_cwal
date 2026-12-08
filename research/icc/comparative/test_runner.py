@@ -206,7 +206,73 @@ def main():
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
-        # 13. Scoring rules are untouched by the runner work.
+        # 13. Packet reads are confined to the packet: traversal and absolute paths refused.
+        tmp = tempfile.mkdtemp(prefix="icc-runner-")
+        try:
+            root = pathlib.Path(tmp) / "pkt"
+            root.mkdir()
+            (root / "ok.txt").write_text("inside", encoding="utf-8")
+            (pathlib.Path(tmp) / "secret.txt").write_text("OUTSIDE", encoding="utf-8")
+            harness.packet_read(root, "ok.txt")
+            escapes = []
+            for rel in ("../secret.txt", "/etc/passwd", "../../etc/shadow"):
+                try:
+                    harness.packet_read(root, rel)
+                    escapes.append(rel)
+                except SystemExit:
+                    pass
+            results.append(("packet-read-containment", not escapes,
+                            f"escapes={escapes}"))
+
+            # 14. Directory listing is confined the same way.
+            listings = []
+            for rel in ("../", "/etc"):
+                try:
+                    harness.packet_list(root, rel)
+                    listings.append(rel)
+                except SystemExit:
+                    pass
+            results.append(("packet-list-containment", not listings, f"escapes={listings}"))
+
+            # 15. Listing works inside the packet and marks directories.
+            (root / "sub").mkdir()
+            listing = harness.packet_list(root, "")
+            results.append(("packet-list-works", "ok.txt" in listing and "sub/" in listing,
+                            listing.replace("\n", ",")[:80]))
+
+            # 16. Answer extraction tolerates prose and fences but fails closed on junk.
+            good = json.dumps({"retry": 1, "timeout": 2, "ttl": 3, "gateway_retry": 4})
+            parsed = (harness.agent_answer(f"Here you go:\n```json\n{good}\n```\n")
+                      and harness.agent_answer(good)
+                      and harness.agent_answer("no json here") is None
+                      and harness.agent_answer('{"retry": 1}') is None)
+            results.append(("answer-extraction", bool(parsed),
+                            "prose+fence parsed; prose-only and partial refused"))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+        # 17. The agent loop drives a tool-using conversation and records provenance.
+        tmp = tempfile.mkdtemp(prefix="icc-runner-")
+        try:
+            run = make_run(tmp)
+            cfgpath = pathlib.Path(tmp) / "runner.json"
+            cfgpath.write_text(json.dumps(cfg), encoding="utf-8")
+            out = harness.run_agent(run, stage="initial", config_path=cfgpath, max_steps=3)
+            prov = out["provenance"]
+            results.append(("agent-loop-runs-and-records",
+                            prov.get("runner") == "agentic-packet-loop"
+                            and prov.get("steps_used", 0) >= 1
+                            and (run / harness.RUNNER_PROVENANCE_NAME).exists(),
+                            f"steps={prov.get('steps_used')}"))
+
+            # 18. The step budget is respected rather than looping unbounded.
+            results.append(("agent-step-budget-respected",
+                            prov.get("steps_used") <= 3 and prov.get("max_steps") == 3,
+                            f"used={prov.get('steps_used')} max={prov.get('max_steps')}"))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+        # 19. Scoring rules are untouched by the runner work.
         tmp = tempfile.mkdtemp(prefix="icc-runner-")
         try:
             fixture = pathlib.Path(tmp) / "fixture"

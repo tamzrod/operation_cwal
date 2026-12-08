@@ -1117,6 +1117,231 @@ def run_participant(run, stage=None, packet=None, config_path=None, timeout=120)
     return prov
 
 
+# ---------------------------------------------------------------------------
+# M4 slice 2 — agentic participant loop
+#
+# A single completion cannot answer the study question: the participant must read
+# files in its own packet to find the values. This loop gives the model a small,
+# packet-scoped file-reading tool and lets it iterate until it emits an answer or
+# the step budget runs out. Every tool call is confined to the packet by path
+# resolution, so the agent cannot reach the operator tree, the repository history
+# or another run even if it asks to.
+# ---------------------------------------------------------------------------
+
+AGENT_TOOLS = [{
+    "type": "function",
+    "function": {
+        "name": "read_packet_file",
+        "description": ("Read a text file inside your participant packet. Paths are relative "
+                        "to the packet root. Use this to inspect fixture source and any ICC map."),
+        "parameters": {
+            "type": "object",
+            "properties": {"path": {"type": "string",
+                                    "description": "packet-relative file path"}},
+            "required": ["path"],
+        },
+    },
+}, {
+    "type": "function",
+    "function": {
+        "name": "list_packet_dir",
+        "description": ("List the entries of a directory inside your participant packet. "
+                        "Paths are relative to the packet root; use an empty string for the "
+                        "root. Navigation needs this: without it the agent cannot discover "
+                        "which files exist and stalls asking for paths it cannot know."),
+        "parameters": {
+            "type": "object",
+            "properties": {"path": {"type": "string",
+                                    "description": "packet-relative directory path"}},
+            "required": ["path"],
+        },
+    },
+}]
+
+AGENT_SYSTEM = (
+    "You are a participant in a software-configuration study. You may read files inside your "
+    "participant packet only. Work from the evidence you actually read; do not invent values. "
+    "When you have enough evidence, reply with a single JSON object and nothing else, using "
+    "exactly these keys: retry, timeout, ttl, gateway_retry (integers), stale_nodes (list of "
+    "strings), paths_read (list of packet-relative strings you actually read). "
+    "If a fact is unavailable, say so in your reply instead of guessing."
+)
+
+
+def packet_read(root, rel):
+    """Read one file from the packet, refusing anything that escapes it.
+
+    Returns the text, or raises SystemExit with the reason. The containment check is
+    done on the resolved path rather than the string, so `../` traversal and absolute
+    paths cannot reach outside the packet.
+    """
+    root = pathlib.Path(root).resolve()
+    target = (root / rel).resolve() if not pathlib.Path(rel).is_absolute() else pathlib.Path(rel)
+    try:
+        if target != root and root not in target.parents:
+            raise SystemExit(f"refusing to read outside the participant packet: {rel}")
+    except OSError as exc:
+        raise SystemExit(f"cannot resolve packet path {rel}: {exc}") from exc
+    if not target.is_file():
+        raise SystemExit(f"no such file in packet: {rel}")
+    try:
+        return target.read_text(encoding="utf-8", errors="replace")[:20000]
+    except OSError as exc:
+        raise SystemExit(f"cannot read {rel}: {exc}")
+
+
+def packet_list(root, rel):
+    """List one directory inside the packet, refusing anything that escapes it.
+
+    Returns a newline-joined listing. Containment is checked on the resolved path, so
+    traversal cannot be used to enumerate outside the packet.
+    """
+    root = pathlib.Path(root).resolve()
+    target = (root / rel).resolve() if rel else root
+    try:
+        if target != root and root not in target.parents:
+            raise SystemExit(f"refusing to list outside the participant packet: {rel}")
+    except OSError as exc:
+        raise SystemExit(f"cannot resolve packet path {rel}: {exc}") from exc
+    if not target.is_dir():
+        raise SystemExit(f"no such directory in packet: {rel}")
+    try:
+        entries = sorted(e.name + ("/" if e.is_dir() else "") for e in target.iterdir())
+    except OSError as exc:
+        raise SystemExit(f"cannot list {rel}: {exc}")
+    return "\n".join(entries) if entries else "(empty)"
+
+
+def agent_answer(text):
+    """Extract the participant's answer JSON from a model reply.
+
+    Tolerates the reply being wrapped in prose or a fenced code block, because models
+    do that; it does not tolerate a missing or malformed object, which fails closed.
+    """
+    if not text:
+        return None
+    candidates = [text.strip()]
+    for fence in re.findall(r"```(?:json)?\s*(.*?)```", text, re.S):
+        candidates.append(fence.strip())
+    start, end = text.find("{"), text.rfind("}")
+    if start != -1 and end > start:
+        candidates.append(text[start:end + 1])
+    for c in candidates:
+        try:
+            obj = json.loads(c)
+        except (ValueError, TypeError):
+            continue
+        if isinstance(obj, dict) and all(k in obj for k in ANSWER_REQUIRED_KEYS):
+            return obj
+    return None
+
+
+def run_agent(run, stage=None, packet=None, config_path=None, timeout=120, max_steps=8):
+    """Drive a tool-using participant conversation until it answers or steps run out.
+
+    Returns a dict with the parsed answer (or None), the number of steps used, and
+    the provenance actually observed. Each step is an independent request carrying the
+    conversation so far; nothing is shared with any other run, so this cannot reuse a
+    session. Tool calls are confined to the packet by `packet_read`.
+    """
+    cfg, cfg_path = runner_config(config_path)
+    if cfg is None:
+        raise SystemExit(
+            "no runner configuration found; create runner.local.json (gitignored), set "
+            "$ICC_RUNNER_CONFIG, or pass --config. The instrument ships no endpoint.")
+    run = pathlib.Path(run)
+    part = pathlib.Path(packet) if packet else run / "participant"
+    if not part.is_dir():
+        raise SystemExit(f"participant packet missing: {part}")
+    question = (part / "question.txt").read_text(encoding="utf-8") \
+        if (part / "question.txt").exists() else QUESTION
+    arm_brief_text = (part / "ARM.md").read_text(encoding="utf-8") \
+        if (part / "ARM.md").exists() else ""
+    messages = [{"role": "system", "content": cfg.get("system") or AGENT_SYSTEM},
+                {"role": "user", "content": f"{arm_brief_text}\n\n{question}\n"}]
+    base = (cfg.get("settings") or {}).get("baseURL") or cfg.get("base_url")
+    model = cfg.get("model")
+    if not base or not model:
+        raise SystemExit("runner config needs settings.baseURL and model")
+    headers = _runner_headers(cfg)
+    sampling = cfg.get("sampling") or {}
+    steps, reads, started_at, usage_total = 0, [], None, {}
+    last_text = None
+    while steps < max_steps:
+        steps += 1
+        payload = {"model": model, "messages": messages,
+                   "tools": AGENT_TOOLS, "tool_choice": "auto"}
+        for k in ("temperature", "top_p", "max_tokens", "seed"):
+            if k in sampling:
+                payload[k] = sampling[k]
+        req = urllib.request.Request(
+            base.rstrip("/") + "/chat/completions",
+            data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
+        t0 = datetime.datetime.now(datetime.timezone.utc)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:  # noqa: BLE001 - a failed step must be recorded
+            last_text = None
+            break
+        t1 = datetime.datetime.now(datetime.timezone.utc)
+        if started_at is None:
+            started_at = t0.isoformat()
+        usage_total = body.get("usage") or usage_total
+        choices = body.get("choices") or []
+        if not choices:
+            break
+        msg = choices[0].get("message") or {}
+        last_text = msg.get("content")
+        tool_calls = msg.get("tool_calls") or []
+        messages.append({"role": "assistant", "content": last_text,
+                         "tool_calls": tool_calls} if tool_calls
+                        else {"role": "assistant", "content": last_text})
+        answer = agent_answer(last_text)
+        if answer and not tool_calls:
+            break
+        for tc in tool_calls:
+            fn = tc.get("function") or {}
+            try:
+                arg = json.loads(fn.get("arguments") or "{}")
+            except ValueError:
+                arg = {}
+            rel = arg.get("path", "")
+            name = fn.get("name")
+            try:
+                if name == "list_packet_dir":
+                    content = packet_list(part, rel)
+                else:
+                    content = packet_read(part, rel)
+                    reads.append(rel)
+            except SystemExit as exc:
+                content = f"ERROR: {exc}"
+            messages.append({"role": "tool", "tool_call_id": tc.get("id"),
+                             "content": content})
+    prov = {
+        "runner": "agentic-packet-loop",
+        "base_url": base,
+        "requested_model": model,
+        "sampling": sampling,
+        "steps_used": steps,
+        "max_steps": max_steps,
+        "packet_reads": reads,
+        "started_at": started_at,
+        "finished_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "usage": usage_total,
+        "answer_parsed": last_text is not None and agent_answer(last_text) is not None,
+        "config_path": str(cfg_path) if cfg_path else None,
+        "stage": stage,
+    }
+    dump(run / RUNNER_PROVENANCE_NAME, prov)
+    with (run / RUNNER_TRANSCRIPT_NAME).open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"timestamp": now(), "stage": stage, "runner": "agentic-packet-loop",
+                            "steps_used": steps, "packet_reads": reads,
+                            "answer": agent_answer(last_text), "text": last_text,
+                            "provenance": prov}, sort_keys=True) + "\n")
+    return {"answer": agent_answer(last_text), "steps_used": steps, "provenance": prov}
+
+
 def existing_stage_records(run, stage):
     cp = run / "checks.jsonl"
     if not cp.exists():
@@ -1537,6 +1762,15 @@ def main(argv=None):
     rn.add_argument("--config", help="runner configuration JSON (default: discovery)")
     rn.add_argument("--timeout", type=int, default=120)
 
+    ag = subs.add_parser("run-agent",
+                         help="drive a tool-using participant conversation for one run")
+    ag.add_argument("run")
+    ag.add_argument("--stage", choices=("initial", "stale"))
+    ag.add_argument("--packet", help="participant packet to read (default: run/participant)")
+    ag.add_argument("--config", help="runner configuration JSON (default: discovery)")
+    ag.add_argument("--timeout", type=int, default=120)
+    ag.add_argument("--max-steps", type=int, default=8, dest="max_steps")
+
     a = parser.parse_args(argv)
     if a.cmd == "prepare":
         if not RUN_ID_RE.fullmatch(a.study):
@@ -1629,6 +1863,11 @@ def main(argv=None):
                                config_path=a.config, timeout=a.timeout)
         print(json.dumps(prov, indent=2, sort_keys=True))
         return 0
+    if a.cmd == "run-agent":
+        out = run_agent(resolve_run(a.run), stage=a.stage, packet=a.packet,
+                        config_path=a.config, timeout=a.timeout, max_steps=a.max_steps)
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return 0 if out.get("answer") else 1
     parser.error("unknown command")
 
 

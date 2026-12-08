@@ -162,6 +162,28 @@ forwarding, unreachable-endpoint failure, missing-configuration refusal, artifac
 digest, and unchanged scoring. A stub proves the plumbing; it does not prove live integration, which
 is reported separately.
 
+### Agentic participant loop
+
+A single completion cannot answer the study question, because the participant must read files in its
+own packet to find the values. `harness.py run-agent <run>` therefore drives a tool-using
+conversation: the model may call `read_packet_file` and `list_packet_dir`, and iterates until it
+emits an answer or the step budget (`--max-steps`, default 8) runs out.
+
+Both tools are confined to the packet by resolving the requested path and checking containment on
+the *resolved* path, so `../` traversal and absolute paths are refused rather than followed. The
+listing tool exists because navigation needs it: without it the agent stalls asking for paths it has
+no way to know, which was observed live before the tool was added.
+
+The answer is extracted tolerantly — prose and fenced code blocks are accepted, because models emit
+those — but a missing or partial object fails closed rather than being scored. Provenance records
+steps used, the packet files actually read, usage and timing, so a run can be audited for what the
+participant really saw rather than what it claims.
+
+Verified live on disposable non-registered arm-C runs: the agent navigated `ICC/INDEX.md` → context
+nodes → fixture source across 16–17 steps and produced an answer matching the deterministic ground
+truth exactly, which then scored `PASS initial` with `provenance: VERIFIED` through the documented
+transfer-and-check flow.
+
 ## Scaling beyond this instrument version (planned, not implemented)
 
 The following are designed but **not claimed implemented**; adding them must not be presented as

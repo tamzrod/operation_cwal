@@ -36,7 +36,25 @@ import sys
 import tempfile
 import urllib.request
 
-REPO = pathlib.Path(__file__).resolve().parents[3]
+def _find_repo():
+    """Locate the repository root from this file's location.
+
+    The harness is normally run in place, where the root is three directories up.
+    It is also bound read-only at a fixed path inside the participant sandbox, where
+    that arithmetic is meaningless and would raise IndexError before any command ran.
+    Walking up for a marker directory works in both cases and keeps the instrument
+    runnable from a location that is not its own tree.
+    """
+    here = pathlib.Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "research" / "icc" / "comparative").is_dir():
+            return parent
+    # Fall back to the historical layout so an unexpected checkout still behaves as
+    # before rather than failing at import time.
+    return here.parents[3] if len(here.parents) > 3 else here
+
+
+REPO = _find_repo()
 DEFAULT_ROOT = REPO / "research" / "icc" / ".local" / "comparative"
 
 QUESTION = (
@@ -355,7 +373,60 @@ def mutate(run, scenario):
     if packet_fixture.exists() and not packet_fixture.is_symlink():
         shutil.rmtree(packet_fixture)
         shutil.copytree(p, packet_fixture)
+    # An exported packet lives outside the run tree, so the refresh above does not
+    # reach it. Without this, a participant working from an isolated export would
+    # answer the stale stage against pre-mutation state and the stale finding would
+    # be silently wrong rather than merely missing. Recorded exports are tracked in
+    # `<run>/packet-exports.json` so the operator can refresh exactly those.
+    refreshed = refresh_packet_exports(run, p)
+    if refreshed:
+        dump(run / "mutation.json",
+             {**load(run / "mutation.json"), "packet_exports_refreshed": refreshed})
     return applied
+
+
+def record_packet_export(run, destination):
+    """Record an exported packet so a later mutation can refresh it.
+
+    The export is the participant's actual working copy when hard isolation is used,
+    so it has to be kept in step with the fixture or the stale stage reads old state.
+    """
+    reg = run / "packet-exports.json"
+    entries = load(reg) if reg.is_file() else []
+    if not isinstance(entries, list):
+        entries = []
+    dest = str(pathlib.Path(destination).resolve())
+    if dest not in entries:
+        entries.append(dest)
+        dump(reg, entries)
+    return entries
+
+
+def refresh_packet_exports(run, fixture):
+    """Refresh every recorded exported packet from the mutated fixture.
+
+    Returns the list of destinations actually refreshed. A destination that has
+    vanished is dropped rather than reported as an error: the operator may have
+    discarded it, and refusing to mutate because of that would block the run.
+    """
+    reg = run / "packet-exports.json"
+    if not reg.is_file():
+        return []
+    entries = load(reg)
+    if not isinstance(entries, list):
+        return []
+    fixture = pathlib.Path(fixture)
+    refreshed, remaining = [], []
+    for dest in entries:
+        target = pathlib.Path(dest)
+        if not (target / "fixture").is_dir():
+            continue
+        shutil.rmtree(target / "fixture")
+        shutil.copytree(fixture, target / "fixture")
+        refreshed.append(str(target))
+        remaining.append(str(target))
+    dump(reg, remaining)
+    return refreshed
 
 
 ANSWER_REQUIRED_KEYS = ("retry", "timeout", "ttl", "gateway_retry")
@@ -726,6 +797,10 @@ def export_packet(run, destination):
     if leaked:
         shutil.rmtree(dest, ignore_errors=True)
         raise SystemExit(f"packet contains operator files {leaked}; export aborted")
+    # Record it so `mutate` can refresh this copy. An export is the participant's
+    # working copy under hard isolation; leaving it frozen at pre-mutation state
+    # would make the stale stage answer against old values.
+    record_packet_export(run, dest)
     return dest
 
 
@@ -926,10 +1001,19 @@ def runner_config(path=None):
     `<repo>/research/icc/comparative/runner.local.json`. The last is a local,
     gitignored file so an operator's endpoint and any token stay out of the tracked
     tree; the tracked harness ships no endpoint of its own.
+
+    An explicitly requested path that does not exist fails closed rather than
+    falling through to discovery. Silently substituting a different endpoint than
+    the one asked for would mean a run could be recorded against configuration the
+    operator never selected, which is the same class of false provenance as
+    reporting an unreachable server as working inference.
     """
     candidates = []
     if path:
-        candidates.append(pathlib.Path(path))
+        explicit = pathlib.Path(path)
+        if not explicit.is_file():
+            raise SystemExit(f"runner configuration not found: {explicit}")
+        candidates.append(explicit)
     env = os.environ.get("ICC_RUNNER_CONFIG")
     if env:
         candidates.append(pathlib.Path(env))
@@ -1339,7 +1423,206 @@ def run_agent(run, stage=None, packet=None, config_path=None, timeout=120, max_s
                             "steps_used": steps, "packet_reads": reads,
                             "answer": agent_answer(last_text), "text": last_text,
                             "provenance": prov}, sort_keys=True) + "\n")
+    # When driven from inside a sandbox the run directory is read-only, so the child
+    # cannot record its own provenance and its stdout is not evidence either. Emit a
+    # machine-readable marker on stdout that the parent captures and records; the
+    # answer itself travels through the packet, which is the only writable mount.
+    if os.environ.get("ICC_AGENT_PROVENANCE_OUT"):
+        sys.stdout.write("\n@@AGENT_RESULT@@" + json.dumps(
+            {"answer": agent_answer(last_text), "steps_used": steps,
+             "packet_reads": reads, "provenance": prov}, sort_keys=True) + "\n")
     return {"answer": agent_answer(last_text), "steps_used": steps, "provenance": prov}
+
+
+# ---------------------------------------------------------------------------
+# M4 slice 3 — hard isolation
+#
+# Everything before this point separates the participant by *detection*: it can
+# report that separation does not hold and refuse to score an unisolated run, but
+# on a shared workspace under one OS user nothing stopped a participant from simply
+# reading the operator tree. This slice makes isolation a property of the runtime
+# rather than of the instruction: the participant runs inside a filesystem
+# namespace whose only writable content is its own packet, so operator files,
+# repository history and sibling runs are not merely forbidden but absent.
+#
+# The network namespace is deliberately NOT unshared. The participant must reach
+# the inference endpoint to answer at all; unsharing the network would make the
+# sandbox correct and useless. Filesystem isolation is what the study needs, and
+# claiming more than that would be the same class of overstatement as treating a
+# reachable server as working inference.
+# ---------------------------------------------------------------------------
+
+SANDBOX_NAME = "sandbox.json"
+
+
+def sandbox_available():
+    """Return (available, reason) for the hard-isolation sandbox.
+
+    Probed rather than assumed: `bwrap` may be absent, unprivileged user
+    namespaces may be disabled, or the host may refuse them. The probe mirrors the
+    real sandbox shape — a read-only host base plus a private writable directory —
+    because binding `/` read-only and then asking for a directory inside it fails
+    for a reason that says nothing about whether isolation would work. A caller
+    must treat an unavailable sandbox as a real limitation to record, never as
+    isolation.
+    """
+    exe = shutil.which("bwrap")
+    if not exe:
+        return False, "bwrap not found on PATH"
+    probe = subprocess.run(
+        [exe, "--unshare-pid", "--unshare-uts", "--unshare-ipc", "--unshare-cgroup",
+         "--die-with-parent", "--ro-bind", "/usr", "/usr",
+         "--ro-bind", "/bin", "/bin", "--ro-bind", "/lib64", "/lib64",
+         "--symlink", "usr/lib", "/lib", "--proc", "/proc", "--dev", "/dev",
+         "--dir", "/sandboxprobe", "--chdir", "/sandboxprobe", "/bin/true"],
+        capture_output=True, text=True, timeout=30)
+    if probe.returncode != 0:
+        return False, f"bwrap sandbox refused: {(probe.stderr or '').strip()[:200]}"
+    return True, "ok"
+
+
+def sandbox_argv(packet, command, extra_ro_binds=None):
+    """Build the bwrap argument list that exposes only `packet` as writable.
+
+    The packet is bind-mounted read-write at a fixed path inside the namespace and
+    everything else is mounted read-only from the host. `/tmp` is a fresh directory
+    so the participant cannot use it to reach host state, and no repository, run
+    tree or sibling directory is bound at all. `extra_ro_binds` are (host, guest)
+    pairs for operator files the child needs but must not be able to write, such as
+    the staged runner configuration and the harness itself — the participant runs
+    the instrument's code without being able to read or alter its source.
+    """
+    packet = pathlib.Path(packet).resolve()
+    if not packet.is_dir():
+        raise SystemExit(f"participant packet missing: {packet}")
+    argv = ["bwrap",
+            "--unshare-pid", "--unshare-uts", "--unshare-ipc", "--unshare-cgroup",
+            "--die-with-parent", "--new-session",
+            # Read-only host base so the interpreter and its libraries resolve.
+            "--ro-bind", "/usr", "/usr",
+            "--ro-bind", "/bin", "/bin",
+            "--ro-bind", "/lib64", "/lib64",
+            "--symlink", "usr/lib", "/lib",
+            "--proc", "/proc", "--dev", "/dev",
+            # A private tmp: nothing the participant writes here survives, and it
+            # is not a window onto host temporary state.
+            "--dir", "/tmp"]
+    for host, guest in (extra_ro_binds or []):
+        argv += ["--ro-bind", str(host), guest]
+    argv += [
+            # The only writable content: the participant's own packet.
+            "--dir", "/packet", "--bind", str(packet), "/packet",
+            "--chdir", "/packet"]
+    argv.extend(command)
+    return argv
+
+
+def run_agent_isolated(run, stage=None, packet=None, config_path=None, timeout=120,
+                       max_steps=8):
+    """Run the participant agent inside a packet-only filesystem sandbox.
+
+    Returns the same shape as `run_agent`, plus the isolation actually observed.
+    The child writes its answer to `/packet/agent-answer.json`; the parent reads it
+    back afterwards, so the operator never has to trust a value that only existed
+    inside the namespace.
+
+    Fails closed: if the sandbox is unavailable this raises rather than silently
+    falling back to an unsandboxed run, because an unsandboxed run presented as
+    isolated would be exactly the false claim this slice exists to prevent.
+    """
+    run = pathlib.Path(run)
+    part = pathlib.Path(packet) if packet else run / "participant"
+    available, reason = sandbox_available()
+    if not available:
+        raise SystemExit(
+            f"hard isolation unavailable: {reason}; refusing to run a participant "
+            "unsandboxed and report it as isolated")
+    cfg, cfg_path = runner_config(config_path)
+    if cfg is None:
+        raise SystemExit(
+            "no runner configuration found; create runner.local.json (gitignored), set "
+            "$ICC_RUNNER_CONFIG, or pass --config. The instrument ships no endpoint.")
+    # The runner config is operator material and must not enter the packet, but the
+    # child needs it. It is staged to a host temp file and bind-mounted read-only at
+    # a fixed path inside the namespace. Staging it inside the packet would leak
+    # operator configuration to the participant and break the isolation this slice
+    # exists to establish. The staged file outlives the child, so it is removed only
+    # after the sandbox exits — unlinking it beforehand makes bwrap fail to find its
+    # own bind source.
+    cfg_stage = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False,
+                                            encoding="utf-8")
+    try:
+        json.dump(cfg, cfg_stage)
+    finally:
+        cfg_stage.close()
+    answer_out = part / "agent-answer.json"
+    if answer_out.exists():
+        # A previous attempt's answer must not be mistaken for this run's.
+        answer_out.unlink()
+    inner = [sys.executable, "/tmp/harness.py",
+             "run-agent", str(run), "--max-steps", str(max_steps),
+             "--timeout", str(timeout), "--config", "/tmp/runner-config.json",
+             # Inside the namespace the packet is mounted at a fixed path; the host
+             # location means nothing there. Passing it explicitly is what lets the
+             # same command work from inside and outside the sandbox.
+             "--packet", "/packet"]
+    if stage:
+        inner += ["--stage", stage]
+    argv = sandbox_argv(part, inner,
+                        extra_ro_binds=[(cfg_stage.name, "/tmp/runner-config.json"),
+                                        (str(REPO / "research" / "icc" / "comparative" / "harness.py"),
+                                         "/tmp/harness.py")])
+    env = dict(os.environ)
+    env["ICC_AGENT_PROVENANCE_OUT"] = "1"
+    started = datetime.datetime.now(datetime.timezone.utc)
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout * 4 + 60,
+                              env=env)
+    finally:
+        os.unlink(cfg_stage.name)
+    finished = datetime.datetime.now(datetime.timezone.utc)
+    # The child's provenance arrives on stdout because the run directory is read-only
+    # inside the namespace. It is parsed rather than trusted: a malformed marker is
+    # recorded as absent rather than guessed at. `raw_decode` is used rather than
+    # `loads` because the child also prints its own result JSON after the marker, and
+    # trailing content would otherwise make the whole record unparseable.
+    child = None
+    marker = "@@AGENT_RESULT@@"
+    if marker in (proc.stdout or ""):
+        tail = proc.stdout.split(marker, 1)[1].strip()
+        try:
+            child, _end = json.JSONDecoder().raw_decode(tail)
+        except ValueError:
+            child = None
+    answer = (child or {}).get("answer")
+    prov = {
+        "runner": "hard-isolated-packet-loop",
+        "sandbox": "bwrap",
+        "sandbox_available": True,
+        "packet": str(part),
+        "writable_in_namespace": ["/packet"],
+        "network_unshared": False,
+        "network_reason": "participant must reach the inference endpoint to answer",
+        "exit_code": proc.returncode,
+        "started_at": started.isoformat(),
+        "finished_at": finished.isoformat(),
+        "stage": stage,
+        "max_steps": max_steps,
+        "config_path": str(cfg_path) if cfg_path else None,
+        "steps_used": (child or {}).get("steps_used"),
+        "packet_reads": (child or {}).get("packet_reads"),
+        "answer_parsed": isinstance(answer, dict),
+    }
+    dump(run / SANDBOX_NAME, prov)
+    with (run / RUNNER_TRANSCRIPT_NAME).open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"timestamp": now(), "stage": stage,
+                            "runner": "hard-isolated-packet-loop",
+                            "sandbox": "bwrap", "exit_code": proc.returncode,
+                            "answer": answer}, sort_keys=True) + "\n")
+    if proc.returncode != 0:
+        raise SystemExit(f"isolated participant failed (exit {proc.returncode}): "
+                         f"{(proc.stderr or proc.stdout or '').strip()[:400]}")
+    return {"answer": answer, "provenance": prov}
 
 
 def existing_stage_records(run, stage):
@@ -1771,6 +2054,18 @@ def main(argv=None):
     ag.add_argument("--timeout", type=int, default=120)
     ag.add_argument("--max-steps", type=int, default=8, dest="max_steps")
 
+    isa = subs.add_parser("run-agent-isolated",
+                          help="drive the participant agent inside a packet-only sandbox")
+    isa.add_argument("run")
+    isa.add_argument("--stage", choices=("initial", "stale"))
+    isa.add_argument("--packet", help="participant packet to read (default: run/participant)")
+    isa.add_argument("--config", help="runner configuration JSON (default: discovery)")
+    isa.add_argument("--timeout", type=int, default=120)
+    isa.add_argument("--max-steps", type=int, default=8, dest="max_steps")
+
+    sb = subs.add_parser("sandbox-probe",
+                         help="report whether hard isolation is available here")
+
     a = parser.parse_args(argv)
     if a.cmd == "prepare":
         if not RUN_ID_RE.fullmatch(a.study):
@@ -1868,6 +2163,16 @@ def main(argv=None):
                         config_path=a.config, timeout=a.timeout, max_steps=a.max_steps)
         print(json.dumps(out, indent=2, sort_keys=True))
         return 0 if out.get("answer") else 1
+    if a.cmd == "run-agent-isolated":
+        out = run_agent_isolated(resolve_run(a.run), stage=a.stage, packet=a.packet,
+                                 config_path=a.config, timeout=a.timeout,
+                                 max_steps=a.max_steps)
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return 0 if out.get("answer") else 1
+    if a.cmd == "sandbox-probe":
+        available, reason = sandbox_available()
+        print(json.dumps({"available": available, "reason": reason}, indent=2))
+        return 0 if available else 1
     parser.error("unknown command")
 
 

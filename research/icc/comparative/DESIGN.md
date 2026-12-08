@@ -184,6 +184,46 @@ nodes → fixture source across 16–17 steps and produced an answer matching th
 truth exactly, which then scored `PASS initial` with `provenance: VERIFIED` through the documented
 transfer-and-check flow.
 
+The default step budget of 8 is too small for this model in practice: observed live, it needs
+roughly 16 steps to navigate and answer, and at 8 or even 14 it exhausts the budget mid-navigation
+without ever emitting an answer. Raise `--max-steps` rather than reading a budget exhaustion as a
+participant failure.
+
+### Hard isolation
+
+Everything above separates the participant by *detection*: `isolation` reports findings and
+`check` refuses to score an unseparated run, but on a shared workspace under one OS user nothing
+stopped a participant from simply reading the operator tree. `harness.py run-agent-isolated <run>`
+makes isolation a property of the runtime instead: the participant runs inside a `bwrap` filesystem
+namespace whose only writable content is its own packet, mounted at `/packet`. Operator files,
+repository source, git history and sibling runs are not bound at all, so they are absent rather
+than merely forbidden.
+
+The network namespace is deliberately **not** unshared — the participant must reach the inference
+endpoint to answer at all. Filesystem isolation is what the study needs; claiming more than that
+would be the same class of overstatement as treating a reachable server as working inference.
+
+`run-agent-isolated` fails closed when the sandbox is unavailable rather than falling back to an
+unsandboxed run and reporting it as isolated. The child cannot write to the run directory from
+inside the namespace, so its provenance is returned on stdout and recorded by the parent; a
+malformed marker is recorded as absent rather than guessed at.
+
+Verified live on a disposable non-registered arm-C run: inside the sandbox, reading an operator
+secret by absolute path, reading `harness.py`, listing the repository root, reading a sibling run
+tree and reading git history all failed with "No such file or directory", writing outside the
+packet was refused, and reading its own packet worked. The agent then answered both stages through
+the isolated loop with values matching deterministic ground truth exactly.
+
+Two defects were found and repaired within this slice:
+
+1. **Exported packets were frozen at pre-mutation state.** `mutate` refreshes
+   `<run>/participant/fixture`, but an exported packet lives outside the run tree, so a participant
+   working from an isolated export answered the stale stage against *old* values — silently wrong
+   rather than merely missing. Exports are now recorded in `<run>/packet-exports.json` and refreshed
+   by `mutate`; a vanished export is dropped rather than blocking the mutation.
+2. **An explicitly requested runner config that did not exist fell through to discovery**, so a run
+   could be recorded against an endpoint the operator never selected. It now fails closed.
+
 ## Scaling beyond this instrument version (planned, not implemented)
 
 The following are designed but **not claimed implemented**; adding them must not be presented as

@@ -50,7 +50,22 @@ python3 research/icc/comparative/harness.py export-packet <run> --to /path/outsi
 # 9. Operator transfers participant answers explicitly and audits the transfers
 python3 research/icc/comparative/harness.py transfer <run> --from /path/packet/answer-initial.json --stage initial
 python3 research/icc/comparative/harness.py transfers <run>
+
+# 10. Optional: run the participant inside a packet-only sandbox (hard isolation)
+python3 research/icc/comparative/harness.py sandbox-probe
+python3 research/icc/comparative/harness.py run-agent-isolated <run> --packet /path/outside/packet \
+    --stage initial --max-steps 24
 ```
+
+`run-agent-isolated` runs the participant inside a `bwrap` filesystem namespace whose only writable
+content is its own packet, so operator files, repository source, history and sibling runs are absent
+rather than merely forbidden. It fails closed when the sandbox is unavailable instead of running
+unsandboxed and reporting isolation. The network namespace is deliberately retained: the participant
+must reach the inference endpoint. `--max-steps` defaults to 8, which is too small in practice —
+observed live, the agent needs roughly 16 steps to navigate and answer.
+
+Exports are recorded in `<run>/packet-exports.json` and refreshed by `mutate`, so an isolated
+participant sees the controlled change at the stale stage rather than pre-mutation state.
 
 `validate` is a **structural** check (graph, paths, JSON, index parity) and stays valid on a
 freshly prepared run that has no submission yet. Submission completeness is audited separately

@@ -272,7 +272,67 @@ def main():
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
-        # 19. Scoring rules are untouched by the runner work.
+        # 20. Hard isolation: the sandbox argv exposes only the packet as writable.
+        tmp = tempfile.mkdtemp(prefix="icc-runner-")
+        try:
+            part = pathlib.Path(tmp) / "packet"
+            (part / "fixture").mkdir(parents=True)
+            (part / "question.txt").write_text("q\n", encoding="utf-8")
+            argv = harness.sandbox_argv(part, ["/bin/true"])
+            joined = " ".join(argv)
+            results.append(("sandbox-binds-packet-readwrite",
+                            "--bind" in argv and str(part.resolve()) in argv
+                            and "/packet" in argv,
+                            f"binds={argv.count('--bind')}"))
+            # The network namespace must NOT be unshared: the participant has to
+            # reach the inference endpoint, and claiming otherwise would overstate.
+            results.append(("sandbox-keeps-network",
+                            "--unshare-net" not in argv,
+                            "network retained by design"))
+            # The packet must be the only writable mount: a read-only bind would let
+            # the participant read but never record its own answer.
+            ro_binds = [argv[i + 1] for i, a in enumerate(argv) if a == "--ro-bind"]
+            results.append(("sandbox-packet-not-read-only",
+                            str(part.resolve()) not in ro_binds,
+                            f"ro_binds={len(ro_binds)}"))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+        # 21. Hard isolation refuses to run when the sandbox is unavailable, rather
+        # than silently falling back to an unsandboxed run reported as isolated.
+        tmp = tempfile.mkdtemp(prefix="icc-runner-")
+        try:
+            run = make_run(tmp)
+            cfgpath = pathlib.Path(tmp) / "runner.json"
+            cfgpath.write_text(json.dumps(cfg), encoding="utf-8")
+            original = harness.sandbox_available
+            harness.sandbox_available = lambda: (False, "probe-disabled")
+            try:
+                harness.run_agent_isolated(run, config_path=str(cfgpath))
+                results.append(("isolated-refuses-without-sandbox", False,
+                                "ran unsandboxed instead of refusing"))
+            except SystemExit as exc:
+                results.append(("isolated-refuses-without-sandbox",
+                                "hard isolation unavailable" in str(exc),
+                                str(exc)[:90]))
+            finally:
+                harness.sandbox_available = original
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+        # 22. An explicitly requested config that does not exist fails closed instead
+        # of silently falling back to a discovered endpoint.
+        tmp = tempfile.mkdtemp(prefix="icc-runner-")
+        try:
+            run = make_run(tmp)
+            missing = pathlib.Path(tmp) / "absent.json"
+            results.append(expect_reject(
+                "explicit-missing-config-refused",
+                lambda: harness.runner_config(str(missing))))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+        # 23. Scoring rules are untouched by the runner work.
         tmp = tempfile.mkdtemp(prefix="icc-runner-")
         try:
             fixture = pathlib.Path(tmp) / "fixture"

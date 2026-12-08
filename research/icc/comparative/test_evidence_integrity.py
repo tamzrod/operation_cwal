@@ -30,6 +30,32 @@ def make_run(tmp, name="run"):
     return run
 
 
+def seed_fixture(fixture):
+    """Create a minimal git-tracked fixture that `mutate` can operate on.
+
+    `mutate` refuses to run on a dirty or missing fixture, so the export-refresh
+    probes need a real one rather than the bare directory `make_run` creates.
+    """
+    fixture = pathlib.Path(fixture)
+    (fixture / "src/transport").mkdir(parents=True, exist_ok=True)
+    (fixture / "src/storage").mkdir(parents=True, exist_ok=True)
+    (fixture / "src/auth").mkdir(parents=True, exist_ok=True)
+    (fixture / "src/gateway").mkdir(parents=True, exist_ok=True)
+    (fixture / "docs").mkdir(parents=True, exist_ok=True)
+    for rel, key, val in (("src/transport/config.cfg", "retry", 3),
+                          ("src/storage/config.cfg", "timeout", 17),
+                          ("src/auth/keys.cfg", "ttl", 513),
+                          ("src/gateway/config.cfg", "retry_cap", 9)):
+        (fixture / rel).write_text(f"{key}={val}\n", encoding="utf-8")
+    (fixture / "docs/legacy.md").write_text("# Legacy notes\n", encoding="utf-8")
+    harness.git(fixture, "init", "-q")
+    harness.git(fixture, "config", "user.email", "t@e.st")
+    harness.git(fixture, "config", "user.name", "t")
+    harness.git(fixture, "add", "-A")
+    harness.git(fixture, "commit", "-qm", "fixture baseline")
+    return fixture
+
+
 def write_answer(run, payload, name="answer-initial.json", raw=None):
     ap = run / "participant" / name
     if raw is not None:
@@ -604,6 +630,35 @@ def main():
         except SystemExit as exc:
             results.append(("transferred-answer-still-needs-observations", True,
                             str(exc)[:70]))
+
+        # 48b. An exported packet is refreshed by mutation, so an isolated participant
+        # cannot answer the stale stage against pre-mutation state.
+        exp_run = make_run(tmp, f"r{len(results)+200}")
+        # `mutate` operates on the run fixture and refreshes the packet copy from it,
+        # so both need a real tracked fixture for the export-refresh path to be real.
+        seed_fixture(exp_run / "fixture")
+        shutil.copytree(exp_run / "fixture", exp_run / "participant" / "fixture")
+        export = pathlib.Path(tmp) / "export"
+        harness.export_packet(exp_run, export)
+        before = (export / "fixture/src/transport/config.cfg").read_text()
+        harness.mutate(exp_run, "relevant")
+        after = (export / "fixture/src/transport/config.cfg").read_text()
+        results.append(("export-refreshed-by-mutation", before != after,
+                        f"before={before.strip()} after={after.strip()}"))
+        reg = exp_run / "packet-exports.json"
+        results.append(("export-recorded-for-refresh",
+                        reg.is_file() and str(export.resolve()) in json.loads(reg.read_text()),
+                        "registry tracks the export"))
+
+        # 48c. A vanished export is dropped rather than blocking the mutation.
+        gone_run = make_run(tmp, f"r{len(results)+300}")
+        seed_fixture(gone_run / "fixture")
+        gone = pathlib.Path(tmp) / "gone"
+        harness.export_packet(gone_run, gone)
+        shutil.rmtree(gone)
+        applied = harness.mutate(gone_run, "unrelated")
+        results.append(("vanished-export-does-not-block-mutation", bool(applied),
+                        f"applied={applied}"))
 
         # 48. Scoring rules unchanged: truth/stale_map still deterministic.
         run = make_run(tmp, f"r{len(results)+100}")

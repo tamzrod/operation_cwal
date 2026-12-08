@@ -398,13 +398,20 @@ def require_submission(run, answer):
     # RUN.md step 7 both instruct the participant to write it there. Looking for it at
     # the run root instead would reject every correctly-followed submission, so accept
     # the packet location as authoritative and the run root only as a legacy fallback.
-    obs = ap.parent / "observations.json"
+    #
+    # The answer being scored may be a transferred copy under <run>/transfers/, which is
+    # not where the participant wrote observations.json. Resolving it relative to the
+    # answer's own directory therefore rejected every legitimately transferred answer,
+    # so the packet is checked first and the answer's directory only as a fallback.
+    obs = run / "participant" / "observations.json"
+    if not obs.exists():
+        obs = ap.parent / "observations.json"
     if not obs.exists():
         obs = run / "observations.json"
     if not obs.exists():
         raise SystemExit(
-            f"observations.json missing from {ap.parent}: participant submission is "
-            "incomplete, refusing to score"
+            f"observations.json missing from {run / 'participant'}: participant "
+            "submission is incomplete, refusing to score"
         )
     raw = ap.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
@@ -819,6 +826,54 @@ def transfer_problems(run):
                 f"answer present without a transfer record: {ap.name}; it entered the "
                 "run without an explicit recorded transfer")
     return problems
+
+
+def require_transfer(run, answer, stage):
+    """Require that the answer being scored arrived through an explicit transfer.
+
+    Returns the transferred path. Scoring must not read a file the operator happened to
+    point at: without this, `--answer` accepts any path and the recorded transfer is
+    decorative. The gate fails closed when no transfer record exists for the stage, when
+    the transferred bytes no longer match the digest recorded at transfer time, or when
+    the supplied answer differs from what was transferred.
+
+    Placed at the CLI boundary rather than inside `check()` so the instrument self-test
+    (`smoke`) can still exercise operator-flag scoring directly, which is the same
+    placement rationale that kept the M2 submission gate from breaking smoke.
+    """
+    transfers = run / "transfers"
+    expected_name = f"answer-{stage}.json"
+    rec_path = transfers / f"answer-{stage}.transfer.json"
+    if not rec_path.exists():
+        raise SystemExit(
+            f"no recorded transfer for stage {stage!r}: {rec_path}; refusing to score. "
+            "Transfer the participant answer explicitly with `harness.py transfer` so "
+            "the bytes scored are recorded")
+    try:
+        meta = load(rec_path)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"transfer record unreadable: {rec_path}: {exc}")
+    dest = transfers / expected_name
+    if not dest.exists():
+        raise SystemExit(
+            f"transferred answer missing for stage {stage!r}: {dest}; refusing to score")
+    recorded = meta.get("sha256")
+    actual = hashlib.sha256(dest.read_bytes()).hexdigest()
+    if recorded != actual:
+        raise SystemExit(
+            f"transferred answer modified after transfer: {expected_name}; recorded "
+            f"{recorded} does not match contents {actual}; refusing to score")
+    if answer:
+        supplied = pathlib.Path(answer)
+        if not supplied.exists():
+            raise SystemExit(f"answer file missing: {supplied}")
+        supplied_digest = hashlib.sha256(supplied.read_bytes()).hexdigest()
+        if supplied_digest != actual:
+            raise SystemExit(
+                f"supplied answer differs from the transferred answer for stage "
+                f"{stage!r}: {supplied} hashes to {supplied_digest} but the transfer "
+                f"recorded {actual}; refusing to score")
+    return dest
 
 
 def existing_stage_records(run, stage):
@@ -1240,6 +1295,9 @@ def main(argv=None):
         # gate is enforced here at the CLI boundary so the instrument self-test
         # (smoke) can still exercise operator-flag scoring directly.
         require_submission(run, a.answer)
+        # The answer must also have arrived through an explicit recorded transfer, so
+        # scoring cannot read a file the operator merely pointed at.
+        require_transfer(run, a.answer, a.stage)
         return check(run, a.stage, a.retry, a.timeout, a.ttl, a.gateway_retry, stale,
                      answer=a.answer, allow_repeat=a.allow_repeat)
     if a.cmd == "seal":

@@ -500,7 +500,112 @@ def main():
         problems = harness.transfer_problems(run)
         results.append(("transfer-clean-when-recorded", not problems, json.dumps(problems)))
 
-        # 41. Scoring rules unchanged: truth/stale_map still deterministic.
+        # 41. M3 slice 3: scoring without a recorded transfer is refused.
+        study = pathlib.Path(tmp) / "study41"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-g1")
+        try:
+            harness.require_transfer(run, None, "initial")
+            results.append(("transfer-gate-no-record-refused", False, "accepted; no refusal"))
+        except SystemExit as exc:
+            results.append(("transfer-gate-no-record-refused", True, str(exc)[:70]))
+
+        # 42. M3 slice 3: a recorded transfer lets scoring proceed.
+        study = pathlib.Path(tmp) / "study42"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-g2")
+        src = study / "answer-initial.json"
+        src.write_text(json.dumps(COMPLETE), encoding="utf-8")
+        harness.transfer_answer(run, str(src), "initial")
+        try:
+            dest = harness.require_transfer(run, None, "initial")
+            results.append(("transfer-gate-recorded-accepted", dest.exists(), str(dest)))
+        except SystemExit as exc:
+            results.append(("transfer-gate-recorded-accepted", False, f"rejected: {exc}"))
+
+        # 43. M3 slice 3: an answer edited after transfer is refused at scoring.
+        study = pathlib.Path(tmp) / "study43"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-g3")
+        src = study / "answer-initial.json"
+        src.write_text(json.dumps(COMPLETE), encoding="utf-8")
+        dest = harness.transfer_answer(run, str(src), "initial")
+        dest.write_text(json.dumps(dict(COMPLETE, retry=999)), encoding="utf-8")
+        try:
+            harness.require_transfer(run, None, "initial")
+            results.append(("transfer-gate-post-transfer-edit-refused", False,
+                            "accepted; no refusal"))
+        except SystemExit as exc:
+            results.append(("transfer-gate-post-transfer-edit-refused", True, str(exc)[:70]))
+
+        # 44. M3 slice 3: a supplied answer that differs from the transferred one is
+        # refused, so the operator cannot substitute different bytes at scoring time.
+        study = pathlib.Path(tmp) / "study44"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-g4")
+        src = study / "answer-initial.json"
+        src.write_text(json.dumps(COMPLETE), encoding="utf-8")
+        harness.transfer_answer(run, str(src), "initial")
+        other = study / "other.json"
+        other.write_text(json.dumps(dict(COMPLETE, retry=777)), encoding="utf-8")
+        try:
+            harness.require_transfer(run, str(other), "initial")
+            results.append(("transfer-gate-substituted-answer-refused", False,
+                            "accepted; no refusal"))
+        except SystemExit as exc:
+            results.append(("transfer-gate-substituted-answer-refused", True, str(exc)[:70]))
+
+        # 45. M3 slice 3: the identical supplied answer is accepted, so the gate does not
+        # merely reject everything.
+        study = pathlib.Path(tmp) / "study45"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-g5")
+        src = study / "answer-initial.json"
+        src.write_text(json.dumps(COMPLETE), encoding="utf-8")
+        dest = harness.transfer_answer(run, str(src), "initial")
+        try:
+            got = harness.require_transfer(run, str(dest), "initial")
+            results.append(("transfer-gate-identical-answer-accepted",
+                            got == dest, str(got)))
+        except SystemExit as exc:
+            results.append(("transfer-gate-identical-answer-accepted", False, f"rejected: {exc}"))
+
+        # 46. M3 slice 3 regression: scoring a transferred answer must still find
+        # observations.json in the participant packet. The gate resolved it beside the
+        # answer file, so every legitimately transferred answer was rejected.
+        study = pathlib.Path(tmp) / "study46"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-xfer")
+        (run / "participant").mkdir(parents=True)
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        src = run / "participant" / "answer-initial.json"
+        src.write_text(json.dumps(COMPLETE), encoding="utf-8")
+        dest = harness.transfer_answer(run, str(src), "initial")
+        try:
+            meta, data = harness.require_submission(run, str(dest))
+            results.append(("transferred-answer-finds-packet-observations",
+                            "answer_sha256" in meta, meta["answer_sha256"][:16]))
+        except SystemExit as exc:
+            results.append(("transferred-answer-finds-packet-observations", False,
+                            f"rejected: {exc}"))
+
+        # 47. M3 slice 3 regression: the fix must not weaken the gate — with no
+        # observations anywhere, a transferred answer is still refused.
+        study = pathlib.Path(tmp) / "study47"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-noobs")
+        src = study / "answer-initial.json"
+        src.write_text(json.dumps(COMPLETE), encoding="utf-8")
+        dest = harness.transfer_answer(run, str(src), "initial")
+        try:
+            harness.require_submission(run, str(dest))
+            results.append(("transferred-answer-still-needs-observations", False,
+                            "accepted; gate weakened"))
+        except SystemExit as exc:
+            results.append(("transferred-answer-still-needs-observations", True,
+                            str(exc)[:70]))
+
+        # 48. Scoring rules unchanged: truth/stale_map still deterministic.
         run = make_run(tmp, f"r{len(results)+100}")
         fixture = run / "fixture"
         for rel, key, val in (

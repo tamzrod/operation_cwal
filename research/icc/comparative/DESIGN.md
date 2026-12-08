@@ -99,6 +99,12 @@ answer edited after transfer, and any answer present without a transfer record. 
 written by the harness rather than taken from the participant, because a participant-supplied hash
 proves nothing.
 
+Scoring enforces this: `check` refuses to score unless a recorded transfer exists for the stage, the
+transferred bytes still match the digest recorded at transfer time, and any answer supplied with
+`--answer` hashes identically to what was transferred. Without that, `--answer` would accept any path
+and the transfer record would be decorative. The gate sits at the CLI boundary rather than inside
+`check()` so the instrument self-test can still exercise operator-flag scoring directly.
+
 ## Scaling beyond this instrument version (planned, not implemented)
 
 The following are designed but **not claimed implemented**; adding them must not be presented as

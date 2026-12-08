@@ -82,7 +82,10 @@ directory and prior evidence cannot be contaminated. Answers move by explicit re
 `transfer --from <path> --stage <initial|stale>` copies the bytes into `<run>/transfers/` and records
 the SHA-256 of what moved; it refuses a stage whose filename does not match and refuses to overwrite
 an existing transfer. `transfers` reports any transferred answer edited after transfer, or any answer
-present without a transfer record.
+present without a transfer record. `check` refuses to score unless a recorded transfer exists for the
+stage, the transferred bytes still match the digest recorded at transfer time, and any answer passed
+to `--answer` hashes identically to what was transferred — so scoring cannot read a file the operator
+merely pointed at.
 
 ## Boundaries and limits
 

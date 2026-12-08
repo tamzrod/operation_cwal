@@ -369,7 +369,7 @@ def require_submission(run, answer):
 
     - the answer file must exist and be readable JSON;
     - it must carry every required key, so a partial submission cannot score;
-    - observations.json must already exist in the run directory, proving the
+    - observations.json must already exist in the participant packet, proving the
       participant finished its packet rather than the operator answering first;
     - the recorded SHA-256 is recomputed from the bytes actually read and any
       mismatch aborts, so a file edited after submission cannot be scored.
@@ -395,10 +395,16 @@ def require_submission(run, answer):
         raise SystemExit(
             f"answer packet incomplete, missing {', '.join(missing)}: {ap}"
         )
-    obs = run / "observations.json"
+    # observations.json belongs to the participant packet: PARTICIPANT.md section 5 and
+    # RUN.md step 7 both instruct the participant to write it there. Looking for it at
+    # the run root instead would reject every correctly-followed submission, so accept
+    # the packet location as authoritative and the run root only as a legacy fallback.
+    obs = ap.parent / "observations.json"
+    if not obs.exists():
+        obs = run / "observations.json"
     if not obs.exists():
         raise SystemExit(
-            f"observations.json missing in {run}: participant submission is "
+            f"observations.json missing from {ap.parent}: participant submission is "
             "incomplete, refusing to score"
         )
     raw = ap.read_bytes()

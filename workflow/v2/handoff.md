@@ -1,6 +1,6 @@
 # V2 latest handoff
 Package reference: ICC-RESEARCH-COMPARATIVE-002
-Checkpoint reference: 22
+Checkpoint reference: 23
 Owner decision: reconstruct ICC-P004 from scratch; prior work unavailable, historical existence UNKNOWN. Authorization and full scope persisted in workflow/v2/tasks/ICC-P004.md. No further approval needed for bounded implementation/publication. ICC-P003 remains paused.
 Significant progress: M1 plan published at 3e7f0c651e4e4d10c8fccb1805f494e9603a8f68. Prior checkpoint 18 preserved in Git at 860f8e3. Owner exclusion of disputed run recorded; primary n=0/36, historical three executions preserved.
 M2 first slice IMPLEMENTED (this checkpoint): submission-before-scoring and answer hash re-verification.
@@ -30,6 +30,31 @@ Unresolved issues: (1) The receipt lives beside the answer in the participant di
 Next exact safe action: Continue M2 slice 2 — require `observations.json` and both answer files in `validate_run`, then add sealed packet manifests. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
 
 Blockers: none for the current slice. Live runner availability still unverified; do not claim live isolation from synthetic tests. No registered cells until human readiness approval.
+
+## M2 slice 1 defect found and repaired — checkpoint 23
+
+Material discovery: while preparing M2 slice 2, the documented participant workflow was replayed end to end on a disposable run and it FAILED. `require_submission` (slice 1) looked for `observations.json` at the **run root** (`run / "observations.json"`), but `PARTICIPANT.md` section 5 and `RUN.md` step 7 both instruct the participant to write it **inside the participant packet**. Every correctly-followed submission was therefore rejected with "observations.json missing ... refusing to score". Observed on a real prepared arm-C run: documented workflow exit 1; the same run with the file copied to the run root scored `PASS initial` exit 0.
+
+Why slice 1 did not catch it: `smoke` calls `check()` directly and never writes `observations.json`, so it bypasses the CLI gate entirely; the synthetic suite only ever created the file at the run root, encoding the same wrong assumption as the implementation. The defect was invisible to both existing suites — a self-test blind spot, not a scoring error.
+
+Repair: `require_submission` now resolves observations from `ap.parent / "observations.json"` (the packet, authoritative) and falls back to the run root only for legacy compatibility. Three regression probes added: observations-at-run-root accepted, observations-in-packet accepted, and absent-everywhere still rejected so the gate is not weakened.
+
+Test results / evidence / provenance:
+- `py_compile` on harness.py and test_evidence_integrity.py — exit 0. VERIFIED.
+- `test_evidence_integrity.py` — 14/14 probes PASS, exit 0 (was 11/11; three new regression probes). VERIFIED (synthetic; instrument self-test only).
+- `harness.py smoke` — `SMOKE PASS`, exit 0, unchanged from the checkpoint 21 baseline. Scoring behavior identical. VERIFIED.
+- End-to-end on a disposable prepared arm-C run under a temporary root: documented workflow (observations in packet) now scores `PASS initial` exit 0; full lifecycle through `mutate --scenario relevant` and the stale stage scored `PASS stale` exit 0 with the operator-only expected set. Post-submission answer edit still rejected by the receipt hash (exit 1). Run deleted afterwards; no registered cell executed, no registered run touched. VERIFIED.
+- Diff is confined to the observations path resolution plus its docstring and message; `truth`, `stale_map`, `mutate`, `SOURCES`, `build_map` and the `ok = phase_ok and actual == expected` rule are untouched. VERIFIED by diff review.
+- Source fingerprints after repair: `harness.py` SHA-256 `06a159ba07630915082c3ae2ddcb0530e8bc3fbc5d77f2a0bc805f8fda5201be`; `test_evidence_integrity.py` SHA-256 `8389d3184d2210f61a1c3878fbba9fa5d19134956dd8795714daaf240573a388`. Slice-1 fingerprints verified matching at resume before building on them: `harness.py` `9c7727bc...`, tests `a6c05b11...`.
+- Environment: Python 3.14.4, Linux, single worktree `/home/sysadmin/apps/icc-opencode-test`, branch `proposal/icc-validation-and-utilization`, HEAD at resume `c9c025f56dcb70caee19c1b8e1ca914f359a4935`.
+
+Failure accounting: no bounded attempt failed. This was an in-scope defect repaired within the same M2 attempt A1, so per STATE.md it does not increment the failure counters; ICC-P004 remains 0 failed attempts.
+
+Decisions and rationale: the packet location is authoritative because both participant-facing documents specify it; the run-root fallback preserves any already-recorded slice-1 evidence rather than invalidating it. The gate still fails closed when observations are absent from both locations, so submission-before-scoring is not weakened.
+
+Unresolved issues: (1) The receipt lives beside the answer in the participant directory and is not yet protected from a participant with write access to that directory; durable independently verifiable evidence bundles remain for later M2 slices. (2) Live runner availability unverified; no claim of real isolation from synthetic tests. (3) Owner negative tests only partially addressed — unauthorized access and session reuse remain unimplemented (M3/M5). (4) Raw evidence remains gitignored, blocking E3. (5) No independent human review. (6) `validate_run` still does not require observations or both answer files — this is the remaining slice-2 work.
+
+Next exact safe action: Continue M2 slice 2 — require `observations.json` and both answer files in `validate_run`, then add sealed packet manifests. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
 
 ## Autonomous operation armed — checkpoint 22
 Owner instruction: `now arm autonomous operation cwal`. Continue all remaining ICC-P004 slices M2–M6 automatically within existing scope. After each significant milestone persist state, handoff, task progress and actual artifacts, publish non-force and verify remote; then continue without waiting for a user turn. On context exhaustion or runtime guard termination, recover in a fresh session using `operation cwal` alone. Stop at genuine blocker, authority/role boundary or final readiness gate. ICC-P003 remains paused. No new tests or implementation changes in this authorization checkpoint.

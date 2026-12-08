@@ -155,7 +155,33 @@ def main():
             "self-declared-hash-conflicts-with-receipt",
             lambda: harness.require_submission(run, str(ap))))
 
-        # 9. Scoring rules unchanged: truth/stale_map still deterministic.
+        # 9. Regression (checkpoint 23): observations.json written in the participant
+        # packet, exactly as PARTICIPANT.md s5 and RUN.md step 7 instruct, must be
+        # accepted. Slice 1 looked only at the run root and rejected every correctly
+        # followed submission.
+        run = make_run(tmp, "r9")
+        (run / "observations.json").write_text("{}", encoding="utf-8")
+        ap = write_answer(run, COMPLETE)
+        results.append(expect_accept(
+            "observations-at-run-root-accepted",
+            lambda: harness.require_submission(run, str(ap))))
+
+        # 10. The documented location: observations.json inside the participant packet.
+        run = make_run(tmp, "r10")
+        ap = write_answer(run, COMPLETE)
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        results.append(expect_accept(
+            "observations-in-packet-accepted",
+            lambda: harness.require_submission(run, str(ap))))
+
+        # 11. Neither location -> still fails closed; the fix must not weaken the gate.
+        run = make_run(tmp, "r11")
+        ap = write_answer(run, COMPLETE)
+        results.append(expect_reject(
+            "observations-absent-everywhere-rejected",
+            lambda: harness.require_submission(run, str(ap))))
+
+        # 12. Scoring rules unchanged: truth/stale_map still deterministic.
         run = make_run(tmp, f"r{len(results)+100}")
         fixture = run / "fixture"
         for rel, key, val in (

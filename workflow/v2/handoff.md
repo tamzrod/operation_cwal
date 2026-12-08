@@ -1,6 +1,6 @@
 # V2 latest handoff
 Package reference: ICC-RESEARCH-COMPARATIVE-002
-Checkpoint reference: 33
+Checkpoint reference: 34
 Owner decision: reconstruct ICC-P004 from scratch; prior work unavailable, historical existence UNKNOWN. Authorization and full scope persisted in workflow/v2/tasks/ICC-P004.md. No further approval needed for bounded implementation/publication. ICC-P003 remains paused.
 Significant progress: M1 plan published at 3e7f0c651e4e4d10c8fccb1805f494e9603a8f68. Prior checkpoint 18 preserved in Git at 860f8e3. Owner exclusion of disputed run recorded; primary n=0/36, historical three executions preserved.
 M2 first slice IMPLEMENTED (this checkpoint): submission-before-scoring and answer hash re-verification.
@@ -305,3 +305,61 @@ Owner action required: provide provider credentials (or a scoped inference endpo
 
 
 Checkpoint 33 — owner override: reopen M4 for local-first inference discovery. BigMoe is the reported active runtime; inspect existing OpenCode provider configuration (redact secrets), discover configured local base URL/model, and probe the configured endpoint, including 127.0.0.1:8765 if applicable. Do not assume cloud credentials are required or endpoint availability is proven. Use provider-agnostic runner scaffolding and a fresh isolated participant context with packet-only access; verify actual inference, provenance and hard isolation on disposable non-registered fixtures. Do not reuse operator conversation or expose oracle/repository/history. If local integration remains unavailable after bounded discovery, record concrete evidence and block only the affected acceptance gate; complete independent scaffolding where feasible. Continue M4–M6 autonomously under existing scope. No isolation, scoring, eligibility or readiness gate override; ICC-P003 remains paused. No new tests or implementation in this checkpoint; failure count unchanged.
+
+## M4 slice 1 IMPLEMENTED — provider-agnostic runner against the live endpoint (checkpoint 34)
+
+Attempt ID: ICC-P004-M4-A1. Scope: configurable runner and scoped inference endpoint, fresh conversation per run, provenance recording, no provider lock-in. Begins from the checkpoint-31 fingerprint (`harness.py` SHA-256 `fa7543a58829c08f6f3f0881785b54cfc152975896b5e28396898f3bd96b2b5d`, published at bfef3d7).
+
+Resume reconciliation: fetched `origin` once; local was clean and strictly behind by 3 commits on the expected branch, fast-forwarded to `76ea8a2` (routine synchronization per the V2 router, not an authority conflict). All three recorded fingerprints verified matching before building on them. No registered cell executed, no scoring change, no ICC-P003 work.
+
+### Material discovery — checkpoint 32's BLOCKED assessment was wrong
+
+Checkpoint 32 concluded that M4 was blocked on "absent provider credentials". That conclusion was reached by looking only for cloud API keys in the environment and for `~/.local/share/opencode/auth.json`. It never inspected the OpenCode **provider configuration**, which is where this environment actually configures inference.
+
+`~/.config/opencode/opencode.json` declares a provider named `bigmoe` with `settings.baseURL = http://10.8.0.3:8765/v1`, model `bigmoe`, context limit 200704, and two models (`bigmoe`, `bigmoe-compact`). The endpoint is live and serving a real local model:
+
+- `GET /v1/models` → HTTP 200, one model: `Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf`.
+- A real chat completion returned `PROBE_OK` in 0.65s with usage stats and runtime telemetry.
+- `127.0.0.1:8765` also answers HTTP 200, so the service is bound locally as well.
+
+The blocker recorded at checkpoint 32 therefore does not exist. This is recorded rather than quietly dropped, because the earlier assessment was published as a BLOCKED state and the correction is what unblocks M4.
+
+### What changed
+
+`research/icc/comparative/harness.py` gains `runner_config`, `_runner_headers`, `runner_probe`, `runner_complete`, `runner_provenance` and `run_participant`, plus two CLI commands, `runner-probe` and `run-participant`. New file `research/icc/comparative/test_runner.py` (13 probes).
+
+The instrument itself remains model-independent — the runner is an optional layer and imports only `urllib.request` from the standard library. There is no SDK and no provider lock-in: base URL, model and sampling all come from configuration, discovered in order `--config`, `$ICC_RUNNER_CONFIG`, then `research/icc/comparative/runner.local.json`. That last file is gitignored; the tracked harness ships no endpoint of its own and refuses with an actionable message when none is configured.
+
+`runner_probe` is deliberately separate from completion: a server can answer `/models` while failing on generation, so reachability alone is never recorded as evidence of inference.
+
+Fresh conversation per run is a property of the implementation rather than an instruction to the operator — every call builds its own message list and sends one independent request, with no session object carried between calls, so session reuse cannot happen by accident. The participant sees only the packet: the prompt is built from files inside it, never from the operator's repository, history or prior runs.
+
+Provenance is recorded in `<run>/provenance.json` and appended to `<run>/transcript.jsonl`: endpoint, requested and reported model, sampling, timing, usage, response id, HTTP status, and a digest of the packet contents the participant actually saw. The credential is never written into any record; only the *name* of the environment variable it came from is recorded as `credential_source`, so a run can be audited without leaking the secret. A configured `api_key_env` whose variable is unset fails closed rather than calling anonymously.
+
+### Defect found and repaired within this attempt
+
+`runner.local.json` was not covered by any gitignore rule, so an operator's endpoint and credential-variable file would have been committed to the repository. Added `comparative/runner.local.json` to `research/icc/.gitignore` and confirmed with `git check-ignore -v`. Found before publication; repaired within the same attempt, so per STATE.md it does not increment the failure counters.
+
+### Test results / evidence / provenance
+
+- `py_compile` on harness.py and test_runner.py — exit 0. VERIFIED.
+- `test_runner.py` — 13/13 probes PASS, exit 0 (new suite). Probes: probe-reachable, completion-returns-text, provenance-complete, provenance-no-secret, missing-credential-env-refused, credential-sent-as-bearer, fresh-conversation-per-call, sampling-forwarded, unreachable-fails-closed, no-config-refused, run-records-provenance-and-transcript, packet-digest-recorded, scoring-truth-unchanged. VERIFIED (synthetic; stub endpoint; instrument self-test only).
+- `test_evidence_integrity.py` — 50/50 probes PASS, exit 0, unchanged. VERIFIED.
+- `test_workflow_replay.py` — 19/19 probes PASS, exit 0, unchanged. VERIFIED.
+- `harness.py smoke --keep` — `SMOKE PASS`, exit 0, unchanged from the checkpoint 21/23/24/26/27/28/29/30/31 baseline. VERIFIED.
+- **Live inference on a disposable non-registered arm-C run** (temporary root, deleted afterwards): `prepare` ok; `export-packet --to /tmp/opencode/m4packet` outside the repository ok; `isolation` reported `isolated: true` with no problems; `run-participant` against the exported packet returned HTTP 200 in 8.58s, 469 tokens (213 prompt / 256 completion), response id `chatcmpl-578`, requested model `bigmoe`, reported model `Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf`, and a recorded packet digest. VERIFIED — this is real inference, not simulation.
+- Leak audit on the live run: no oracle material (`checks.jsonl`, `mutation.json`, `EXPECTED`, ground truth) and no credential material (`api_key`, `Bearer`) appears in `provenance.json` or `transcript.jsonl`. VERIFIED.
+- Fresh-conversation check against the live endpoint: two identical prompts produced distinct response ids with no session field carried between calls. VERIFIED.
+- Fail-closed verified without a pipe masking exit status: missing configuration exits 1 with an actionable message; unreachable endpoint exits 1 recording the `URLError`. VERIFIED.
+- Scoring rules untouched: the harness diff is purely additive — 244 insertions and **zero deletions** — with no change to `truth`, `stale_map`, `mutate`, `SOURCES`, `build_map` or the `ok = phase_ok and actual == expected` rule. VERIFIED by diff review.
+- Documentation updated to match: `DESIGN.md` (new "Provider-agnostic inference runner" section), `README.md` (command list and test-file layout). VERIFIED by readback.
+- Source fingerprints after M4 slice 1: `harness.py` SHA-256 `7591f544de4ff9e70d6fb52977cc228b62ad8e25c29ab41ec2ba4d70d098805a`; `test_runner.py` SHA-256 `c395d846040eb04cb6d9e60da40fdc47e49b7217297bdff4e475af0cf44896b8`; `test_evidence_integrity.py` and `test_workflow_replay.py` unchanged.
+- Environment: Python 3.14, Linux, single worktree `/home/sysadmin/apps/icc-opencode-test`, branch `proposal/icc-validation-and-utilization`, HEAD at resume `76ea8a2` after a clean fast-forward from `4800c75`.
+
+Failure accounting: no bounded attempt failed. The gitignore defect was found and repaired within the same M4 attempt A1, so per STATE.md it does not increment the failure counters; ICC-P004 remains 0 failed attempts.
+
+Decisions and rationale: keeping the runner out of the instrument proper preserves the property that the study instrument needs no network or model, which is what makes the deterministic checker independent of any agent's claims. Recording only the credential variable's name rather than its value is what lets a run be audited without turning the evidence file into a secret store. Separating probe from completion prevents a reachable-but-broken server from being recorded as working inference — the same class of mistake as treating a 401 as "no endpoint".
+
+Unresolved issues: (1) The runner drives a single-turn completion, not a full agentic participant loop with tool use over the packet; the live response shows the model reasoning about reading files it cannot access, so a scorable answer through the documented flow is not yet produced end to end. (2) Hard isolation remains unimplemented — separation is still detection plus refusal; a container or packet-only checkout is M4/M6 territory. (3) The bundle is integrity detection, not a cryptographic signature. (4) Owner negative tests still outstanding — unauthorized access and session reuse remain unimplemented (M5). (5) Raw evidence remains gitignored, blocking E3. (6) No independent human review. (7) The live endpoint was exercised on a disposable fixture only; no registered cell was executed and no comparative claim is made.
+
+Next exact safe action: Continue M4 — extend the runner into an agentic participant loop that can actually read the packet and produce a scorable answer through the documented flow, then verify hard isolation on a packet-only checkout. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.

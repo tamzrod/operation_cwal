@@ -1,2 +1,6 @@
 .local/
 __pycache__/
+
+# Local inference runner configuration. May name an endpoint and a credential
+# environment variable; never tracked, so no operator secret enters the repository.
+comparative/runner.local.json

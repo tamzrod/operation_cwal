@@ -34,6 +34,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 DEFAULT_ROOT = REPO / "research" / "icc" / ".local" / "comparative"
@@ -901,6 +902,221 @@ def require_isolation(run, allow_unisolated=False):
     return problems
 
 
+# ---------------------------------------------------------------------------
+# M4 — provider-agnostic inference runner
+#
+# The instrument itself stays model-independent: everything below is an optional
+# *runner* that drives an external participant through a configured endpoint. It
+# speaks the OpenAI-compatible chat-completions shape because that is what the
+# configured local server exposes, but nothing here is tied to one provider: the
+# base URL, model and sampling parameters all come from configuration, and no SDK
+# or vendor library is imported. Credentials are read from the environment at call
+# time and are never written into a run record.
+# ---------------------------------------------------------------------------
+
+RUNNER_CONFIG_NAME = "runner.json"
+RUNNER_TRANSCRIPT_NAME = "transcript.jsonl"
+RUNNER_PROVENANCE_NAME = "provenance.json"
+
+
+def runner_config(path=None):
+    """Load the runner configuration, or None when no runner is configured.
+
+    Resolution order: explicit path, then `$ICC_RUNNER_CONFIG`, then
+    `<repo>/research/icc/comparative/runner.local.json`. The last is a local,
+    gitignored file so an operator's endpoint and any token stay out of the tracked
+    tree; the tracked harness ships no endpoint of its own.
+    """
+    candidates = []
+    if path:
+        candidates.append(pathlib.Path(path))
+    env = os.environ.get("ICC_RUNNER_CONFIG")
+    if env:
+        candidates.append(pathlib.Path(env))
+    candidates.append(REPO / "research" / "icc" / "comparative" / "runner.local.json")
+    for c in candidates:
+        if c.is_file():
+            cfg = load(c)
+            if not isinstance(cfg, dict):
+                raise SystemExit(f"runner config must be a JSON object: {c}")
+            return cfg, c
+    return None, None
+
+
+def _runner_headers(cfg):
+    """Build request headers, pulling any credential from the environment.
+
+    A token may be given as a literal in the config for local endpoints that need
+    none, but the supported form is `api_key_env`: the name of an environment
+    variable. That keeps the secret out of the config file and out of every record
+    written from it.
+    """
+    headers = {"Content-Type": "application/json"}
+    settings = cfg.get("settings") or {}
+    for k, v in (cfg.get("headers") or {}).items():
+        headers[k] = str(v)
+    key_env = settings.get("api_key_env") or cfg.get("api_key_env")
+    if key_env:
+        token = os.environ.get(key_env)
+        if not token:
+            raise SystemExit(
+                f"runner config names {key_env} for credentials but that environment "
+                "variable is not set; refusing to call the endpoint without it")
+        headers["Authorization"] = f"Bearer {token}"
+    elif settings.get("api_key"):
+        # Literal key: accepted for local endpoints, but never recorded.
+        headers["Authorization"] = f"Bearer {settings['api_key']}"
+    return headers
+
+
+def runner_probe(cfg, timeout=10):
+    """Check that the configured endpoint is reachable and lists a model.
+
+    Returns a dict of what was actually observed. This is deliberately separate from
+    `runner_complete`: a server can answer `/models` while failing on generation, so
+    reachability alone is never recorded as evidence of inference.
+    """
+    base = (cfg.get("settings") or {}).get("baseURL") or cfg.get("base_url")
+    if not base:
+        raise SystemExit("runner config has no settings.baseURL")
+    url = base.rstrip("/") + "/models"
+    req = urllib.request.Request(url, headers=_runner_headers(cfg))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            status = resp.status
+    except Exception as exc:  # noqa: BLE001 - report any transport failure concretely
+        return {"reachable": False, "url": url, "error": f"{type(exc).__name__}: {exc}"}
+    models = [m.get("id") for m in body.get("data", []) if isinstance(m, dict)]
+    return {"reachable": True, "url": url, "http_status": status, "models": models}
+
+
+def runner_complete(cfg, prompt, system=None, timeout=120):
+    """Run one fresh conversation turn against the configured endpoint.
+
+    Returns the assistant text plus the provenance actually observed from the
+    response. Each call is an independent request with no carried state: there is no
+    session object to reuse, which is what makes "fresh conversation per run" a
+    property of the implementation rather than an instruction to the operator.
+    """
+    base = (cfg.get("settings") or {}).get("baseURL") or cfg.get("base_url")
+    if not base:
+        raise SystemExit("runner config has no settings.baseURL")
+    model = cfg.get("model")
+    if not model:
+        raise SystemExit("runner config has no model")
+    messages = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    messages.append({"role": "user", "content": prompt})
+    payload = {"model": model, "messages": messages}
+    sampling = cfg.get("sampling") or {}
+    for k in ("temperature", "top_p", "max_tokens", "seed"):
+        if k in sampling:
+            payload[k] = sampling[k]
+    req = urllib.request.Request(
+        base.rstrip("/") + "/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers=_runner_headers(cfg),
+        method="POST",
+    )
+    started = datetime.datetime.now(datetime.timezone.utc)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            status = resp.status
+    except Exception as exc:  # noqa: BLE001 - a failed call must be recorded, not hidden
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}",
+                "requested_model": model, "base_url": base}
+    finished = datetime.datetime.now(datetime.timezone.utc)
+    choices = body.get("choices") or []
+    if not choices:
+        return {"ok": False, "error": "response contained no choices",
+                "raw_keys": sorted(body.keys()), "requested_model": model}
+    text = (choices[0].get("message") or {}).get("content")
+    return {
+        "ok": True,
+        "text": text,
+        "finish_reason": choices[0].get("finish_reason"),
+        "reported_model": body.get("model"),
+        "requested_model": model,
+        "base_url": base,
+        "http_status": status,
+        "usage": body.get("usage") or {},
+        "response_id": body.get("id"),
+        "started_at": started.isoformat(),
+        "finished_at": finished.isoformat(),
+        "elapsed_seconds": round((finished - started).total_seconds(), 4),
+    }
+
+
+def runner_provenance(cfg, result, packet=None):
+    """Describe what actually ran, for recording alongside the answer.
+
+    Records the endpoint, model, sampling and timing that were really used. The
+    credential is never included: only the *name* of the environment variable it came
+    from, so a record can be audited without leaking the secret.
+    """
+    settings = cfg.get("settings") or {}
+    prov = {
+        "runner": "opencode-compatible-chat-completions",
+        "base_url": result.get("base_url") or settings.get("baseURL"),
+        "requested_model": result.get("requested_model") or cfg.get("model"),
+        "reported_model": result.get("reported_model"),
+        "sampling": cfg.get("sampling") or {},
+        "credential_source": ("env:" + (settings.get("api_key_env") or cfg.get("api_key_env"))
+                              if (settings.get("api_key_env") or cfg.get("api_key_env"))
+                              else ("literal-in-config" if settings.get("api_key") else "none")),
+        "started_at": result.get("started_at"),
+        "finished_at": result.get("finished_at"),
+        "elapsed_seconds": result.get("elapsed_seconds"),
+        "usage": result.get("usage") or {},
+        "response_id": result.get("response_id"),
+        "http_status": result.get("http_status"),
+    }
+    if packet:
+        p = pathlib.Path(packet)
+        prov["packet"] = str(p.resolve())
+        prov["packet_sha256"] = hashlib.sha256(
+            json.dumps(sorted(str(x.relative_to(p)) for x in p.rglob("*")), sort_keys=True).encode()
+        ).hexdigest()
+    return prov
+
+
+def run_participant(run, stage=None, packet=None, config_path=None, timeout=120):
+    """Drive a fresh participant conversation for one run and record its answer.
+
+    The participant sees only the exported packet: the prompt is built from files
+    inside it, never from the operator's repository, history or prior runs. Each
+    invocation is a new request with no session carried over, so session reuse cannot
+    happen by accident. Returns the recorded provenance dict.
+    """
+    cfg, cfg_path = runner_config(config_path)
+    if cfg is None:
+        raise SystemExit(
+            "no runner configuration found; create runner.local.json (gitignored), set "
+            "$ICC_RUNNER_CONFIG, or pass --config. The instrument ships no endpoint.")
+    run = pathlib.Path(run)
+    part = pathlib.Path(packet) if packet else run / "participant"
+    if not part.is_dir():
+        raise SystemExit(f"participant packet missing: {part}")
+    question = (part / "question.txt").read_text(encoding="utf-8") if (part / "question.txt").exists() else QUESTION
+    arm_brief_text = (part / "ARM.md").read_text(encoding="utf-8") if (part / "ARM.md").exists() else ""
+    prompt = f"{arm_brief_text}\n\n{question}\n"
+    result = runner_complete(cfg, prompt, system=cfg.get("system"), timeout=timeout)
+    prov = runner_provenance(cfg, result, packet=part)
+    prov["config_path"] = str(cfg_path) if cfg_path else None
+    prov["stage"] = stage
+    dump(run / RUNNER_PROVENANCE_NAME, prov)
+    with (run / RUNNER_TRANSCRIPT_NAME).open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"timestamp": now(), "stage": stage, "ok": result.get("ok"),
+                            "text": result.get("text"), "error": result.get("error"),
+                            "provenance": prov}, sort_keys=True) + "\n")
+    if not result.get("ok"):
+        raise SystemExit(f"inference failed: {result.get('error')}")
+    return prov
+
+
 def existing_stage_records(run, stage):
     cp = run / "checks.jsonl"
     if not cp.exists():
@@ -1309,6 +1525,18 @@ def main(argv=None):
     sm = subs.add_parser("smoke", help="disposable instrument smoke test")
     sm.add_argument("--keep", action="store_true")
 
+    rp = subs.add_parser("runner-probe",
+                         help="check the configured inference endpoint is reachable")
+    rp.add_argument("--config", help="runner configuration JSON (default: discovery)")
+
+    rn = subs.add_parser("run-participant",
+                         help="drive a fresh participant conversation for one run")
+    rn.add_argument("run")
+    rn.add_argument("--stage", choices=("initial", "stale"))
+    rn.add_argument("--packet", help="participant packet to read (default: run/participant)")
+    rn.add_argument("--config", help="runner configuration JSON (default: discovery)")
+    rn.add_argument("--timeout", type=int, default=120)
+
     a = parser.parse_args(argv)
     if a.cmd == "prepare":
         if not RUN_ID_RE.fullmatch(a.study):
@@ -1385,6 +1613,22 @@ def main(argv=None):
         return 0
     if a.cmd == "smoke":
         return smoke(a)
+    if a.cmd == "runner-probe":
+        cfg, cfg_path = runner_config(a.config)
+        if cfg is None:
+            print(json.dumps({"configured": False,
+                              "error": "no runner configuration found"}, indent=2))
+            return 1
+        result = runner_probe(cfg)
+        result["configured"] = True
+        result["config_path"] = str(cfg_path) if cfg_path else None
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return 0 if result.get("reachable") else 1
+    if a.cmd == "run-participant":
+        prov = run_participant(resolve_run(a.run), stage=a.stage, packet=a.packet,
+                               config_path=a.config, timeout=a.timeout)
+        print(json.dumps(prov, indent=2, sort_keys=True))
+        return 0
     parser.error("unknown command")
 
 

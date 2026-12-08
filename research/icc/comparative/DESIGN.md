@@ -127,6 +127,41 @@ transferred bytes still match the digest recorded at transfer time, and any answ
 and the transfer record would be decorative. The gate sits at the CLI boundary rather than inside
 `check()` so the instrument self-test can still exercise operator-flag scoring directly.
 
+## Provider-agnostic inference runner
+
+The instrument itself stays model-independent: it needs no network, model or SDK. The runner is an
+optional layer on top that drives a participant through a configured endpoint, and it introduces no
+provider lock-in — base URL, model and sampling all come from configuration, and only the Python
+standard library is imported.
+
+Configuration is discovered in order: `--config`, then `$ICC_RUNNER_CONFIG`, then
+`research/icc/comparative/runner.local.json`. That last file is gitignored, so an operator's endpoint
+and credential variable never enter the tracked tree; the harness ships no endpoint of its own and
+refuses with an actionable message when none is configured.
+
+Two commands: `harness.py runner-probe` reports whether the endpoint is reachable and which models it
+actually lists, and `harness.py run-participant <run>` drives one fresh conversation for a run. The
+probe is deliberately separate from completion — a server can answer `/models` while failing on
+generation, so reachability alone is never recorded as evidence of inference.
+
+Fresh conversation per run is a property of the implementation rather than an instruction: every call
+builds its own message list and sends one independent request, with no session object carried between
+calls, so session reuse cannot happen by accident. The participant sees only the packet — the prompt
+is built from files inside it, never from the operator's repository, history or prior runs.
+
+Provenance is recorded in `<run>/provenance.json` and appended to `<run>/transcript.jsonl`: endpoint,
+requested and reported model, sampling, timing, usage, response id, HTTP status, and a digest of the
+packet contents the participant actually saw. The credential is never written into any record; only
+the *name* of the environment variable it came from is recorded, so a run can be audited without
+leaking the secret. A configured `api_key_env` whose variable is unset fails closed rather than
+calling anonymously.
+
+`test_runner.py` covers this against a local stub server: reachability, completion, provenance
+completeness, absence of secrets in records, credential handling, fresh conversations, sampling
+forwarding, unreachable-endpoint failure, missing-configuration refusal, artifact recording, packet
+digest, and unchanged scoring. A stub proves the plumbing; it does not prove live integration, which
+is reported separately.
+
 ## Scaling beyond this instrument version (planned, not implemented)
 
 The following are designed but **not claimed implemented**; adding them must not be presented as

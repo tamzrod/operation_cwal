@@ -31,7 +31,7 @@ The instrument is `harness.py`: Python 3 standard library + Git only. It has no 
 
 | File | Role |
 |---|---|
-| `harness.py` | operator instrument: prepare / mutate / check / submission / seal / bundle / verify-bundle / isolation / export-packet / transfer / transfers / validate / summary / smoke |
+| `harness.py` | operator instrument: prepare / mutate / check / submission / seal / bundle / verify-bundle / isolation / export-packet / transfer / transfers / runner-probe / run-participant / validate / summary / smoke |
 | `PARTICIPANT.md` | participant-facing rules and answer format |
 | `DESIGN.md` | fixture design overview; contains no expected answers |
 | `PROTOCOL.md` | matched design, orchestration, blind discipline, anti-gaming |
@@ -41,6 +41,7 @@ The instrument is `harness.py`: Python 3 standard library + Git only. It has no 
 | `SMOKE.md` | disposable instrument smoke-test record (actual results) |
 | `test_evidence_integrity.py` | synthetic probes for the evidence-integrity and separation gates |
 | `test_workflow_replay.py` | automated end-to-end replay of the participant-facing workflow |
+| `test_runner.py` | synthetic probes for the provider-agnostic inference runner (stub endpoint) |
 | `operator/` | operator-only expected answers and runbook |
 
 ## Quick start (one run per fresh session)

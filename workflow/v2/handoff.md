@@ -42,3 +42,24 @@ Owner authorized new release preparation roadmap on same branch and armed autono
 **Unresolved issues:** (1) Runtime validation NOT performed (directive-level specification only). (2) Real workload benchmarks NOT_RUN. (3) Host routing, crash recovery, role separation NOT tested at runtime. (4) No automated installer or validator provided yet.
 
 **Next exact safe action:** Proceed to R3 — define explicit install/upgrade manifest and documented procedure; preserve existing AGENTS.md, project safety, unfinished work and target ICC; exclude research state, oracle, fixtures, credentials and history. No destructive overwrite. Provide dry-run/rollback procedure and test clean install, upgrade, conflicts, repeated install, no upstream, stale checkout, and resume using disposable repositories. Do not install into actual external projects yet. Commit and push non-force, verify remote SHA, then continue immediately to R4–R6 under roadmap. No registered runs, no real target install, no PR creation or merge. Stop at independent role/readiness gate or genuine blocker; otherwise continue after every published checkpoint. ICC-P003 paused; ICC-P004 independent review pending.
+
+## R3 COMPLETE — checkpoint 43
+
+**What changed:** Created `planning/R3-install-upgrade-manifest.md` (519 lines) providing the explicit install/upgrade manifest and documented procedure for target repository adoption. Key components:
+- **Installation manifest:** 25 required files enumerated from R1 inventory (root selector, V2 bundle, V2 templates, V2 ICC specs, V1 bundle, V1 templates) with explicit exclusions for research artifacts, workflow state, planning docs, and design docs.
+- **Installation procedure:** Pre-installation checks (verify target state, check existing AGENTS.md, detect unfinished work, verify no destructive conflicts), 7-step installation process, post-installation configuration (record trusted upstream, authorized package/scope, project safety rules, initialize workflow directory, verify installation).
+- **Upgrade procedure:** Pre-upgrade checks (verify current installation, check unfinished work, backup via git tag), comparison and non-destructive update steps, merge strategy for AGENTS.md, verification.
+- **Conflict resolution:** Strategies for existing AGENTS.md (manual merge required, preserve project rules), existing workflow directory (detect unfinished work, preserve it, no implicit migration), existing ICC map (verify provenance, check format compatibility, preserve without authorization).
+- **Dry-run procedure:** Test installation in disposable directory without modifying target.
+- **Rollback procedure:** Git-based restoration and manual cleanup if not committed.
+- **Test scenarios:** Clean install, upgrade from previous version, conflict with existing AGENTS.md, repeated install, no upstream, stale checkout, resume from checkpoint.
+
+**Evidence:**
+- Published at 89a1be75e382547594f988ae1d3c8246145442e2, remote SHA verified matching, non-force push.
+- File: planning/R3-install-upgrade-manifest.md (519 lines)
+
+**Decisions and rationale:** The manifest explicitly enumerates all 25 required files to prevent accidental installation of research artifacts or omission of critical directives. Conflict resolution strategies prioritize preserving existing project rules and unfinished work over automatic overwrite, respecting the principle that target project safety overrides defaults. Dry-run and rollback procedures enable safe testing without risk to actual repositories. Test scenarios cover the full range of installation states identified in R2's generalized router.
+
+**Unresolved issues:** (1) Automated installer script NOT implemented (manual procedure documented only). (2) Automated conflict resolution NOT implemented (manual merge required). (3) Runtime validation NOT performed (directive-level specification only). (4) Real workload benchmarks NOT_RUN. (5) No installation into actual external projects yet (per roadmap scope).
+
+**Next exact safe action:** Proceed to R4 — review documentation and claims; distinguish directive-level behavior from runtime enforcement, research harness from installable framework, planned delta reduction/context scheduling from implemented features. No implementation of new ICC optimization features in this package. Commit and push non-force, verify remote SHA, then continue immediately to R5–R6 under roadmap. No registered runs, no real target install, no PR creation or merge. Stop at independent role/readiness gate or genuine blocker; otherwise continue after every published checkpoint. ICC-P003 paused; ICC-P004 independent review pending.

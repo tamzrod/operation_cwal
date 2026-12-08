@@ -31,7 +31,7 @@ The instrument is `harness.py`: Python 3 standard library + Git only. It has no 
 
 | File | Role |
 |---|---|
-| `harness.py` | operator instrument: prepare / mutate / check / submission / seal / bundle / verify-bundle / isolation / export-packet / validate / summary / smoke |
+| `harness.py` | operator instrument: prepare / mutate / check / submission / seal / bundle / verify-bundle / isolation / export-packet / transfer / transfers / validate / summary / smoke |
 | `PARTICIPANT.md` | participant-facing rules and answer format |
 | `DESIGN.md` | fixture design overview; contains no expected answers |
 | `PROTOCOL.md` | matched design, orchestration, blind discipline, anti-gaming |

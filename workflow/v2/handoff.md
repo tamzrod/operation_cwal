@@ -149,3 +149,35 @@ Decisions and rationale: reporting rather than enforcing is deliberate — a che
 Unresolved issues: (1) Separation remains detection plus refusal, not enforcement; hard isolation requires a container or checkout containing only the exported packet, which is M4/M6 territory. (2) The bundle is integrity detection, not a cryptographic signature. (3) Live runner availability unverified; no claim of real isolation from synthetic tests. (4) Owner negative tests still outstanding — unauthorized access and session reuse remain unimplemented (M5). (5) Raw evidence remains gitignored, blocking E3. (6) No independent human review.
 
 Next exact safe action: Continue M3 remaining work — unique run directories and explicit answer transfer between operator and participant, then fail-closed behavior when isolation cannot be established. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
+
+## M3 slice 2 started — checkpoint 28 (attempt A1)
+
+Attempt ID: ICC-P004-M3-A1 (continuing). Scope: unique run directories, explicit answer transfer, fail closed when isolation cannot be established. Begins from the checkpoint-27 fingerprint (`harness.py` SHA-256 `13aaa91d9f936f4cc38802ea6010b98137479464f83f8ad32bda2c46a6992ac8`, published at b387f2a).
+
+## M3 slice 2 IMPLEMENTED — unique runs and explicit answer transfer (checkpoint 28)
+
+What changed: `research/icc/comparative/harness.py` gains `unique_run_dir(root, study, run_id)`, `transfer_answer(run, source, stage)` and `transfer_problems(run)` plus three CLI commands, `transfer <run> --from <path> --stage <initial|stale>` and `transfers <run>`. `init_run` now creates its directory through `unique_run_dir`. Eight new synthetic probes (suite 36/36 → 43/43 PASS).
+
+The gap this closes: `mkdir(exist_ok=False)` alone raised a bare OSError that did not say what collided, and nothing stopped an operator from reusing a run ID. Separately, the operator read answer files in place, so there was no record of when an answer actually moved from participant to operator or of what bytes were scored.
+
+`unique_run_dir` refuses an existing run path with an explicit message naming the collision, so prior evidence cannot be contaminated by a repeated prepare step. `transfer_answer` copies the bytes into `<run>/transfers/` and records the SHA-256 of what actually moved, when and how many bytes; it refuses a stage whose filename does not match, so an answer cannot be scored against the wrong stage, and refuses to overwrite an existing transfer, so a later submission cannot quietly replace the first. `transfer_problems` reports any transferred answer edited after transfer and any answer present without a transfer record.
+
+One in-slice defect was found by the probes and repaired before publication, within this same attempt: the unrecorded-answer glob `answer-*.json` also matched the transfer record `answer-initial.transfer.json`, so every correctly recorded transfer was falsely reported as unrecorded. The glob now skips `.transfer.json`.
+
+Test results / evidence / provenance:
+- `py_compile` on harness.py and test_evidence_integrity.py — exit 0. VERIFIED.
+- `test_evidence_integrity.py` — 43/43 probes PASS, exit 0 (was 36/36; eight new slice-2 probes: unique-run-dir-collision-refused, transfer-records-digest, transfer-overwrite-refused, transfer-stage-mismatch-refused, transfer-detects-post-transfer-edit, transfer-detects-unrecorded-answer, transfer-clean-when-recorded, plus the scoring-unchanged control). VERIFIED (synthetic; instrument self-test only).
+- `harness.py smoke --keep` — `SMOKE PASS`, exit 0, 15/15 probes, zero false values. Identical to the checkpoint 21/23/24/26/27 baseline. VERIFIED.
+- End-to-end on a disposable prepared arm-C run under a temporary root: a second `prepare` with the same run id refused exit 1 naming the collision (the first observation appeared to show exit 0, but that was a pipeline artifact from piping through `tail`; re-run without the pipe confirmed exit 1); `transfer --stage initial` copied the answer and recorded its digest, exit 0; `transfers` reported clean, exit 0; transferring the same file as `--stage stale` refused exit 1 with the stage-mismatch message; overwriting the transferred answer afterwards made `transfers` report "modified after transfer" exit 1. Run and temp files deleted afterwards; no registered cell executed, no registered run touched. VERIFIED.
+- Scoring rules untouched: diff review shows no change to `truth`, `stale_map`, `mutate`, `SOURCES`, `build_map` or the `ok = phase_ok and actual == expected` rule. VERIFIED.
+- Documentation updated to match: `DESIGN.md` (new "Unique runs and explicit answer transfer" section), `operator/README.md` (new step 9 and limits), `README.md` (command list). VERIFIED by readback.
+- Source fingerprints after M3 slice 2: `harness.py` SHA-256 `e357ef21f5627f51a25ac81bf045ecf26853408c928d48e7f297f87debcf9267`; `test_evidence_integrity.py` SHA-256 `f81879240e60ead6d2f7fffdaf195d0c3094b3b100ccefb12b10a519e592bad5`.
+- Environment: Python 3.14, Linux, single worktree `/home/sysadmin/apps/icc-opencode-test`, branch `proposal/icc-validation-and-utilization`.
+
+Failure accounting: no bounded attempt failed. The defect was found and repaired within the same M3 attempt A1, so per STATE.md it does not increment the failure counters; ICC-P004 remains 0 failed attempts.
+
+Decisions and rationale: transfers are recorded by the harness rather than trusted from the participant for the same reason as the submission receipt — a participant-supplied hash proves nothing. Refusing a stage mismatch is what stops an initial answer being scored as a stale one, which would otherwise look like a legitimate result.
+
+Unresolved issues: (1) Separation remains detection plus refusal, not enforcement; hard isolation requires a container or packet-only checkout (M4/M6). (2) The bundle is integrity detection, not a cryptographic signature. (3) Live runner availability unverified; no claim of real isolation from synthetic tests. (4) Owner negative tests still outstanding — unauthorized access and session reuse remain unimplemented (M5). (5) Raw evidence remains gitignored, blocking E3. (6) No independent human review. (7) `check` still accepts `--answer` pointing at any path; wiring it to require a recorded transfer is not yet done.
+
+Next exact safe action: Continue M3 remaining work — wire `check` to require an explicitly transferred answer so scoring cannot read an untransferred file, then fail closed when isolation cannot be established. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.

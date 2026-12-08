@@ -287,8 +287,7 @@ mark unobservable metrics UNAVAILABLE. Primary acceptance is the deterministic c
 
 
 def init_run(root, study, run_id, arm, capacity, repeat, scenario):
-    run = root / study / run_id
-    run.mkdir(parents=True, exist_ok=False)
+    run = unique_run_dir(root, study, run_id)
     p = run / "fixture"
     p.mkdir()
     git(p, "init", "-q")
@@ -722,6 +721,106 @@ def export_packet(run, destination):
     return dest
 
 
+def unique_run_dir(root, study, run_id):
+    """Create a run directory that cannot collide with an existing run.
+
+    Returns the new path. `mkdir(exist_ok=False)` alone is not enough: it raises a bare
+    OSError that does not say what collided, and an operator re-running a prepare step
+    could otherwise overwrite or reuse a prior run's evidence. A collision is refused
+    explicitly so every run directory in a study is genuinely unique.
+    """
+    run = root / study / run_id
+    if run.exists():
+        raise SystemExit(
+            f"run directory already exists: {run}; refusing to reuse or overwrite it. "
+            "Each run must have a unique directory so prior evidence cannot be "
+            "contaminated; choose a new --run-id or repeat number")
+    if run.parent.exists() and not run.parent.is_dir():
+        raise SystemExit(f"study path is not a directory: {run.parent}")
+    run.mkdir(parents=True, exist_ok=False)
+    return run
+
+
+def transfer_answer(run, source, stage):
+    """Move a participant answer into the run under an explicit, recorded transfer.
+
+    Returns the destination path. The participant writes its answer in its own packet;
+    the operator must not silently read a file that could have been edited in place
+    afterwards. This copies the bytes, records the SHA-256 of what was actually
+    transferred and when, and refuses to overwrite an existing transfer so a second
+    submission cannot quietly replace the first.
+
+    The receipt is written by the harness rather than taken from the participant, which
+    is what makes it meaningful: a participant-supplied hash proves nothing.
+    """
+    src = pathlib.Path(source)
+    if not src.exists():
+        raise SystemExit(f"answer file missing for transfer: {src}")
+    if not src.is_file():
+        raise SystemExit(f"answer transfer source is not a file: {src}")
+    expected = f"answer-{stage}.json"
+    if src.name != expected:
+        raise SystemExit(
+            f"answer file {src.name} does not match stage {stage!r}; expected {expected}. "
+            "Refusing to transfer, so an answer cannot be scored against the wrong stage")
+    dest = run / "transfers" / expected
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists():
+        raise SystemExit(
+            f"answer already transferred for stage {stage!r}: {dest}; refusing to "
+            "overwrite, so a later submission cannot replace the first")
+    raw = src.read_bytes()
+    shutil.copy2(src, dest)
+    digest = hashlib.sha256(raw).hexdigest()
+    dump(dest.with_suffix(".transfer.json"), {
+        "run_id": run.name, "stage": stage, "source": str(src),
+        "destination": str(dest), "sha256": digest, "transferred_at": now(),
+        "bytes": len(raw),
+    })
+    return dest
+
+
+def transfer_problems(run):
+    """Report transfers whose bytes no longer match what was recorded.
+
+    Returns a list of problems; empty means every transferred answer still matches the
+    digest recorded at transfer time. A missing transfer record alongside a present
+    answer file is itself a problem, because it means an answer entered the run without
+    a recorded transfer.
+    """
+    transfers = run / "transfers"
+    if not transfers.is_dir():
+        return []
+    problems = []
+    for rec in sorted(transfers.glob("*.transfer.json")):
+        try:
+            meta = load(rec)
+        except json.JSONDecodeError as exc:
+            problems.append(f"{rec.name}: {exc}")
+            continue
+        answer = transfers / f"answer-{meta.get('stage')}.json"
+        if not answer.exists():
+            problems.append(f"transferred answer missing for stage {meta.get('stage')}")
+            continue
+        actual = hashlib.sha256(answer.read_bytes()).hexdigest()
+        if actual != meta.get("sha256"):
+            problems.append(
+                f"transferred answer modified after transfer: "
+                f"answer-{meta.get('stage')}.json; recorded {meta.get('sha256')} "
+                f"does not match contents {actual}")
+    for ap in sorted(transfers.glob("answer-*.json")):
+        # The transfer record itself is named answer-<stage>.transfer.json and would
+        # otherwise match this glob, so every recorded transfer was falsely reported as
+        # unrecorded. Match only the answer files.
+        if ap.name.endswith(".transfer.json"):
+            continue
+        if not ap.with_suffix(".transfer.json").exists():
+            problems.append(
+                f"answer present without a transfer record: {ap.name}; it entered the "
+                "run without an explicit recorded transfer")
+    return problems
+
+
 def existing_stage_records(run, stage):
     cp = run / "checks.jsonl"
     if not cp.exists():
@@ -1101,6 +1200,16 @@ def main(argv=None):
     exp.add_argument("run")
     exp.add_argument("--to", required=True, help="destination outside the run tree")
 
+    tr = subs.add_parser("transfer",
+                         help="explicitly transfer a participant answer into a run")
+    tr.add_argument("run")
+    tr.add_argument("--from", dest="source", required=True)
+    tr.add_argument("--stage", choices=("initial", "stale"), required=True)
+
+    trp = subs.add_parser("transfers",
+                          help="audit recorded answer transfers for one run")
+    trp.add_argument("run")
+
     val = subs.add_parser("validate", help="structural validation of one run")
     val.add_argument("run")
 
@@ -1160,6 +1269,16 @@ def main(argv=None):
         dest = export_packet(resolve_run(a.run), a.to)
         print(dest)
         return 0
+    if a.cmd == "transfer":
+        run = resolve_run(a.run)
+        dest = transfer_answer(run, a.source, a.stage)
+        print(dest)
+        return 0
+    if a.cmd == "transfers":
+        problems = transfer_problems(resolve_run(a.run))
+        print(json.dumps({"clean": not problems, "problems": problems},
+                         indent=2, sort_keys=True))
+        return 0 if not problems else 1
     if a.cmd == "validate":
         errors = validate_run(resolve_run(a.run))
         print(json.dumps({"valid": not errors, "errors": errors}, indent=2, sort_keys=True))

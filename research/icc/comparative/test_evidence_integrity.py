@@ -417,7 +417,90 @@ def main():
                         len(problems) == 1 and "missing" in problems[0],
                         json.dumps(problems)))
 
-        # 34. Scoring rules unchanged: truth/stale_map still deterministic.
+        # 34. M3 slice 2: a colliding run directory is refused rather than reused.
+        study = pathlib.Path(tmp) / "study34"
+        study.mkdir()
+        first = harness.unique_run_dir(study, "s", "run-x")
+        try:
+            harness.unique_run_dir(study, "s", "run-x")
+            results.append(("unique-run-dir-collision-refused", False, "accepted; no refusal"))
+        except SystemExit as exc:
+            results.append(("unique-run-dir-collision-refused",
+                            first.is_dir() and "already exists" in str(exc), str(exc)[:70]))
+
+        # 35. M3 slice 2: an explicit transfer records the digest of what moved.
+        study = pathlib.Path(tmp) / "study35"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-t")
+        src = study / "packet" / "answer-initial.json"
+        src.parent.mkdir(parents=True)
+        src.write_text(json.dumps(COMPLETE), encoding="utf-8")
+        dest = harness.transfer_answer(run, str(src), "initial")
+        rec = json.loads(dest.with_suffix(".transfer.json").read_text(encoding="utf-8"))
+        results.append(("transfer-records-digest",
+                        dest.exists() and rec["sha256"] ==
+                        hashlib.sha256(json.dumps(COMPLETE).encode()).hexdigest(),
+                        rec["sha256"][:16]))
+
+        # 36. M3 slice 2: a second transfer for the same stage is refused, so a later
+        # submission cannot quietly replace the first.
+        try:
+            harness.transfer_answer(run, str(src), "initial")
+            results.append(("transfer-overwrite-refused", False, "accepted; no refusal"))
+        except SystemExit as exc:
+            results.append(("transfer-overwrite-refused", True, str(exc)[:70]))
+
+        # 37. M3 slice 2: an answer whose stage does not match is refused, so an answer
+        # cannot be scored against the wrong stage.
+        study = pathlib.Path(tmp) / "study37"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-m")
+        src = study / "answer-stale.json"
+        src.write_text(json.dumps(COMPLETE), encoding="utf-8")
+        try:
+            harness.transfer_answer(run, str(src), "initial")
+            results.append(("transfer-stage-mismatch-refused", False, "accepted; no refusal"))
+        except SystemExit as exc:
+            results.append(("transfer-stage-mismatch-refused", True, str(exc)[:70]))
+
+        # 38. M3 slice 2: editing a transferred answer after transfer is reported.
+        study = pathlib.Path(tmp) / "study38"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-e")
+        src = study / "answer-initial.json"
+        src.write_text(json.dumps(COMPLETE), encoding="utf-8")
+        dest = harness.transfer_answer(run, str(src), "initial")
+        dest.write_text(json.dumps(dict(COMPLETE, retry=999)), encoding="utf-8")
+        problems = harness.transfer_problems(run)
+        results.append(("transfer-detects-post-transfer-edit",
+                        any("modified after transfer" in p for p in problems),
+                        json.dumps(problems)))
+
+        # 39. M3 slice 2: an answer with no transfer record is reported, because it
+        # entered the run without an explicit recorded transfer.
+        study = pathlib.Path(tmp) / "study39"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-n")
+        tdir = run / "transfers"
+        tdir.mkdir(parents=True)
+        (tdir / "answer-initial.json").write_text(json.dumps(COMPLETE), encoding="utf-8")
+        problems = harness.transfer_problems(run)
+        results.append(("transfer-detects-unrecorded-answer",
+                        any("without a transfer record" in p for p in problems),
+                        json.dumps(problems)))
+
+        # 40. M3 slice 2: a clean run with one recorded transfer reports no problems, so
+        # the audit is not simply always-failing.
+        study = pathlib.Path(tmp) / "study40"
+        study.mkdir()
+        run = harness.unique_run_dir(study, "s", "run-c")
+        src = study / "answer-initial.json"
+        src.write_text(json.dumps(COMPLETE), encoding="utf-8")
+        harness.transfer_answer(run, str(src), "initial")
+        problems = harness.transfer_problems(run)
+        results.append(("transfer-clean-when-recorded", not problems, json.dumps(problems)))
+
+        # 41. Scoring rules unchanged: truth/stale_map still deterministic.
         run = make_run(tmp, f"r{len(results)+100}")
         fixture = run / "fixture"
         for rel, key, val in (

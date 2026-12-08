@@ -84,6 +84,21 @@ this instrument can technically block a read; hard isolation requires running th
 container or checkout containing only the exported packet. That limitation is recorded in
 `PARTICIPANT.md` section 6 and must be reported in `observations.json.limitations`.
 
+## Unique runs and explicit answer transfer
+
+Every run directory must be unique: `prepare` refuses an existing run path rather than reusing or
+overwriting it, so prior evidence cannot be contaminated by a repeated prepare step.
+
+Answers move between participant and operator through an explicit recorded transfer rather than by
+the operator reading a file in place. `harness.py transfer <run> --from <path> --stage <initial|stale>`
+copies the bytes into `<run>/transfers/` and records the SHA-256 of what actually moved, when, and
+how many bytes. It refuses a stage whose filename does not match, so an answer cannot be scored
+against the wrong stage, and refuses to overwrite an existing transfer, so a later submission cannot
+quietly replace the first. `harness.py transfers <run>` audits the result: it reports any transferred
+answer edited after transfer, and any answer present without a transfer record. The receipt is
+written by the harness rather than taken from the participant, because a participant-supplied hash
+proves nothing.
+
 ## Scaling beyond this instrument version (planned, not implemented)
 
 The following are designed but **not claimed implemented**; adding them must not be presented as

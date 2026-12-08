@@ -46,6 +46,10 @@ python3 research/icc/comparative/harness.py verify-bundle /path/outside/evidence
 # 8. Operator checks separation and exports an isolated packet for the participant
 python3 research/icc/comparative/harness.py isolation <run>
 python3 research/icc/comparative/harness.py export-packet <run> --to /path/outside/packet
+
+# 9. Operator transfers participant answers explicitly and audits the transfers
+python3 research/icc/comparative/harness.py transfer <run> --from /path/packet/answer-initial.json --stage initial
+python3 research/icc/comparative/harness.py transfers <run>
 ```
 
 `validate` is a **structural** check (graph, paths, JSON, index parity) and stays valid on a
@@ -72,6 +76,13 @@ operator material is genuinely absent; it refuses to write inside the repository
 refuses to overwrite an existing destination. Neither command enforces isolation on a shared
 workspace under one OS user — hard isolation requires running the participant in a container or
 checkout containing only the exported packet.
+
+`prepare` refuses an existing run directory instead of reusing it, so every run has a unique
+directory and prior evidence cannot be contaminated. Answers move by explicit recorded transfer:
+`transfer --from <path> --stage <initial|stale>` copies the bytes into `<run>/transfers/` and records
+the SHA-256 of what moved; it refuses a stage whose filename does not match and refuses to overwrite
+an existing transfer. `transfers` reports any transferred answer edited after transfer, or any answer
+present without a transfer record.
 
 ## Boundaries and limits
 

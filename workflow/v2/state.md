@@ -4,15 +4,17 @@ Repository: tamzrod/operation_cwal
 Branch: proposal/icc-validation-and-utilization
 Package: CWAL-DEVELOPER-PILOT-001
 Authority / scope: Owner 2026-12-09 authorizes roadmap, enrollment and autonomous release preparation with non-force publication on this branch. Scope: planning/CWAL-V2-DEVELOPER-PILOT-ROADMAP.md and workflow/v2/tasks/CWAL-REL-001.md. No main mutation, PR creation, merge, external project installation, registered experiment, scoring/eligibility change or research readiness approval.
-CURRENT: CWAL-REL-001 — R1 baseline reconciliation and install surface inventory
-Queued objectives: R2–R6 within authorized roadmap; ICC-P003 suspended, not executable.
+CURRENT: CWAL-REL-001 — R2 generalize remote-first router and autonomous dispatch for target repositories
+Queued objectives: R3–R6 within authorized roadmap; ICC-P003 suspended, not executable.
 Status: TASK_IN_PROGRESS
-Checkpoint ID: 40
+Checkpoint ID: 41
 Failed task attempt count: 0 (new package)
-Per-task failed attempt counts / attempt IDs: CWAL-REL-001: 0; no attempt started.
+Per-task failed attempt counts / attempt IDs: CWAL-REL-001: 0; R1 complete at checkpoint 41.
 Split lineage / dispositions: NONE
 Failure threshold (per task, owner configurable): 3
 Threshold authorization / change reference: DEFAULT
 Maximum split depth: 3
 Autonomous execution: ARMED by owner 2026-12-09. Bare operation cwal resumes immediately after remote reconciliation; publish and verify every significant checkpoint and continue within scope. Stop only at permitted gate or genuine blocker.
 Suspended research: ICC-RESEARCH-COMPARATIVE-002 snapshot 3ef791f3e6086512ef55ea79b831e4426b4907a7; ICC-P004 M1–M6 reported complete, independent review pending; ICC-P003 paused; 3 historical executions, 0/36 eligible, capacity 0/72. Prior counters and evidence preserved in snapshot and archive reference. No automatic promotion. New package counters do not erase research history.
+
+R1 baseline reconciliation and installation surface inventory COMPLETE (checkpoint 41): classified 87 files into reusable directives (Category A: root selector, V2 bundle, V1 bundle, templates, ICC format specs) versus research-only artifacts (Category B: harness, tests, workflow state, planning docs) versus contextual documentation (Category C: design docs, legacy root directives). Installation manifest proposed with 25 required files and explicit exclusions. Historical evidence preserved; no independent research review certified. Published at 0eb5373aef557b1a288e9ffc1ec5774eb790cbea, remote SHA verified matching, non-force push. Inventory document: planning/R1-installation-surface-inventory.md.

@@ -7,7 +7,7 @@ Authority / scope: Owner 2026-12-08 authorizes ICC-P004 reconstruction, autonomo
 CURRENT: ICC-P004 (workflow/v2/tasks/ICC-P004.md) — M2 evidence integrity, slices 1-2 done; slice 3 (durable evidence bundles) next
 Queued objectives: ICC-P003 paused, not executable until separate human readiness approval; no automatic promotion.
 Status: TASK_IN_PROGRESS
-Checkpoint ID: 24
+Checkpoint ID: 25
 Failed task attempt count: 0 (package)
 Per-task failed attempt counts / attempt IDs: ICC-P002: 0 (A1 PASS archived); ICC-P003: 0 failed (three historical functional executions, not eligible); ICC-MAINT-002: 0 (archived PASS); ICC-P004: 0, M1 plan published, M2 attempt A1 in progress — slice 1 implemented and tested at checkpoint 21; its observations-path defect found by end-to-end replay and repaired within the same attempt at checkpoint 23, so no counter increment per STATE.md (intermediate failure repaired in-attempt). No failed bounded attempt. Pre-activation baseline diagnostic repeat-guard abort resolved by fetch; not a completed P004 attempt.
 Split lineage / dispositions: NONE; historical archive unchanged.
@@ -23,3 +23,5 @@ M2 slice 1 defect repair evidence (checkpoint 23): `require_submission` resolved
 Historical package record: ICC-RESEARCH-PILOT-001 closed WORK_PACKAGE_READY at checkpoint 10; package failed attempts 1 (ICC-P001 A1 recorder TypeError; A2 PASS); preserved in archive.
 
 Autonomous execution: ARMED by explicit owner instruction 2026-12-08 (`now arm autonomous operation cwal`). Continue remaining authorized ICC-P004 slices without voluntary stops at successful checkpoints; publish and verify each significant milestone, then continue. Existing failure accounting, context recovery, scope and readiness gate unchanged. No automatic ICC-P003 promotion.
+
+Checkpoint 25: owner rejected voluntary stop after checkpoint 24; armed continuation rule clarified in versions/v2/EXECUTE.md. M2 slice 3 remains next; no new implementation evidence or failed attempt. Continue immediately after verified checkpoints unless a documented valid stop condition applies.

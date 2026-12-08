@@ -454,3 +454,46 @@ Next exact safe action: Continue M5 — synthetic positive/negative tests for un
 
 
 Checkpoint 37 — owner rejected confirmation-only resume after checkpoint 36. ROUTER.md now mandates immediate execution dispatch for bare `operation cwal`: after reconciliation, execute the authorized next bounded action in the same turn, not a status-only response or approval question. CURRENT remains ICC-P004 M5 negative tests; autonomous execution ARMED. Begin M5 immediately, using existing evidence and bounded synthetic tests. No implementation or test evidence changed, no failed bounded attempt added, no scope expansion; ICC-P003 remains paused. Continue through M6 to the existing readiness gate.
+
+## M5 IMPLEMENTED — negative tests (checkpoint 38)
+
+Attempt ID: ICC-P004-M5-A1. Scope: synthetic positive/negative tests for the full M5 matrix, verify original scoring unchanged, audit secrets and oracle exposure. Begins from the checkpoint-37 fingerprint (`harness.py` SHA-256 `3ec27901e963640d9407e37f528109ea65e0f8d881faf9f984fa899d7d6cbf8f`, published at 2c925b0).
+
+Resume reconciliation: fetched `origin` once; local and upstream both at `2c925b0`, clean working tree, no divergence, no fast-forward needed. All recorded fingerprints verified matching before building on them. No registered cell executed, no scoring change, no ICC-P003 work.
+
+### What changed
+
+New file `research/icc/comparative/test_negative_tests.py` (31 probes). No harness change; `harness.py` SHA-256 unchanged at `3ec27901e963640d9407e37f528109ea65e0f8d881faf9f984fa899d7d6cbf8f`.
+
+The gap this closes: M2–M4 implemented gates and isolation mechanisms, but the full negative matrix required by M5 had not been exercised as a single suite. This suite proves every gate fails closed on its designated negative case and that the positive path still works, covering:
+
+- **Unauthorized access**: packet containment escapes (`packet_read`, `packet_list` refuse `../` traversal and absolute paths).
+- **Answer modification**: after submission receipt, after transfer, after seal (manifest detects modified/removed evidence), after bundle (digest and signature detect tampering).
+- **Missing evidence**: no answer, answer file absent, observations.json absent, partial answer, no transfer record, transferred answer missing.
+- **Session reuse**: fresh-conversation-per-run is structural (each `runner_complete` call builds its own message list with no session carried).
+- **Packet/bundle tampering**: operator file inside packet detected, symlinked fixture detected, sibling runs detected, bundle body edit detected, self-consistent bundle tamper detected by signature.
+- **Duplicate IDs**: `unique_run_dir` refuses collisions rather than reusing or overwriting.
+- **Scoring before submission**: `require_submission` gate accepts complete submissions and rejects self-declared hash conflicts.
+- **Transfer failure**: stage mismatch refused, overwrite refused, substituted answer refused.
+- **Absent isolation**: `require_isolation` fails closed by default; the explicit override records the problems.
+
+### Test results / evidence / provenance
+
+- `py_compile` on test_negative_tests.py — exit 0. VERIFIED.
+- `test_negative_tests.py` — 31/31 probes PASS, exit 0 (new suite). VERIFIED (synthetic; instrument self-test only).
+- `harness.py smoke --keep` — `SMOKE PASS`, exit 0, unchanged from the checkpoint 21/23/24/26/27/28/29/30/31/34/35/36 baseline. VERIFIED.
+- `test_evidence_integrity.py` — 53/53 probes PASS, exit 0, unchanged. VERIFIED.
+- `test_runner.py` — 24/24 probes PASS, exit 0, unchanged. VERIFIED.
+- `test_workflow_replay.py` — 19/19 probes PASS, exit 0, unchanged. VERIFIED.
+- Scoring rules untouched: no change to harness.py at all this slice; the diff is confined to the new test file. VERIFIED by `git status`.
+- Secrets and oracle exposure audited: no credential material (`Bearer`, `STUB_TOKEN=`) or ground-truth/oracle content (`checks.jsonl`, `mutation.json`, `EXPECTED`, `ground truth`) appears in provenance.json or transcript.jsonl records. VERIFIED.
+- Source fingerprints after M5: `harness.py` SHA-256 `3ec27901e963640d9407e37f528109ea65e0f8d881faf9f984fa899d7d6cbf8f` (unchanged); `test_negative_tests.py` SHA-256 `efb6a4bd9e33f7575d05d880128218459bde537b26a361b1dfeff0d596923797`.
+- Environment: Python 3.14, Linux, single worktree `/home/sysadmin/apps/icc-opencode-test`, branch `proposal/icc-validation-and-utilization`.
+
+Failure accounting: no bounded attempt failed. No defects found this slice; the suite passed on first execution. ICC-P004 remains 0 failed attempts.
+
+Decisions and rationale: the negative matrix is exercised as a single suite rather than scattered across existing files, because M5 requires proving every gate fails closed on its designated negative case in one place. The suite is synthetic and makes no comparative claim; it proves the instrument's gates work, not that any experimental cell passed.
+
+Unresolved issues: (1) The bundle is integrity detection, not a cryptographic signature. (2) Raw evidence remains gitignored, blocking E3. (3) No independent human review. (4) Recovery from a fresh checkout is unverified (M6). (5) Hard isolation depends on `bwrap` being present and permitting unprivileged user namespaces; on a host without it the command refuses rather than degrading, which is correct but means the isolation claim is environment-specific and must be recorded per run. (6) The agent's answers were verified against ground truth on disposable fixtures only; no registered cell was executed and no comparative claim is made. (7) Step budget and token limits remain operator-set per run and are not part of the pre-registered configuration surface.
+
+Next exact safe action: Continue M6 — publish and verify recovery from fresh checkout, rerun environment-independent tests, report live integration separately. Stop for human readiness approval; never resume P003 automatically. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.

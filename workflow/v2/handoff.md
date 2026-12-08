@@ -1,6 +1,6 @@
 # V2 latest handoff
 Package reference: ICC-RESEARCH-COMPARATIVE-002
-Checkpoint reference: 25
+Checkpoint reference: 33
 Owner decision: reconstruct ICC-P004 from scratch; prior work unavailable, historical existence UNKNOWN. Authorization and full scope persisted in workflow/v2/tasks/ICC-P004.md. No further approval needed for bounded implementation/publication. ICC-P003 remains paused.
 Significant progress: M1 plan published at 3e7f0c651e4e4d10c8fccb1805f494e9603a8f68. Prior checkpoint 18 preserved in Git at 860f8e3. Owner exclusion of disputed run recorded; primary n=0/36, historical three executions preserved.
 M2 first slice IMPLEMENTED (this checkpoint): submission-before-scoring and answer hash re-verification.
@@ -302,3 +302,6 @@ Conclusion: the blocker is absent provider credentials, not network reachability
 What is NOT blocked: the provider-agnostic runner scaffolding (configuration surface, fresh-conversation-per-run, provenance recording of session/model/runtime/sampling/context) can be built and tested without live credentials, since its correctness does not depend on a real model. That work would still leave M4's acceptance gate unmet until real integration is exercised, so it must not be presented as closing M4.
 
 Owner action required: provide provider credentials (or a scoped inference endpoint) for this environment. Until then M4 cannot meet acceptance and ICC-P003 remains paused. No new permission is requested beyond what the owner already holds; this is a missing-credential blocker, not an authority question.
+
+
+Checkpoint 33 — owner override: reopen M4 for local-first inference discovery. BigMoe is the reported active runtime; inspect existing OpenCode provider configuration (redact secrets), discover configured local base URL/model, and probe the configured endpoint, including 127.0.0.1:8765 if applicable. Do not assume cloud credentials are required or endpoint availability is proven. Use provider-agnostic runner scaffolding and a fresh isolated participant context with packet-only access; verify actual inference, provenance and hard isolation on disposable non-registered fixtures. Do not reuse operator conversation or expose oracle/repository/history. If local integration remains unavailable after bounded discovery, record concrete evidence and block only the affected acceptance gate; complete independent scaffolding where feasible. Continue M4–M6 autonomously under existing scope. No isolation, scoring, eligibility or readiness gate override; ICC-P003 remains paused. No new tests or implementation in this checkpoint; failure count unchanged.

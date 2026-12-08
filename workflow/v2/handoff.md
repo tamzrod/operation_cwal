@@ -23,3 +23,22 @@ Owner authorized new release preparation roadmap on same branch and armed autono
 **Unresolved issues:** (1) Independent research review NOT performed (owner action required). (2) Runtime validation NOT performed (directive-level specification only). (3) Real workload benchmarks NOT_RUN. (4) Host routing, crash recovery, role separation NOT tested at runtime.
 
 **Next exact safe action:** Proceed to R2 — generalize remote-first router and autonomous dispatch for target repositories, using target-specific recorded authority and trusted upstream; no hardcoded research authority, no implicit permission or migration. Handle absent upstream and dirty/diverged states safely. Preserve V1 and project restrictions. Commit and push non-force, verify remote SHA, then continue immediately to R3–R6 under roadmap. No registered runs, no real target install, no PR creation or merge. Stop at independent role/readiness gate or genuine blocker; otherwise continue after every published checkpoint. ICC-P003 paused; ICC-P004 independent review pending.
+
+## R2 COMPLETE — checkpoint 42
+
+**What changed:** Created `versions/v2/ROUTER-GENERALIZED.md` — a target-repository installation template that removes research-specific authority and hardcoded scope. Key generalizations:
+- Removed hardcoded reference to "proposal/icc-validation-and-utilization" branch and "ICC-P004 scope"
+- Added explicit handling for six repository states: clean+behind (fast-forward), clean+synchronized (proceed), clean+ahead (divergence, stop), dirty tree (stop and clarify), diverged (manual resolution required), no upstream (local-only work valid), unexpected upstream (stop and clarify), fetch failure (report once, proceed with local state if coherent)
+- Generalized authority designation to "target repository's published workflow records" instead of research-specific branch
+- Added target-specific configuration checklist: record trusted upstream, authorized package/scope/authority, project-specific safety rules, verify existing AGENTS.md preserved, detect unfinished work
+- Preserved all core dispatch logic, classification rules, and safety constraints from the research-specific router
+
+**Evidence:**
+- Published at 7545b1506707356ea1c161cc4698f2aeb13a33bd, remote SHA verified matching, non-force push.
+- File: versions/v2/ROUTER-GENERALIZED.md (81 lines)
+
+**Decisions and rationale:** The generalized router enables safe installation into target repositories without carrying research-specific authority or scope. Explicit handling of divergent states prevents accidental data loss or unauthorized pushes. The target-specific configuration checklist ensures each installation records its own authority rather than inheriting research assumptions. Preserving V1 compatibility and project safety rules maintains backward compatibility and respects existing project constraints.
+
+**Unresolved issues:** (1) Runtime validation NOT performed (directive-level specification only). (2) Real workload benchmarks NOT_RUN. (3) Host routing, crash recovery, role separation NOT tested at runtime. (4) No automated installer or validator provided yet.
+
+**Next exact safe action:** Proceed to R3 — define explicit install/upgrade manifest and documented procedure; preserve existing AGENTS.md, project safety, unfinished work and target ICC; exclude research state, oracle, fixtures, credentials and history. No destructive overwrite. Provide dry-run/rollback procedure and test clean install, upgrade, conflicts, repeated install, no upstream, stale checkout, and resume using disposable repositories. Do not install into actual external projects yet. Commit and push non-force, verify remote SHA, then continue immediately to R4–R6 under roadmap. No registered runs, no real target install, no PR creation or merge. Stop at independent role/readiness gate or genuine blocker; otherwise continue after every published checkpoint. ICC-P003 paused; ICC-P004 independent review pending.

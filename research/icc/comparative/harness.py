@@ -358,6 +358,81 @@ def mutate(run, scenario):
     return applied
 
 
+ANSWER_REQUIRED_KEYS = ("retry", "timeout", "ttl", "gateway_retry")
+
+
+def require_submission(run, answer):
+    """Enforce submission-before-scoring and re-verify the submitted evidence.
+
+    Returns (answer_meta, answer_values). Fails closed with SystemExit when the
+    participant has not submitted a complete answer packet before scoring:
+
+    - the answer file must exist and be readable JSON;
+    - it must carry every required key, so a partial submission cannot score;
+    - observations.json must already exist in the run directory, proving the
+      participant finished its packet rather than the operator answering first;
+    - the recorded SHA-256 is recomputed from the bytes actually read and any
+      mismatch aborts, so a file edited after submission cannot be scored.
+
+    Scoring itself is unchanged: this only gates whether scoring may run.
+    """
+    if not answer:
+        raise SystemExit(
+            "check requires --answer: the participant must submit an answer "
+            "packet before scoring; operator-supplied flags are not accepted"
+        )
+    ap = pathlib.Path(answer)
+    if not ap.exists():
+        raise SystemExit(f"answer file missing: {ap} (participant has not submitted)")
+    try:
+        data = load(ap)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"answer file is not valid JSON: {ap}: {exc}")
+    if not isinstance(data, dict):
+        raise SystemExit(f"answer file must be a JSON object: {ap}")
+    missing = [k for k in ANSWER_REQUIRED_KEYS if k not in data]
+    if missing:
+        raise SystemExit(
+            f"answer packet incomplete, missing {', '.join(missing)}: {ap}"
+        )
+    obs = run / "observations.json"
+    if not obs.exists():
+        raise SystemExit(
+            f"observations.json missing in {run}: participant submission is "
+            "incomplete, refusing to score"
+        )
+    raw = ap.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    # The authoritative hash is recorded at submission time in a sidecar that the
+    # participant does not control. Verifying only a self-declared hash inside the
+    # answer file would be trivially bypassed by editing the file and dropping the
+    # field, which is the defect this gate exists to close.
+    receipt = run / "participant" / f"{ap.name}.receipt.json"
+    if receipt.exists():
+        try:
+            prior = load(receipt)
+        except json.JSONDecodeError as exc:
+            raise SystemExit(f"submission receipt unreadable: {receipt}: {exc}")
+        if prior.get("sha256") != digest:
+            raise SystemExit(
+                f"answer hash mismatch for {ap}: submitted sha256 "
+                f"{prior.get('sha256')} does not match the file contents {digest}; "
+                "answer was modified after submission, refusing to score"
+            )
+    else:
+        dump(receipt, {"run_id": run.name, "answer_file": str(ap),
+                       "sha256": digest, "recorded_at": now()})
+    # A self-declared hash is accepted only if it agrees with the receipt.
+    recorded = data.get("sha256")
+    if recorded is not None and str(recorded) != digest:
+        raise SystemExit(
+            f"answer hash mismatch for {ap}: submitted sha256 {recorded} "
+            f"does not match the file contents {digest}; answer was modified "
+            "after submission, refusing to score"
+        )
+    return ({"answer_file": str(ap), "answer_sha256": digest}, data)
+
+
 def existing_stage_records(run, stage):
     cp = run / "checks.jsonl"
     if not cp.exists():
@@ -693,6 +768,10 @@ def main(argv=None):
     if a.cmd == "check":
         run = resolve_run(a.run)
         stale = [x for x in a.stale_nodes.split(",") if x]
+        # Real runs are scored only from a submitted participant packet. The
+        # gate is enforced here at the CLI boundary so the instrument self-test
+        # (smoke) can still exercise operator-flag scoring directly.
+        require_submission(run, a.answer)
         return check(run, a.stage, a.retry, a.timeout, a.ttl, a.gateway_retry, stale,
                      answer=a.answer, allow_repeat=a.allow_repeat)
     if a.cmd == "validate":

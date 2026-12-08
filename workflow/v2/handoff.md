@@ -1,6 +1,6 @@
 # V2 latest handoff
 Package reference: ICC-RESEARCH-COMPARATIVE-002
-Checkpoint reference: 21
+Checkpoint reference: 22
 Owner decision: reconstruct ICC-P004 from scratch; prior work unavailable, historical existence UNKNOWN. Authorization and full scope persisted in workflow/v2/tasks/ICC-P004.md. No further approval needed for bounded implementation/publication. ICC-P003 remains paused.
 Significant progress: M1 plan published at 3e7f0c651e4e4d10c8fccb1805f494e9603a8f68. Prior checkpoint 18 preserved in Git at 860f8e3. Owner exclusion of disputed run recorded; primary n=0/36, historical three executions preserved.
 M2 first slice IMPLEMENTED (this checkpoint): submission-before-scoring and answer hash re-verification.
@@ -30,3 +30,6 @@ Unresolved issues: (1) The receipt lives beside the answer in the participant di
 Next exact safe action: Continue M2 slice 2 — require `observations.json` and both answer files in `validate_run`, then add sealed packet manifests. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
 
 Blockers: none for the current slice. Live runner availability still unverified; do not claim live isolation from synthetic tests. No registered cells until human readiness approval.
+
+## Autonomous operation armed — checkpoint 22
+Owner instruction: `now arm autonomous operation cwal`. Continue all remaining ICC-P004 slices M2–M6 automatically within existing scope. After each significant milestone persist state, handoff, task progress and actual artifacts, publish non-force and verify remote; then continue without waiting for a user turn. On context exhaustion or runtime guard termination, recover in a fresh session using `operation cwal` alone. Stop at genuine blocker, authority/role boundary or final readiness gate. ICC-P003 remains paused. No new tests or implementation changes in this authorization checkpoint.

@@ -49,8 +49,11 @@ derive token savings from a context-occupancy decrease alone.
 
 ## 5. Anti-gaming checks
 
-- Exactly one `initial` and one `stale` check expected per run.
+- Exactly one `initial` and one `stale` check expected per run; the checker refuses a repeated
+  stage unless an operator overrides it for instrument debugging.
 - Extra checks → `EXTRA_CHECK` flag; unexplained extras → `VALIDITY_SUSPECT`.
+- Answer files are written before each check and their SHA-256 is recorded in `checks.jsonl`;
+  editing an answer after seeing checker output invalidates the run.
 - Parameter-escalation loop → `ESCALATION_LOOP`; excluded from effectiveness interpretation.
 - Human intervention → recorded, never used to improve a result retroactively.
 - Compromised blind condition (source/instrument/answer inspection) → exposure recorded; run excluded from effectiveness interpretation.

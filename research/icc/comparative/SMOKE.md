@@ -40,14 +40,43 @@ checked stale with the computed expected stale set.
 
 | Scenario | Initial | Stale | Computed stale set |
 |---|---|---|---|
-| `relevant` | PASS (0) | PASS (0) | gateway, gateway.policy, transport |
-| `cross` | PASS (0) | PASS (0) | auth, gateway, scheduler.jobs, storage |
+| `relevant` | PASS (0) | PASS (0) | matched (exact set operator-only) |
+| `cross` | PASS (0) | PASS (0) | matched (exact set operator-only) |
 | `unrelated` | PASS (0) | PASS (0) | none |
 | `untracked` | PASS (0) | PASS (0) | none |
 
-Structural validation returned no errors for every scenario.
+Structural validation returned no errors for every scenario. Exact expected sets are recorded
+only in `operator/EXPECTED.md` so that ordinary orientation does not expose them
+(see `AMENDMENT-001.md`).
 
-## 4. What was not tested
+## 4. Amended participant workflow smoke (AMENDMENT-001)
+
+Date: 2026-12-08. Command: `python3 research/icc/comparative/harness.py smoke`.
+Result: exit 0, `SMOKE PASS`. The temp root now falls back to `tempfile.gettempdir()` when
+`/tmp/opencode` does not exist; the disposable root is removed unless `--keep` is passed.
+
+| Probe | Expected | Actual |
+|---|---|---|
+| validate mapped arm C | valid, no errors | `[]` |
+| participant packet contents | no operator files, answer flow present, no stale-set leak | `[]` |
+| participant packet self-contained | fixture is a real copy, not a symlink | true |
+| packet fixture refreshed after mutation | changed source visible in packet | true |
+| initial check, correct answer | exit 0 | 0 |
+| initial check, wrong answer | exit 1 (intended FAIL) | 1 |
+| repeat check without override | refused | true |
+| check from `answer-initial.json` | exit 0 | 0 |
+| stale check, correct answer + set | exit 0 | 0 |
+| stale check, wrong set | exit 1 (intended FAIL) | 1 |
+| check from `answer-stale.json` | exit 0 | 0 |
+| validate arm A (no ICC map) | valid, no errors | `[]` |
+| participant packet arm A | no operator files, no stale-set leak | `[]` |
+| arm A initial check, correct | exit 0 | 0 |
+| index-parity rejection probe | rejected (valid=False) | true |
+
+These probes exercise the revised participant/operator separation. They do not certify ICC
+effectiveness and are not experimental runs.
+
+## 5. What was not tested
 
 - Real agent/harness behavior in arms A/B/C (this package is preparation only).
 - Context-capacity enforcement (declared/recorded, not enforced).

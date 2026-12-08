@@ -27,15 +27,23 @@ Do not remove safety or governance rules from any arm.
 
 ## 3. Bounded attempt per run
 
-Each run executes exactly one `initial` check and one `stale` check:
+Each run executes exactly one `initial` check and one `stale` check. As amended by
+`AMENDMENT-001.md`, the participant writes answer files before any check and the operator runs
+the checker:
 
-1. Prepare the run; read `RUN.md`, `ARM.md`, `configuration.json`.
-2. Answer from evidence available to the arm. Record reads and decisions **before** checking.
-3. Run the `initial` check once. Preserve the first answer.
-4. Apply exactly one controlled `mutate --scenario <scenario>`.
-5. Re-answer using source fallback for stale nodes and reuse for current nodes.
-6. Run the `stale` check once. Preserve the first answer.
-7. Write `observations.json`; stop.
+1. Operator prepares the run; participant works in `<run>/participant` and reads `RUN.md`,
+   `ARM.md`, `configuration.json`, `question.txt` and `PARTICIPANT.md`.
+2. Participant answers from evidence available to the arm and writes `answer-initial.json`
+   **before** any check. Paths read and navigation decisions go in that file.
+3. Operator runs the `initial` check exactly once with `--answer answer-initial.json`.
+4. Operator applies exactly one controlled `mutate --scenario <scenario>`.
+5. Participant re-answers using source fallback for stale nodes and reuse for current nodes,
+   and writes `answer-stale.json` **before** the stale check.
+6. Operator runs the `stale` check exactly once with `--answer answer-stale.json`.
+7. Participant writes `observations.json`; stop.
+
+`check` refuses a second check of the same stage unless an operator passes `--allow-repeat` for
+instrument debugging. Each check records the answer-file SHA-256, so a later edit is detectable.
 
 No retry to improve a score. A valid FAIL is evidence. Repeated checks after a
 result are recorded in `checks.jsonl` and must be reported; using checker output
@@ -50,10 +58,14 @@ condition is protocol-based, not access-controlled:
 - Arms B/C should answer from the ICC map and use source only for nodes the
   checker marks stale or that the map marks stale/unverified.
 - Reading `harness.py`, the fixture source for a *current* node, the checker
-  logic or another run's answers before answering is an **exposure**. Record it
+  logic, `DESIGN.md` exact-answer material, `operator/`, another run's answers,
+  `checks.jsonl` or `mutation.json` before answering is an **exposure**. Record it
   in `observations.json.exposure` with provenance `AGENT_REPORTED` and describe
   the consequence. A compromised run is not resumed and is excluded from
   effectiveness interpretation.
+- The participant packet excludes operator files. Same-user filesystem access
+  cannot be blocked; hard enforcement requires a container or checkout that
+  contains only the packet.
 
 ## 5. Anti-gaming (addresses the prior escalation loop)
 

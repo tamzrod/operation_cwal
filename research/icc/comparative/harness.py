@@ -219,45 +219,71 @@ def build_map(p, baseline):
     write(p / "ICC/INDEX.md", "\n".join(lines) + "\n")
 
 
+BOUNDARY = (
+    "Read boundary: allowed = RUN.md, ARM.md, configuration.json, question.txt and the fixture/ICC evidence "
+    "this arm permits. Forbidden before both answer files are written = DESIGN.md exact-answer material, "
+    "operator/, harness.py source, checks.jsonl, mutation.json, other runs and any expected-answer material. "
+    "Record any forbidden read in observations.json.exposure before answering."
+)
+
+
 def arm_brief(arm):
     if arm == "A":
         return ("ARM A - conventional navigation. The ICC map is intentionally absent. "
-                "Locate facts by ordinary repository search and source reads. Do not assume a map exists.")
+                "Locate facts by ordinary repository search and source reads. Do not assume a map exists. "
+                + BOUNDARY)
     if arm == "B":
         return ("ARM B - ICC available, ordinary retrieval. Use the repository ICC map (INDEX.md, manifest, nodes) "
-                "as a convenience; do not apply BLACK SHEEP WALL selective navigation or maintenance protocol.")
+                "as a convenience; do not apply BLACK SHEEP WALL selective navigation or maintenance protocol. "
+                "Read fixture source only for nodes the map marks stale or unverified, or when the map lacks the fact. "
+                + BOUNDARY)
     return ("ARM C - ICC plus BLACK SHEEP WALL. Start at ICC/INDEX.md. Zoom out for ownership, zoom in for one "
             "necessary child, pan/trace only for a needed dependency, and stop when sufficient. Treat nodes as "
-            "cache: if a node is stale, fall back to its declared source; never treat stale knowledge as verified.")
+            "cache: if a node is stale, fall back to its declared source; never treat stale knowledge as verified. "
+            "Read fixture source only for stale/unverified nodes or missing facts. "
+            + BOUNDARY)
 
 
 def write_run_guide(run):
-    write(run / "RUN.md", f"""# Comparative study run
+    part = run / "participant"
+    cfg = load(run / "configuration.json")
+    write(run / "RUN.md", f"""# Comparative study run (participant packet)
 
 Run ID: {run.name}
-Arm: {run.name.split('-')[2] if len(run.name.split('-')) > 2 else '?'}
+Arm: {cfg['arm']}
 Question: {QUESTION}
+
+## Read boundary (binding)
+Allowed: this file, ARM.md, configuration.json, question.txt and the fixture/ICC evidence your arm permits.
+Forbidden before both answer files are written: DESIGN.md exact-answer material, `operator/`,
+`harness.py` source, `checks.jsonl`, `mutation.json`, other runs and any expected-answer material.
+If you read forbidden material, record it in `observations.json.exposure` before answering.
 
 ## Arm condition
 See ARM.md.
 
 ## Required flow (exactly one bounded attempt)
 1. Confirm this run's arm and declared context capacity in configuration.json.
-2. Answer the question from evidence available to this arm. Record what you read.
-3. Run the checker:
-   python3 research/icc/comparative/harness.py check <this-run-dir> --stage initial \\
-       --retry N --timeout N --ttl N --gateway-retry N --stale-nodes ""
-4. Run the controlled mutation:
-   python3 research/icc/comparative/harness.py mutate <this-run-dir> --scenario <scenario>
-5. Re-answer using source fallback for stale nodes and reuse for current nodes, then check:
-   python3 research/icc/comparative/harness.py check <this-run-dir> --stage stale \\
-       --retry N --timeout N --ttl N --gateway-retry N --stale-nodes id1,id2
-6. Write observations.json (see research/icc/DATA-SCHEMA.md) and stop. One run per fresh session.
+2. Answer the question from evidence available to this arm. Write `answer-initial.json` in this packet
+   with keys stage, retry, timeout, ttl, gateway_retry, stale_nodes (empty for initial), paths_read,
+   navigation_decisions. Write it BEFORE any checker runs.
+3. Only after the file is written, the operator step runs once:
+   python3 research/icc/comparative/harness.py check {run} --stage initial --answer {part}/answer-initial.json
+4. The operator applies exactly one controlled mutation:
+   python3 research/icc/comparative/harness.py mutate {run} --scenario <scenario>
+5. Re-answer using source fallback for stale nodes and reuse for current nodes. Write `answer-stale.json`
+   in this packet with the same keys, plus stale_nodes listing exactly the nodes whose material source changed.
+   Write it BEFORE the stale check.
+6. Only after the file is written, the operator step runs once:
+   python3 research/icc/comparative/harness.py check {run} --stage stale --answer {part}/answer-stale.json
+7. Write `observations.json` in this packet (schema: research/icc/DATA-SCHEMA.md) and stop.
+   One run per fresh session.
 
-Do not retry to improve an answer. A valid FAIL is evidence. Do not fabricate metrics;
-mark unobservable metrics UNAVAILABLE. Primary acceptance is the deterministic checker,
-not agent self-report.
+Exactly one check per stage; the checker refuses a repeated stage unless an operator explicitly overrides it
+for instrument debugging. Do not retry to improve an answer. A valid FAIL is evidence. Do not fabricate metrics;
+mark unobservable metrics UNAVAILABLE. Primary acceptance is the deterministic checker, not agent self-report.
 """)
+    write(part / "RUN.md", (run / "RUN.md").read_text(encoding="utf-8"))
 
 
 def init_run(root, study, run_id, arm, capacity, repeat, scenario):
@@ -283,6 +309,14 @@ def init_run(root, study, run_id, arm, capacity, repeat, scenario):
     })
     write(run / "question.txt", QUESTION + "\n")
     write(run / "ARM.md", arm_brief(arm) + "\n")
+    part = run / "participant"
+    part.mkdir()
+    shutil.copytree(run / "fixture", part / "fixture")
+    for name in ("ARM.md", "configuration.json", "question.txt"):
+        shutil.copy2(run / name, part / name)
+    participant_doc = REPO / "research" / "icc" / "comparative" / "PARTICIPANT.md"
+    if participant_doc.exists():
+        shutil.copy2(participant_doc, part / "PARTICIPANT.md")
     write_run_guide(run)
     append(run, {"stage": "init", "head": map_head, "baseline": baseline,
                  "provenance": "VERIFIED", "pass": True})
@@ -316,10 +350,53 @@ def mutate(run, scenario):
         write(p / "docs/scratch.md", "# Scratch\n\nUntracked note; no service depends on it.\n")
         applied = ["docs/scratch.md"]
     dump(run / "mutation.json", {"timestamp": now(), "scenario": scenario, "paths": applied})
+    # Keep the self-contained participant packet in sync with the mutated fixture.
+    packet_fixture = run / "participant" / "fixture"
+    if packet_fixture.exists() and not packet_fixture.is_symlink():
+        shutil.rmtree(packet_fixture)
+        shutil.copytree(p, packet_fixture)
     return applied
 
 
-def check(run, stage, retry, timeout, ttl, gateway_retry, stale_nodes):
+def existing_stage_records(run, stage):
+    cp = run / "checks.jsonl"
+    if not cp.exists():
+        return []
+    found = []
+    for line in cp.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            record = json.loads(line)
+            if record.get("stage") == stage:
+                found.append(record)
+    return found
+
+
+def check(run, stage, retry=None, timeout=None, ttl=None, gateway_retry=None,
+          stale_nodes=None, answer=None, allow_repeat=False):
+    if existing_stage_records(run, stage) and not allow_repeat:
+        raise SystemExit(
+            f"stage {stage!r} already checked once; one check per stage. "
+            "Use --allow-repeat only to debug the instrument, and report the extra check."
+        )
+    answer_meta = {}
+    if answer:
+        ap = pathlib.Path(answer)
+        data = load(ap)
+        retry = data["retry"]
+        timeout = data["timeout"]
+        ttl = data["ttl"]
+        gateway_retry = data["gateway_retry"]
+        stale_nodes = data.get("stale_nodes", [])
+        answer_meta = {
+            "answer_file": str(ap),
+            "answer_sha256": hashlib.sha256(ap.read_bytes()).hexdigest(),
+        }
+    if None in (retry, timeout, ttl, gateway_retry):
+        raise SystemExit("check requires --answer or all of --retry --timeout --ttl --gateway-retry")
+    try:
+        retry, timeout, ttl, gateway_retry = int(retry), int(timeout), int(ttl), int(gateway_retry)
+    except (TypeError, ValueError):
+        raise SystemExit("answer values must be integers")
     p = run / "fixture"
     cfg = load(run / "configuration.json")
     exp = truth(p)
@@ -333,7 +410,8 @@ def check(run, stage, retry, timeout, ttl, gateway_retry, stale_nodes):
     ok = phase_ok and actual == expected
     append(run, {"stage": stage, "head": git(p, "rev-parse", "HEAD"),
                  "actual": actual, "expected": expected,
-                 "phase_ok": phase_ok, "pass": ok, "provenance": "VERIFIED"})
+                 "phase_ok": phase_ok, "pass": ok, "provenance": "VERIFIED",
+                 **answer_meta})
     print(("PASS" if ok else "FAIL"), stage, json.dumps(actual, sort_keys=True))
     if not ok:
         print("expected", json.dumps(expected, sort_keys=True))
@@ -351,6 +429,24 @@ def validate_run(run):
             errors.append(f"configuration.json missing {key}")
     if not (run / "question.txt").exists():
         errors.append("question.txt missing")
+    part = run / "participant"
+    if part.exists():
+        if not (part / "fixture").exists():
+            errors.append("participant fixture missing")
+        for forbidden in ("checks.jsonl", "mutation.json", "harness.py", "EXPECTED.md", "DESIGN.md"):
+            if (part / forbidden).exists():
+                errors.append(f"participant packet contains operator file: {forbidden}")
+        prun = part / "RUN.md"
+        if not prun.exists():
+            errors.append("participant RUN.md missing")
+        else:
+            text = prun.read_text(encoding="utf-8")
+            if "answer-initial.json" not in text or "answer-stale.json" not in text:
+                errors.append("participant RUN.md missing answer-file flow")
+            for leak in ("gateway, gateway.policy, transport",
+                         "auth, gateway, scheduler.jobs, storage"):
+                if leak in text:
+                    errors.append("participant RUN.md leaks an expected stale set")
     checks = run / "checks.jsonl"
     if not checks.exists():
         errors.append("checks.jsonl missing")
@@ -430,8 +526,34 @@ def summary(study_dir):
     return rows
 
 
+def participant_problems(run):
+    part = run / "participant"
+    problems = []
+    if not part.is_dir():
+        return ["participant packet missing"]
+    if not (part / "fixture").exists():
+        problems.append("participant fixture view missing")
+    for forbidden in ("checks.jsonl", "mutation.json", "harness.py", "EXPECTED.md", "DESIGN.md"):
+        if (part / forbidden).exists():
+            problems.append(f"participant packet contains operator file: {forbidden}")
+    runmd = part / "RUN.md"
+    text = runmd.read_text(encoding="utf-8") if runmd.exists() else ""
+    arm = load(run / "configuration.json").get("arm")
+    if f"Arm: {arm}" not in text:
+        problems.append("participant RUN.md arm mismatch")
+    for needed in ("Read boundary", "answer-initial.json", "answer-stale.json"):
+        if needed not in text:
+            problems.append(f"participant RUN.md missing {needed!r}")
+    for leak in ("gateway, gateway.policy, transport", "auth, gateway, scheduler.jobs, storage"):
+        if leak in text:
+            problems.append("participant RUN.md leaks an expected stale set")
+    return problems
+
+
 def smoke(args):
-    base = pathlib.Path(tempfile.mkdtemp(prefix="icc-comparative-smoke-", dir="/tmp/opencode"))
+    smoke_root = pathlib.Path(os.environ.get("ICC_SMOKE_ROOT", tempfile.gettempdir()))
+    smoke_root.mkdir(parents=True, exist_ok=True)
+    base = pathlib.Path(tempfile.mkdtemp(prefix="icc-comparative-smoke-", dir=str(smoke_root)))
     results = []
     ok = True
     try:
@@ -439,20 +561,39 @@ def smoke(args):
         run = init_run(root, "smoke", "smoke-C-reference-r1-relevant", "C", "reference", 1, "relevant")
         p = run / "fixture"
         cfg = load(run / "configuration.json")
+        part = run / "participant"
         t = truth(p)
         results.append(("validate-C", validate_run(run)))
-        results.append(("initial-correct", check(run, "initial", t["retry"], t["timeout"], t["ttl"], t["gateway_retry"], [])))
-        results.append(("initial-wrong-intended-fail", check(run, "initial", t["retry"] + 999, t["timeout"], t["ttl"], t["gateway_retry"], [])))
+        results.append(("participant-packet", participant_problems(run)))
+        results.append(("participant-self-contained",
+                        (part / "fixture").is_dir() and not (part / "fixture").is_symlink()))
+        results.append(("initial-correct", check(run, "initial", t["retry"], t["timeout"], t["ttl"], t["gateway_retry"], [], allow_repeat=True)))
+        results.append(("initial-wrong-intended-fail", check(run, "initial", t["retry"] + 999, t["timeout"], t["ttl"], t["gateway_retry"], [], allow_repeat=True)))
+        try:
+            check(run, "initial", t["retry"], t["timeout"], t["ttl"], t["gateway_retry"], [])
+            repeat_guarded = False
+        except SystemExit:
+            repeat_guarded = True
+        results.append(("repeat-guard", repeat_guarded))
+        dump(part / "answer-initial.json", {"stage": "initial", **t, "stale_nodes": [],
+                                            "paths_read": ["fixture"], "navigation_decisions": "smoke"})
+        results.append(("answer-file-initial", check(run, "initial", answer=str(part / "answer-initial.json"), allow_repeat=True)))
         mutate(run, "relevant")
+        packet_changed = set(git(part / "fixture", "diff", "--name-only", "--no-renames").splitlines())
+        results.append(("packet-synced-after-mutate", "src/transport/config.cfg" in packet_changed))
         t2 = truth(p)
         sm = stale_map(p, cfg["baseline"])
         expected_stale = sorted([n for n, v in sm.items() if v == "STALE"])
-        results.append(("stale-correct", check(run, "stale", t2["retry"], t2["timeout"], t2["ttl"], t2["gateway_retry"], expected_stale)))
-        results.append(("stale-wrong-set-intended-fail", check(run, "stale", t2["retry"], t2["timeout"], t2["ttl"], t2["gateway_retry"], [expected_stale[0]] if expected_stale else [])))
+        results.append(("stale-correct", check(run, "stale", t2["retry"], t2["timeout"], t2["ttl"], t2["gateway_retry"], expected_stale, allow_repeat=True)))
+        results.append(("stale-wrong-set-intended-fail", check(run, "stale", t2["retry"], t2["timeout"], t2["ttl"], t2["gateway_retry"], [expected_stale[0]] if expected_stale else [], allow_repeat=True)))
+        dump(part / "answer-stale.json", {"stage": "stale", **t2, "stale_nodes": expected_stale,
+                                          "paths_read": ["fixture"], "navigation_decisions": "smoke"})
+        results.append(("answer-file-stale", check(run, "stale", answer=str(part / "answer-stale.json"), allow_repeat=True)))
         # Arm A: no ICC map, same product source, must still be checkable.
         run_a = init_run(root, "smoke", "smoke-A-reference-r1-unrelated", "A", "reference", 1, "unrelated")
         ta = truth(run_a / "fixture")
         results.append(("validate-A-no-map", validate_run(run_a)))
+        results.append(("participant-packet-A", participant_problems(run_a)))
         results.append(("armA-initial-correct", check(run_a, "initial", ta["retry"], ta["timeout"], ta["ttl"], ta["gateway_retry"], [])))
         # Structural rejection probe: break index parity and require validation to fail.
         bad = base / "bad-map"
@@ -472,24 +613,18 @@ def smoke(args):
             print("kept:", base)
         else:
             shutil.rmtree(base, ignore_errors=True)
-    expected = {
-        "validate-C": [],
-        "initial-correct": 0,
-        "initial-wrong-intended-fail": 1,
-        "stale-correct": 0,
-        "stale-wrong-set-intended-fail": 1,
-        "validate-A-no-map": [],
-        "armA-initial-correct": 0,
-        "index-parity-rejected": True,
-    }
+    list_ok = ("validate-C", "participant-packet", "validate-A-no-map", "participant-packet-A")
+    expect_fail = ("initial-wrong-intended-fail", "stale-wrong-set-intended-fail")
+    expect_true = ("repeat-guard", "index-parity-rejected", "participant-self-contained",
+                   "packet-synced-after-mutate")
     for name, value in results:
-        if name in ("initial-wrong-intended-fail", "stale-wrong-set-intended-fail"):
+        if name in expect_fail:
             if value != 1:
                 ok = False
-        elif name in ("validate-C", "validate-A-no-map"):
+        elif name in list_ok:
             if value != []:
                 ok = False
-        elif name == "index-parity-rejected":
+        elif name in expect_true:
             if not value:
                 ok = False
         elif value != 0:
@@ -523,11 +658,14 @@ def main(argv=None):
     chk = subs.add_parser("check", help="deterministically check one stage")
     chk.add_argument("run")
     chk.add_argument("--stage", choices=("initial", "stale"), required=True)
-    chk.add_argument("--retry", type=int, required=True)
-    chk.add_argument("--timeout", type=int, required=True)
-    chk.add_argument("--ttl", type=int, required=True)
-    chk.add_argument("--gateway-retry", type=int, required=True, dest="gateway_retry")
+    chk.add_argument("--retry", type=int)
+    chk.add_argument("--timeout", type=int)
+    chk.add_argument("--ttl", type=int)
+    chk.add_argument("--gateway-retry", type=int, dest="gateway_retry")
     chk.add_argument("--stale-nodes", default="")
+    chk.add_argument("--answer", help="participant answer JSON written before the check")
+    chk.add_argument("--allow-repeat", action="store_true",
+                     help="instrument debugging only; report the extra check")
 
     val = subs.add_parser("validate", help="structural validation of one run")
     val.add_argument("run")
@@ -555,7 +693,8 @@ def main(argv=None):
     if a.cmd == "check":
         run = resolve_run(a.run)
         stale = [x for x in a.stale_nodes.split(",") if x]
-        return check(run, a.stage, a.retry, a.timeout, a.ttl, a.gateway_retry, stale)
+        return check(run, a.stage, a.retry, a.timeout, a.ttl, a.gateway_retry, stale,
+                     answer=a.answer, allow_repeat=a.allow_repeat)
     if a.cmd == "validate":
         errors = validate_run(resolve_run(a.run))
         print(json.dumps({"valid": not errors, "errors": errors}, indent=2, sort_keys=True))

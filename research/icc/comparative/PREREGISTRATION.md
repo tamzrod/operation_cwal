@@ -67,3 +67,13 @@ ICC effects. Compare hosts only as separate matched blocks.
 The pre-registration is frozen. Any amendment is recorded here with date and
 rationale **before** the affected run; results filed under an earlier version are
 reported against that version. No post-hoc metric changes.
+
+- **2026-12-08 — AMENDMENT-001 (exposure remediation).** Expected stale sets were reachable
+  during ordinary orientation and the participant ran the checker directly. The amendment adds
+  a participant packet, answer-first files, an operator-only expected-answer document and a
+  one-check guard. Matrix (36 core runs), scoring, stale-set semantics and fixture behavior are
+  unchanged. Under criteria E1–E5 neither completed run is eligible for comparative
+  interpretation, so the core block restarts at 0/36. The next two fresh sessions run the clean
+  replacements for B/relevant/1 then A/unrelated/1; the remaining 34 cells are then randomized.
+  Effective before the next `prepare`. Full record:
+  `research/icc/comparative/AMENDMENT-001.md`.

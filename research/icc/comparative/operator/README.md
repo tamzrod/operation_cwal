@@ -1,0 +1,56 @@
+# Operator runbook (ICC-COMPARATIVE-002, amended)
+
+Operator-only. The participant must not read this directory before writing both answer files.
+See `EXPECTED.md` for ground truth and `../AMENDMENT-001.md` for why the workflow changed.
+
+## Roles
+
+- **Operator / orchestrator** owns `harness.py`, this directory, the run directory outside the
+  participant packet, `checks.jsonl`, `mutation.json` and the expected answers.
+- **Participant** owns one packet: `fixture/`, `RUN.md`, `ARM.md`, `configuration.json`,
+  `question.txt`, `PARTICIPANT.md`, `answer-initial.json`, `answer-stale.json`,
+  `observations.json`.
+
+## One run (fresh isolated session per run)
+
+```bash
+# 1. Operator prepares the run (prints the run directory)
+python3 research/icc/comparative/harness.py prepare ICC-COMPARATIVE-002 \
+    --arm A --capacity reference --repeat 1 --scenario unrelated --run-id comp-...
+
+# 2. Start the participant in <run>/participant and give it only that packet.
+#    It reads RUN.md, ARM.md, configuration.json, question.txt, PARTICIPANT.md and arm-permitted
+#    fixture/ICC evidence, then writes answer-initial.json and stops.
+
+# 3. Operator checks the first answer exactly once
+python3 research/icc/comparative/harness.py check <run> --stage initial \
+    --answer <run>/participant/answer-initial.json
+
+# 4. Operator applies exactly one mutation
+python3 research/icc/comparative/harness.py mutate <run> --scenario unrelated
+
+# 5. Participant re-answers and writes answer-stale.json; operator checks exactly once
+python3 research/icc/comparative/harness.py check <run> --stage stale \
+    --answer <run>/participant/answer-stale.json
+
+# 6. Operator validates and aggregates
+python3 research/icc/comparative/harness.py validate <run>
+python3 research/icc/comparative/harness.py summary <study-dir>
+```
+
+## Boundaries and limits
+
+- The packet is a self-contained copy of the fixture plus participant docs; `mutate` refreshes the
+  packet fixture so the stale stage sees the controlled change. The packet can be copied to a
+  container or separate checkout for hard isolation.
+- The packet excludes `harness.py`, this directory, `DESIGN.md`, `checks.jsonl`,
+  `mutation.json` and other runs. `validate` enforces the packet contents.
+- `check` refuses a repeated stage unless `--allow-repeat` is used for instrument debugging;
+  the extra check is recorded and must be reported.
+- Same-UID filesystem access cannot be blocked. Hard enforcement requires running the
+  participant in a container or checkout that contains only the packet.
+- Scenario names are participant-visible in `configuration.json` because they are part of the
+  pre-registered matrix. Negative-control names are semantically suggestive; this is a recorded
+  design limitation, not changed here.
+- Raw evidence stays under gitignored `research/icc/.local/` and is local-only. A run whose raw
+  evidence cannot be produced for audit is not certifiable.

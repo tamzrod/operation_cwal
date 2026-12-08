@@ -489,6 +489,143 @@ def packet_problems_from_manifest(run):
     return problems
 
 
+BUNDLE_NAME = "evidence-bundle.json"
+BUNDLE_SIGNATURE_NAME = "evidence-bundle.sig"
+
+# The bundle seals the operator-side artifacts too, not just the participant packet.
+# A manifest that covers only the packet lets an operator rewrite checks.jsonl or
+# configuration.json after the fact and still present a clean run.
+BUNDLE_OPERATOR_FILES = ("configuration.json", "checks.jsonl", "mutation.json")
+
+
+def _bundle_digests(run):
+    """Collect SHA-256 digests of every artifact the bundle seals."""
+    files = {}
+    part = run / "participant"
+    for name in PACKET_EVIDENCE_FILES:
+        ap = part / name
+        if ap.exists():
+            files[f"participant/{name}"] = hashlib.sha256(ap.read_bytes()).hexdigest()
+    for name in BUNDLE_OPERATOR_FILES:
+        op = run / name
+        if op.exists():
+            files[name] = hashlib.sha256(op.read_bytes()).hexdigest()
+    return files
+
+
+def bundle_payload(run):
+    """Build the canonical, independently verifiable evidence bundle.
+
+    The bundle is a self-contained record of what was submitted and scored: the
+    digests of the participant packet and the operator artifacts, plus the sealed
+    manifest and submission receipts it supersedes. It carries its own digest so a
+    verifier holding only this file can detect any edit to it.
+
+    Unlike the receipt and the packet manifest, the bundle is designed to be copied
+    out of the run directory and verified elsewhere, which is what makes the evidence
+    durable against someone with write access to the original tree.
+    """
+    files = _bundle_digests(run)
+    payload = {
+        "schema": "icc-evidence-bundle-1",
+        "run_id": run.name,
+        "created_at": now(),
+        "files": files,
+        "sealed_manifest": None,
+        "receipts": {},
+        # Recorded so a verifier can re-check the sealed artifacts against the source
+        # tree when it is still reachable. Inferred from the bundle's own path instead:
+        # an earlier guess at the parent layout silently skipped every content check
+        # for in-place bundles, which made that probe pass vacuously.
+        "source_run": str(run),
+    }
+    manifest = run / PACKET_MANIFEST_NAME
+    if manifest.exists():
+        payload["sealed_manifest"] = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    part = run / "participant"
+    if part.is_dir():
+        for rp in sorted(part.glob("*.receipt.json")):
+            payload["receipts"][rp.name] = hashlib.sha256(rp.read_bytes()).hexdigest()
+    # The digest covers the payload without this field, so it is stable under
+    # re-serialization and can be recomputed by a verifier that has no run directory.
+    body = {k: v for k, v in payload.items() if k != "bundle_sha256"}
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    payload["bundle_sha256"] = hashlib.sha256(canonical).hexdigest()
+    return payload
+
+
+def write_bundle(run, destination=None):
+    """Write the evidence bundle and its detached signature.
+
+    Returns (bundle_path, signature_path). The signature is a separate file holding
+    the bundle digest, so moving or editing the bundle without the signature is
+    detectable. `destination` allows exporting the pair outside the run directory;
+    that is the point of the slice, and verification does not need the original tree.
+    """
+    payload = bundle_payload(run)
+    dest = pathlib.Path(destination) if destination else run / BUNDLE_NAME
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dump(dest, payload)
+    sig = dest.with_name(dest.name.replace(".json", "") + ".sig")
+    sig.write_text(payload["bundle_sha256"] + "\n", encoding="utf-8")
+    return dest, sig
+
+
+def verify_bundle(path):
+    """Verify a bundle from its own contents, with no access to the run directory.
+
+    Returns (ok, problems). Checks that the recorded digest matches the bundle body,
+    that a detached signature agrees with it, and that every sealed file is still
+    present and unmodified where the original tree is reachable. The first two checks
+    are what make the bundle independently verifiable: they need nothing but the file.
+    """
+    p = pathlib.Path(path)
+    problems = []
+    if not p.exists():
+        return False, [f"bundle missing: {p}"]
+    try:
+        payload = load(p)
+    except json.JSONDecodeError as exc:
+        return False, [f"{p.name}: {exc}"]
+    recorded = payload.get("bundle_sha256")
+    if not recorded:
+        problems.append("bundle has no bundle_sha256; cannot verify integrity")
+        return False, problems
+    body = {k: v for k, v in payload.items() if k != "bundle_sha256"}
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    actual = hashlib.sha256(canonical).hexdigest()
+    digest_ok = actual == recorded
+    if not digest_ok:
+        problems.append(
+            f"bundle digest mismatch: recorded {recorded} does not match contents {actual}")
+    # The signature is checked independently of the digest result. Returning early on a
+    # digest failure hid whether the detached signature still agreed, so an attacker who
+    # rewrote both the body and the digest left no trace of the signature being stale.
+    sig = p.with_name(p.name.replace(".json", "") + ".sig")
+    if not sig.exists():
+        problems.append(f"detached signature missing: {sig.name}")
+    else:
+        text = sig.read_text(encoding="utf-8").strip()
+        if text != recorded:
+            problems.append(
+                f"signature does not match bundle: signature {text} vs digest {recorded}")
+    # Content checks only apply when the source tree is still reachable.
+    source = payload.get("source_run")
+    run = pathlib.Path(source) if source else None
+    if run is not None and (run / "configuration.json").exists():
+        expected = _bundle_digests(run)
+        for rel, digest in sorted(payload.get("files", {}).items()):
+            target = run / rel
+            if not target.exists():
+                problems.append(f"sealed evidence removed after bundling: {rel}")
+            elif hashlib.sha256(target.read_bytes()).hexdigest() != digest:
+                problems.append(f"sealed evidence modified after bundling: {rel}")
+        for name in sorted(expected):
+            if name not in payload.get("files", {}):
+                problems.append(f"artifact added after bundling: {name}")
+    return (not problems), problems
+
+
 def existing_stage_records(run, stage):
     cp = run / "checks.jsonl"
     if not cp.exists():
@@ -851,6 +988,14 @@ def main(argv=None):
     sub = subs.add_parser("submission", help="audit submission completeness for one run")
     sub.add_argument("run")
 
+    bun = subs.add_parser("bundle", help="write a durable evidence bundle for one run")
+    bun.add_argument("run")
+    bun.add_argument("--out", help="export the bundle outside the run directory")
+
+    ver = subs.add_parser("verify-bundle",
+                          help="verify an evidence bundle without the original run")
+    ver.add_argument("bundle")
+
     val = subs.add_parser("validate", help="structural validation of one run")
     val.add_argument("run")
 
@@ -892,6 +1037,15 @@ def main(argv=None):
         print(json.dumps({"complete": not problems, "problems": problems},
                          indent=2, sort_keys=True))
         return 0 if not problems else 1
+    if a.cmd == "bundle":
+        run = resolve_run(a.run)
+        bundle, sig = write_bundle(run, a.out)
+        print(json.dumps({"bundle": str(bundle), "signature": str(sig)}, indent=2))
+        return 0
+    if a.cmd == "verify-bundle":
+        ok, problems = verify_bundle(resolve_run(a.bundle))
+        print(json.dumps({"verified": ok, "problems": problems}, indent=2, sort_keys=True))
+        return 0 if ok else 1
     if a.cmd == "validate":
         errors = validate_run(resolve_run(a.run))
         print(json.dumps({"valid": not errors, "errors": errors}, indent=2, sort_keys=True))

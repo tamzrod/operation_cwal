@@ -51,6 +51,19 @@ digests of the submitted evidence in `<run>/packet-manifest.json`, written outsi
 packet so the participant cannot rewrite it; `validate` then reports sealed evidence that was
 modified or removed.
 
+The receipt and the manifest are both local files, so neither protects against someone with write
+access to the run tree. `harness.py bundle <run>` therefore writes a durable evidence bundle: a
+self-contained record of the digests of the participant packet *and* the operator artifacts
+(`configuration.json`, `checks.jsonl`, `mutation.json`), plus the sealed manifest and submission
+receipts, with its own digest over a canonical serialization. A detached signature is written beside
+it. `harness.py bundle <run> --out <path>` exports the pair outside the run directory, and
+`harness.py verify-bundle <bundle>` verifies it from its own contents alone — no original run
+directory required — so evidence survives deletion or tampering of the tree it came from. The
+signature is checked independently of the digest, so rewriting a bundle body *and* recomputing its
+digest is still caught by the stale signature. This is integrity detection, not a cryptographic
+signature: the digest algorithm and the verifier ship in the same file, so it detects accidental or
+opportunistic modification rather than a determined attacker with arbitrary code execution.
+
 ## Scaling beyond this instrument version (planned, not implemented)
 
 The following are designed but **not claimed implemented**; adding them must not be presented as

@@ -38,6 +38,10 @@ python3 research/icc/comparative/harness.py submission <run>
 python3 research/icc/comparative/harness.py seal <run>
 python3 research/icc/comparative/harness.py validate <run>
 python3 research/icc/comparative/harness.py summary <study-dir>
+
+# 7. Operator writes a durable evidence bundle and exports it outside the run tree
+python3 research/icc/comparative/harness.py bundle <run> --out /path/outside/evidence-bundle.json
+python3 research/icc/comparative/harness.py verify-bundle /path/outside/evidence-bundle.json
 ```
 
 `validate` is a **structural** check (graph, paths, JSON, index parity) and stays valid on a
@@ -47,6 +51,14 @@ the receipt was recorded. `seal` writes `<run>/packet-manifest.json` **outside**
 packet, so a participant with write access to its own packet cannot rewrite the manifest; after
 sealing, `validate` reports any sealed evidence that was modified or removed. Sealing is optional
 and an unsealed run produces no manifest complaints.
+
+The receipt and the manifest are local files, so neither survives someone with write access to the
+run tree. `bundle` writes a self-contained digest record of the participant packet **and** the
+operator artifacts (`configuration.json`, `checks.jsonl`, `mutation.json`) plus a detached signature
+beside it. `--out` exports the pair anywhere; `verify-bundle` then checks it from its own contents
+alone, with no original run directory present, so evidence remains verifiable after the source tree
+is deleted or tampered with. This detects modification; it is not a cryptographic signature and does
+not defend an attacker with arbitrary code execution on the verifying host.
 
 ## Boundaries and limits
 

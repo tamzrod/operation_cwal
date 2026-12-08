@@ -9,6 +9,7 @@ do not touch registered runs, and make no comparative claim.
 Run: python3 research/icc/comparative/test_evidence_integrity.py
 Exit 0 = all probes passed.
 """
+import hashlib
 import json
 import pathlib
 import shutil
@@ -239,7 +240,99 @@ def main():
         results.append(("unsealed-run-no-manifest-errors",
                         harness.packet_problems_from_manifest(run) == [], "no manifest"))
 
-        # 18. Scoring rules unchanged: truth/stale_map still deterministic.
+        # 18. Slice 3: a bundle written in place verifies with no problems.
+        run = make_run(tmp, "r18")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        write_answer(run, COMPLETE, name="answer-stale.json")
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        harness.write_bundle(run)
+        ok, problems = harness.verify_bundle(run / harness.BUNDLE_NAME)
+        results.append(("bundle-clean-verifies", ok, json.dumps(problems)))
+
+        # 19. Slice 3: editing the bundle body is detected by its own digest.
+        run = make_run(tmp, "r19")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        bundle, _sig = harness.write_bundle(run)
+        payload = json.loads(bundle.read_text(encoding="utf-8"))
+        payload["files"] = {}  # erase the evidence record
+        bundle.write_text(json.dumps(payload), encoding="utf-8")
+        ok, problems = harness.verify_bundle(bundle)
+        results.append(("bundle-detects-body-edit",
+                        not ok and any("digest mismatch" in p for p in problems),
+                        json.dumps(problems)))
+
+        # 20. Slice 3: a bundle whose body AND digest were rewritten together is still
+        # caught by the detached signature. Rewriting only the body would trip the
+        # digest check first and never exercise the signature at all.
+        run = make_run(tmp, "r20")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        bundle, sig = harness.write_bundle(run)
+        payload = json.loads(bundle.read_text(encoding="utf-8"))
+        payload["files"] = {}
+        body = {k: v for k, v in payload.items() if k != "bundle_sha256"}
+        canonical = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        payload["bundle_sha256"] = hashlib.sha256(canonical).hexdigest()  # self-consistent
+        bundle.write_text(json.dumps(payload), encoding="utf-8")
+        ok, problems = harness.verify_bundle(bundle)
+        results.append(("bundle-detects-signature-mismatch",
+                        not ok and any("signature does not match" in p for p in problems)
+                        and not any("digest mismatch" in p for p in problems),
+                        json.dumps(problems)))
+
+        # 21. Slice 3: a missing detached signature is reported.
+        run = make_run(tmp, "r21")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        bundle, sig = harness.write_bundle(run)
+        sig.unlink()
+        ok, problems = harness.verify_bundle(bundle)
+        results.append(("bundle-detects-missing-signature",
+                        not ok and any("signature missing" in p for p in problems),
+                        json.dumps(problems)))
+
+        # 22. Slice 3: the durability claim — a bundle exported outside the run tree
+        # still verifies from its own contents alone, with no original directory.
+        export = pathlib.Path(tmp) / "exported"
+        run = make_run(tmp, "r22")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        bundle, _sig = harness.write_bundle(run, export / "evidence-bundle.json")
+        shutil.rmtree(run)  # the original tree is gone entirely
+        ok, problems = harness.verify_bundle(bundle)
+        results.append(("bundle-verifies-after-export-and-source-deletion",
+                        ok, json.dumps(problems)))
+
+        # 23. Slice 3: tampering with an exported bundle is still caught.
+        export = pathlib.Path(tmp) / "exported2"
+        run = make_run(tmp, "r23")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        bundle, _sig = harness.write_bundle(run, export / "evidence-bundle.json")
+        shutil.rmtree(run)
+        payload = json.loads(bundle.read_text(encoding="utf-8"))
+        payload["run_id"] = "some-other-run"
+        bundle.write_text(json.dumps(payload), encoding="utf-8")
+        ok, problems = harness.verify_bundle(bundle)
+        results.append(("exported-bundle-tamper-detected",
+                        not ok and any("digest mismatch" in p for p in problems),
+                        json.dumps(problems)))
+
+        # 24. Slice 3: the bundle seals operator artifacts too, so a rewritten
+        # checks.jsonl is detected when the source tree is still reachable.
+        run = make_run(tmp, "r24")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        (run / "configuration.json").write_text('{"schema":1}', encoding="utf-8")
+        harness.write_bundle(run)
+        (run / "configuration.json").write_text('{"schema":2}', encoding="utf-8")
+        ok, problems = harness.verify_bundle(run / harness.BUNDLE_NAME)
+        results.append(("bundle-detects-operator-artifact-edit",
+                        not ok and any("configuration.json" in p for p in problems),
+                        json.dumps(problems)))
+
+        # 25. Scoring rules unchanged: truth/stale_map still deterministic.
         run = make_run(tmp, f"r{len(results)+100}")
         fixture = run / "fixture"
         for rel, key, val in (

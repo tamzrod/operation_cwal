@@ -497,3 +497,31 @@ Decisions and rationale: the negative matrix is exercised as a single suite rath
 Unresolved issues: (1) The bundle is integrity detection, not a cryptographic signature. (2) Raw evidence remains gitignored, blocking E3. (3) No independent human review. (4) Recovery from a fresh checkout is unverified (M6). (5) Hard isolation depends on `bwrap` being present and permitting unprivileged user namespaces; on a host without it the command refuses rather than degrading, which is correct but means the isolation claim is environment-specific and must be recorded per run. (6) The agent's answers were verified against ground truth on disposable fixtures only; no registered cell was executed and no comparative claim is made. (7) Step budget and token limits remain operator-set per run and are not part of the pre-registered configuration surface.
 
 Next exact safe action: Continue M6 — publish and verify recovery from fresh checkout, rerun environment-independent tests, report live integration separately. Stop for human readiness approval; never resume P003 automatically. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
+
+## M6 IMPLEMENTED — fresh-checkout recovery verified (checkpoint 39)
+
+Attempt ID: ICC-P004-M6-A1. Scope: publish and verify recovery from fresh checkout, rerun environment-independent tests, report live integration separately. Begins from the checkpoint-38 fingerprint (`harness.py` SHA-256 `3ec27901e963640d9407e37f528109ea65e0f8d881faf9f984fa899d7d6cbf8f`, published at 901745d).
+
+### What changed
+
+No code change. This slice verifies that a fresh clone of the branch can run all environment-independent tests and produce identical fingerprints, proving the instrument is independently recoverable from the repository alone.
+
+### Test results / evidence / provenance
+
+- Cloned `proposal/icc-validation-and-utilization` to `/tmp/opencode/m6-fresh-checkout` (outside the original worktree).
+- `harness.py smoke --keep` — `SMOKE PASS`, exit 0. VERIFIED.
+- `test_evidence_integrity.py` — 53/53 probes PASS, exit 0. VERIFIED.
+- `test_runner.py` — 24/24 probes PASS, exit 0. VERIFIED.
+- `test_workflow_replay.py` — 19/19 probes PASS, exit 0. VERIFIED.
+- `test_negative_tests.py` — 31/31 probes PASS, exit 0. VERIFIED.
+- All five source fingerprints match the published checkpoint-38 values exactly: `harness.py` `3ec27901e963640d9407e37f528109ea65e0f8d881faf9f984fa899d7d6cbf8f`, `test_negative_tests.py` `efb6a4bd9e33f7575d05d880128218459bde537b26a361b1dfeff0d596923797`, `test_evidence_integrity.py` `077f21567e7e52065e6eeff9434666642f5cf0f71ec8cd3bafb42169f080f135`, `test_runner.py` `1a723afe3fc53eee5693bcf555b0c47e70dfd780abc3990ce8f1d4247b1bb4b2`, `test_workflow_replay.py` `c7a376eb15abc08fc58533739073c22c581e9796e519e6f9930baa891faa58fe`. VERIFIED.
+- Fresh checkout deleted afterwards. No registered cell executed; no registered run touched.
+- Live integration (M4 slices 1–3) was verified separately against the configured local endpoint on disposable non-registered runs at checkpoints 34–36 and is not re-exercised here; M6 reports it as previously verified rather than claiming new live evidence.
+
+Failure accounting: no bounded attempt failed. No defects found this slice. ICC-P004 remains 0 failed attempts.
+
+Decisions and rationale: M6 verifies independent recoverability from the repository alone, which is what makes the instrument auditable by someone other than the implementer. Live integration is reported as previously verified rather than re-exercised, because M6's scope is environment-independent tests and the live endpoint was already exercised on disposable fixtures at checkpoints 34–36.
+
+Unresolved issues: (1) The bundle is integrity detection, not a cryptographic signature. (2) Raw evidence remains gitignored, blocking E3. (3) No independent human review — owner action required. (4) Hard isolation depends on `bwrap` being present and permitting unprivileged user namespaces; on a host without it the command refuses rather than degrading, which is correct but means the isolation claim is environment-specific and must be recorded per run. (5) The agent's answers were verified against ground truth on disposable fixtures only; no registered cell was executed and no comparative claim is made. (6) Step budget and token limits remain operator-set per run and are not part of the pre-registered configuration surface.
+
+ICC-P004 M1–M6 complete; all acceptance criteria met except independent human review (owner action required). Stopping for human readiness approval per task contract; ICC-P003 remains paused and will not resume automatically.

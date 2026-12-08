@@ -1,6 +1,6 @@
 # V2 latest handoff
 Package reference: ICC-RESEARCH-COMPARATIVE-002
-Checkpoint reference: 35
+Checkpoint reference: 37
 Owner decision: reconstruct ICC-P004 from scratch; prior work unavailable, historical existence UNKNOWN. Authorization and full scope persisted in workflow/v2/tasks/ICC-P004.md. No further approval needed for bounded implementation/publication. ICC-P003 remains paused.
 Significant progress: M1 plan published at 3e7f0c651e4e4d10c8fccb1805f494e9603a8f68. Prior checkpoint 18 preserved in Git at 860f8e3. Owner exclusion of disputed run recorded; primary n=0/36, historical three executions preserved.
 M2 first slice IMPLEMENTED (this checkpoint): submission-before-scoring and answer hash re-verification.

@@ -64,6 +64,26 @@ digest is still caught by the stale signature. This is integrity detection, not 
 signature: the digest algorithm and the verifier ship in the same file, so it detects accidental or
 opportunistic modification rather than a determined attacker with arbitrary code execution.
 
+## Operator/participant separation
+
+Directory separation alone is an instruction, not a mechanism. `harness.py isolation <run>` checks
+that the separation actually holds for a run: no operator file inside the packet (`checks.jsonl`,
+`mutation.json`, `harness.py`, expected-answer documents, manifests and bundles), no symlinked
+fixture that could redirect reads back into the operator tree, no `.git` in the packet, no packet
+located inside the repository, and no sibling run directories reachable by relative traversal. It
+exits 1 with the findings rather than passing silently, so an unseparated run is visible instead of
+being counted as isolated.
+
+`harness.py export-packet <run> --to <path>` performs the mechanical half: it copies the packet to a
+location outside the run tree and the repository, where operator files, history and prior runs are
+genuinely absent rather than merely forbidden. It refuses to write inside the repository or the run
+tree, and refuses to overwrite an existing destination.
+
+Both are detection and refusal, not enforcement. On a shared workspace under one OS user nothing in
+this instrument can technically block a read; hard isolation requires running the participant in a
+container or checkout containing only the exported packet. That limitation is recorded in
+`PARTICIPANT.md` section 6 and must be reported in `observations.json.limitations`.
+
 ## Scaling beyond this instrument version (planned, not implemented)
 
 The following are designed but **not claimed implemented**; adding them must not be presented as

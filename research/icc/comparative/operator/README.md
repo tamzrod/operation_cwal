@@ -42,6 +42,10 @@ python3 research/icc/comparative/harness.py summary <study-dir>
 # 7. Operator writes a durable evidence bundle and exports it outside the run tree
 python3 research/icc/comparative/harness.py bundle <run> --out /path/outside/evidence-bundle.json
 python3 research/icc/comparative/harness.py verify-bundle /path/outside/evidence-bundle.json
+
+# 8. Operator checks separation and exports an isolated packet for the participant
+python3 research/icc/comparative/harness.py isolation <run>
+python3 research/icc/comparative/harness.py export-packet <run> --to /path/outside/packet
 ```
 
 `validate` is a **structural** check (graph, paths, JSON, index parity) and stays valid on a
@@ -59,6 +63,15 @@ beside it. `--out` exports the pair anywhere; `verify-bundle` then checks it fro
 alone, with no original run directory present, so evidence remains verifiable after the source tree
 is deleted or tampered with. This detects modification; it is not a cryptographic signature and does
 not defend an attacker with arbitrary code execution on the verifying host.
+
+`isolation` reports whether operator/participant separation actually holds for the run: operator
+files inside the packet, a symlinked fixture, a `.git` in the packet, a packet located inside the
+repository, or sibling runs reachable by traversal. It exits 1 with findings instead of passing
+silently. `export-packet --to <path>` copies the packet outside the run tree and repository, where
+operator material is genuinely absent; it refuses to write inside the repository or run tree and
+refuses to overwrite an existing destination. Neither command enforces isolation on a shared
+workspace under one OS user — hard isolation requires running the participant in a container or
+checkout containing only the exported packet.
 
 ## Boundaries and limits
 

@@ -332,7 +332,92 @@ def main():
                         not ok and any("configuration.json" in p for p in problems),
                         json.dumps(problems)))
 
-        # 25. Scoring rules unchanged: truth/stale_map still deterministic.
+        # 26. M3: a packet exported outside the repository is genuinely isolated.
+        iso_root = pathlib.Path(tmp) / "isolated"
+        iso_root.mkdir()
+        run = make_run(tmp, "r26")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        (run / "participant" / "observations.json").write_text("{}", encoding="utf-8")
+        dest = harness.export_packet(run, iso_root / "packet")
+        results.append(("export-packet-outside-tree",
+                        dest.is_dir() and (dest / "answer-initial.json").exists(),
+                        str(dest)))
+
+        # 27. M3: exporting inside the repository is refused, so isolation cannot be
+        # faked by copying the packet back into the operator tree.
+        run = make_run(tmp, "r27")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        try:
+            harness.export_packet(run, str(harness.REPO / "fake-packet"))
+            results.append(("export-inside-repo-refused", False, "accepted; no refusal"))
+        except SystemExit as exc:
+            results.append(("export-inside-repo-refused", True, str(exc)[:80]))
+
+        # 28. M3: exporting over an existing destination is refused rather than
+        # silently replacing evidence.
+        run = make_run(tmp, "r28")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        dest = harness.export_packet(run, iso_root / "packet2")
+        try:
+            harness.export_packet(run, str(dest))
+            results.append(("export-overwrite-refused", False, "accepted; no refusal"))
+        except SystemExit as exc:
+            results.append(("export-overwrite-refused", True, str(exc)[:80]))
+
+        # 29. M3: an operator file inside the packet is reported, not ignored.
+        run = make_run(tmp, "r29")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        (run / "participant" / "checks.jsonl").write_text("{}\n", encoding="utf-8")
+        problems = harness.isolation_problems(run)
+        results.append(("isolation-detects-operator-file-in-packet",
+                        any("checks.jsonl" in p for p in problems), json.dumps(problems)))
+
+        # 30. M3: a packet that is a symlink back into the operator tree is reported,
+        # because it lets the participant bypass directory separation entirely.
+        run = make_run(tmp, "r30")
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        outside = pathlib.Path(tmp) / "outside-fixture"
+        outside.mkdir()
+        (run / "participant" / "fixture").symlink_to(outside)
+        problems = harness.isolation_problems(run)
+        results.append(("isolation-detects-symlinked-fixture",
+                        any("symlink" in p for p in problems), json.dumps(problems)))
+
+        # 31. M3: sibling runs are reported, since a participant can read prior runs
+        # and their evidence by relative traversal.
+        study = pathlib.Path(tmp) / "study31"
+        study.mkdir()
+        run_a = study / "run-a"
+        (run_a / "participant").mkdir(parents=True)
+        run_b = study / "run-b"
+        (run_b / "participant").mkdir(parents=True)
+        problems = harness.isolation_problems(run_a)
+        results.append(("isolation-detects-sibling-runs",
+                        any("sibling run" in p for p in problems), json.dumps(problems)))
+
+        # 32. M3: a lone packet with no operator material reports clean, so the check
+        # is not simply always-failing.
+        study = pathlib.Path(tmp) / "study32"
+        study.mkdir()
+        run = study / "only-run"
+        (run / "participant").mkdir(parents=True)
+        write_answer(run, COMPLETE, name="answer-initial.json")
+        problems = harness.isolation_problems(run)
+        results.append(("isolation-clean-when-separated", not problems, json.dumps(problems)))
+
+        # 33. M3: a missing packet fails closed rather than reporting clean. Built in its
+        # own study directory so no sibling runs dilute the finding.
+        study = pathlib.Path(tmp) / "study33"
+        study.mkdir()
+        run = study / "no-packet-run"
+        run.mkdir()
+        (run / "configuration.json").write_text('{"schema":1}', encoding="utf-8")
+        problems = harness.isolation_problems(run)
+        results.append(("isolation-missing-packet-fails-closed",
+                        len(problems) == 1 and "missing" in problems[0],
+                        json.dumps(problems)))
+
+        # 34. Scoring rules unchanged: truth/stale_map still deterministic.
         run = make_run(tmp, f"r{len(results)+100}")
         fixture = run / "fixture"
         for rel, key, val in (

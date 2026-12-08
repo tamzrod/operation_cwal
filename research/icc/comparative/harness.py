@@ -626,6 +626,102 @@ def verify_bundle(path):
     return (not problems), problems
 
 
+def isolation_problems(run):
+    """Check that the participant packet is mechanically separated from operator state.
+
+    Returns a list of problems; empty means the separation this instrument relies on
+    actually holds for this run. The packet is the only thing a participant may see, so
+    anything operator-owned leaking into it, or any way for the participant to reach
+    scoring material, is a defect rather than a warning.
+
+    This is a *detection* of separation, not enforcement: on a shared workspace under one
+    OS user nothing here can technically block a read. It fails closed by reporting, so an
+    unseparated run is visible instead of silently counted as isolated.
+    """
+    problems = []
+    part = run / "participant"
+    if not part.is_dir():
+        # Fail closed on the one condition that makes every other check meaningless:
+        # with no packet there is nothing to isolate, so report it and stop rather than
+        # emitting unrelated traversal findings alongside it.
+        return ["participant packet missing; no isolation to verify"]
+    # Operator-owned material must never be inside the packet.
+    for forbidden in ("checks.jsonl", "mutation.json", "harness.py", "EXPECTED.md",
+                      "DESIGN.md", "PREREGISTRATION.md", "PROTOCOL.md", "METRICS.md",
+                      "packet-manifest.json", "evidence-bundle.json"):
+        if (part / forbidden).exists():
+            problems.append(f"operator file inside participant packet: {forbidden}")
+    # The packet must not be a link back into the operator tree or the repository.
+    for name in ("fixture",):
+        target = part / name
+        if target.is_symlink():
+            problems.append(f"participant {name} is a symlink; isolation can be bypassed")
+    # A participant must not be able to reach the repository, its history, or other runs.
+    try:
+        resolved = part.resolve()
+        repo = REPO.resolve()
+    except OSError as exc:
+        return problems + [f"cannot resolve packet path: {exc}"]
+    if resolved == repo or repo in resolved.parents:
+        problems.append(
+            "participant packet is inside the repository; participant can reach "
+            "operator source, history and other runs")
+    # Sibling runs are reachable by relative traversal from the packet. Only count
+    # directories that actually look like runs: counting every stray directory made the
+    # check fire on unrelated trees and buried the real finding.
+    study_dir = run.parent
+    if study_dir.is_dir():
+        siblings = []
+        for p in sorted(study_dir.iterdir()):
+            if not p.is_dir() or p == run:
+                continue
+            if (p / "configuration.json").exists() or (p / "participant").is_dir():
+                siblings.append(p.name)
+        if siblings:
+            problems.append(
+                f"{len(siblings)} sibling run directories present ({', '.join(siblings[:5])}"
+                f"{'...' if len(siblings) > 5 else ''}); a participant with filesystem "
+                "access can read prior runs and their evidence")
+    # The packet must not contain a git directory pointing at the operator repository.
+    dotgit = part / ".git"
+    if dotgit.exists():
+        problems.append("participant packet contains .git; history may leak operator state")
+    return problems
+
+
+def export_packet(run, destination):
+    """Copy the participant packet to an isolated location outside this tree.
+
+    Returns the destination path. This is the mechanical half of the separation: the
+    participant works in a directory that contains only the packet, so operator files,
+    repository history and sibling runs are genuinely absent rather than merely
+    forbidden by instruction. Refuses to write into the run tree or the repository.
+    """
+    part = run / "participant"
+    if not part.is_dir():
+        raise SystemExit(f"participant packet missing: {part}")
+    dest = pathlib.Path(destination).resolve()
+    try:
+        repo = REPO.resolve()
+    except OSError:
+        repo = None
+    if repo is not None and (dest == repo or repo in dest.parents):
+        raise SystemExit(
+            f"refusing to export inside the repository: {dest}; an exported packet must "
+            "live outside the operator tree so isolation is real")
+    if dest == run.resolve() or run.resolve() in dest.parents:
+        raise SystemExit(f"refusing to export inside the run tree: {dest}")
+    if dest.exists():
+        raise SystemExit(f"destination already exists, refusing to overwrite: {dest}")
+    shutil.copytree(part, dest)
+    # The exported packet must not carry operator material that slipped in.
+    leaked = [f for f in ("checks.jsonl", "mutation.json", "harness.py") if (dest / f).exists()]
+    if leaked:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise SystemExit(f"packet contains operator files {leaked}; export aborted")
+    return dest
+
+
 def existing_stage_records(run, stage):
     cp = run / "checks.jsonl"
     if not cp.exists():
@@ -996,6 +1092,15 @@ def main(argv=None):
                           help="verify an evidence bundle without the original run")
     ver.add_argument("bundle")
 
+    iso = subs.add_parser("isolation",
+                          help="check operator/participant separation for one run")
+    iso.add_argument("run")
+
+    exp = subs.add_parser("export-packet",
+                          help="copy the participant packet to an isolated location")
+    exp.add_argument("run")
+    exp.add_argument("--to", required=True, help="destination outside the run tree")
+
     val = subs.add_parser("validate", help="structural validation of one run")
     val.add_argument("run")
 
@@ -1046,6 +1151,15 @@ def main(argv=None):
         ok, problems = verify_bundle(resolve_run(a.bundle))
         print(json.dumps({"verified": ok, "problems": problems}, indent=2, sort_keys=True))
         return 0 if ok else 1
+    if a.cmd == "isolation":
+        problems = isolation_problems(resolve_run(a.run))
+        print(json.dumps({"isolated": not problems, "problems": problems},
+                         indent=2, sort_keys=True))
+        return 0 if not problems else 1
+    if a.cmd == "export-packet":
+        dest = export_packet(resolve_run(a.run), a.to)
+        print(dest)
+        return 0
     if a.cmd == "validate":
         errors = validate_run(resolve_run(a.run))
         print(json.dumps({"valid": not errors, "errors": errors}, indent=2, sort_keys=True))

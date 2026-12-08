@@ -115,3 +115,37 @@ Decisions and rationale: sealing operator artifacts as well as the packet is wha
 Unresolved issues: (1) The bundle is integrity detection, not a cryptographic signature — the digest algorithm and verifier ship in the same file, so it detects accidental or opportunistic modification but not a determined attacker with arbitrary code execution on the verifying host; real signing keys or an external timestamping/anchoring service would be needed to close this. (2) Live runner availability unverified; no claim of real isolation from synthetic tests. (3) Owner negative tests only partially addressed — unauthorized access and session reuse remain unimplemented (M3/M5). (4) Raw evidence remains gitignored, blocking E3. (5) No independent human review.
 
 Next exact safe action: Continue M3 — mechanical operator/participant separation, unique run directories, explicit answer transfer, fail closed without isolation; deny repository/history, oracle, state/handoff, prior runs and scoring access. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.
+
+## M3 started — checkpoint 27 (attempt A1)
+
+Attempt ID: ICC-P004-M3-A1. Scope: mechanical operator/participant separation in `research/icc/comparative/harness.py` plus synthetic probes. No registered cell, no scoring change, no ICC-P003 work. M2 slice 3 is published and verified at f1f2d40; this attempt begins from that fingerprint (`harness.py` SHA-256 `8b728a77e7df0d725d526f9a91d22d6f3f5a6cf426b5ce2b11319e643a56a8cf`).
+
+## M3 slice 1 IMPLEMENTED — operator/participant separation (checkpoint 27)
+
+What changed: `research/icc/comparative/harness.py` gains `isolation_problems(run)` and `export_packet(run, destination)` plus two CLI commands, `isolation <run>` and `export-packet <run> --to <path>`. Eight new synthetic probes (suite 28/28 → 36/36 PASS).
+
+The gap this closes: M2 made evidence tamper-evident but the operator/participant boundary was still only an instruction. `PARTICIPANT.md` s6 already conceded that on a shared workspace under one OS user nothing blocks a read; there was no mechanism to detect when the separation did not hold, and no way to produce a packet that genuinely excludes operator material.
+
+`isolation_problems` reports: operator files inside the packet (`checks.jsonl`, `mutation.json`, `harness.py`, expected-answer documents, manifests, bundles), a symlinked fixture that could redirect reads back into the operator tree, a `.git` in the packet, a packet located inside the repository, and sibling run directories reachable by relative traversal. It exits 1 with findings rather than passing silently, so an unseparated run is visible instead of being counted as isolated. `export_packet` performs the mechanical half: it copies the packet outside the run tree and repository, refusing to write inside the repository or run tree and refusing to overwrite an existing destination.
+
+Two in-slice defects were found by the probes and repaired before publication, both within this same attempt:
+1. The sibling-run check counted *every* directory in the study root as a prior run, so it fired on unrelated trees and buried the real finding. It now counts only directories that look like runs (`configuration.json` or `participant/` present).
+2. The missing-packet probe was itself wrong: `make_run` creates a `participant/` subdirectory, so the probe never tested a missing packet and instead reported sibling noise. Rebuilt in its own study directory; it now asserts exactly one authoritative finding.
+
+Test results / evidence / provenance:
+- `py_compile` on harness.py and test_evidence_integrity.py — exit 0. VERIFIED.
+- `test_evidence_integrity.py` — 36/36 probes PASS, exit 0 (was 28/28; eight new M3 probes: export-packet-outside-tree, export-inside-repo-refused, export-overwrite-refused, isolation-detects-operator-file-in-packet, isolation-detects-symlinked-fixture, isolation-detects-sibling-runs, isolation-clean-when-separated, isolation-missing-packet-fails-closed). VERIFIED (synthetic; instrument self-test only).
+- `harness.py smoke --keep` — `SMOKE PASS`, exit 0, 15/15 probes, zero false values. Identical to the checkpoint 21/23/24/26 baseline. VERIFIED.
+- End-to-end on a disposable prepared arm-C run under a temporary root: `isolation` on a correctly prepared run reports `isolated: true` exit 0; `export-packet --to /tmp/...` produced a packet containing only `ARM.md`, `PARTICIPANT.md`, `RUN.md`, `configuration.json`, `fixture`, `question.txt` with `checks.jsonl`, `mutation.json`, `harness.py` and `DESIGN.md` all confirmed absent; export inside the repository refused exit 1 with no directory created (repository confirmed untouched); export over an existing destination refused exit 1. Scoring path exercised on the same run and behaved deterministically, including the one-check-per-stage guard firing as designed. Run and exports deleted afterwards; no registered cell executed, no registered run touched. VERIFIED.
+- Scoring rules untouched: diff review shows no change to `truth`, `stale_map`, `mutate`, `SOURCES`, `build_map` or the `ok = phase_ok and actual == expected` rule; the whole diff is additive (204 insertions, 1 deletion). VERIFIED.
+- Documentation updated to match: `DESIGN.md` (new "Operator/participant separation" section), `operator/README.md` (new step 8 and limits), `README.md` (command list). VERIFIED by readback.
+- Source fingerprints after M3 slice 1: `harness.py` SHA-256 `13aaa91d9f936f4cc38802ea6010b98137479464f83f8ad32bda2c46a6992ac8`; `test_evidence_integrity.py` SHA-256 `aa6d1b62a17f0bdac54a97ec032bebb0733b510699f0f5a8a24809c867d2f84e`.
+- Environment: Python 3.14, Linux, single worktree `/home/sysadmin/apps/icc-opencode-test`, branch `proposal/icc-validation-and-utilization`.
+
+Failure accounting: no bounded attempt failed. Both defects were found and repaired within the same M3 attempt A1, so per STATE.md neither increments the failure counters; ICC-P004 remains 0 failed attempts.
+
+Decisions and rationale: reporting rather than enforcing is deliberate — a check that cannot technically block a read must not pretend to, but it must fail closed by surfacing findings so an unseparated run is never silently counted as isolated. Refusing to export inside the repository is what keeps the isolation claim honest; allowing it would let an operator produce a packet that still sits in the operator tree.
+
+Unresolved issues: (1) Separation remains detection plus refusal, not enforcement; hard isolation requires a container or checkout containing only the exported packet, which is M4/M6 territory. (2) The bundle is integrity detection, not a cryptographic signature. (3) Live runner availability unverified; no claim of real isolation from synthetic tests. (4) Owner negative tests still outstanding — unauthorized access and session reuse remain unimplemented (M5). (5) Raw evidence remains gitignored, blocking E3. (6) No independent human review.
+
+Next exact safe action: Continue M3 remaining work — unique run directories and explicit answer transfer between operator and participant, then fail-closed behavior when isolation cannot be established. Commit and push this slice non-force, verify remote SHA, then proceed. Do not resume ICC-P003.

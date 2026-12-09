@@ -9,7 +9,7 @@ Queued objectives: None.
 Status: WORK_PACKAGE_READY
 Checkpoint ID: 52
 Failed task attempt count: 0
-Per-task failed attempt counts / attempt IDs: CWAL-REL-002: 0; M1 complete at checkpoint 48, M2 complete at checkpoint 49, M3 complete at checkpoint 50, M4 complete at checkpoint 51
+Per-task failed attempt counts / attempt IDs: CWAL-REL-002: 0; M1 complete at checkpoint 48, M2 complete at checkpoint 49, M3 complete at checkpoint 50, M4 complete at checkpoint 51, M5 complete at checkpoint 52
 Split lineage / dispositions: NONE
 Failure threshold (per task, owner configurable): 3
 Threshold authorization / change reference: DEFAULT

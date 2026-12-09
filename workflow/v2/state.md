@@ -5,10 +5,10 @@ Branch: research/icc-semantic-query-engine
 Trusted upstream: origin/research/icc-semantic-query-engine
 Package: ICC-SEMANTIC-QUERY-RESEARCH-001
 Authority / scope: Owner requests research roadmap, working branch, compose-verify-enrol-arm sequence. Authorizes bounded R1–R6 local research prototypes, synthetic tests and internal profiling with available local resources, research/icc/semantic-query/ and workflow/v2 records, non-force checkpoint publication on this branch. No main mutation, PR, merge, external repo mutation, production directives, secret access, paid external inference or registered comparative experiment changes. R7 live representation experiments, R8 integration and adoption require separate owner authorization; preserve independent verification roles.
-CURRENT: ICC-SQ-R6 (queued, not yet promoted), next elaborate R6 under recorded scope
-Queued objectives: (none remaining in R1–R6 sequence)
-Status: TASK_COMPLETE_R5
-Checkpoint ID: 66
+CURRENT: ICC-SQ-R6 (workflow/v2/tasks/ICC-SQ-R6.md), next R6.1 implement profiling harness
+Queued objectives: (none remaining in R1–R6 sequence; R7+ requires separate authorization)
+Status: TASK_IN_PROGRESS
+Checkpoint ID: 67
 Failed task attempt count: 0
 Per-task failed attempt counts / attempt IDs: ICC-SQ-R1: 0; no attempts yet
 Split lineage / dispositions: NONE

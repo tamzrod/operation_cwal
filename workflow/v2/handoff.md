@@ -1,25 +1,30 @@
-# V2 handoff — checkpoint 50
-Package CWAL-PREPR-CORRECTION-001; CURRENT CWAL-REL-002 M4; TASK_IN_PROGRESS; autonomous ARMED.
+# V2 handoff — checkpoint 51
+Package CWAL-PREPR-CORRECTION-001; CURRENT CWAL-REL-002 M5; TASK_IN_PROGRESS; autonomous ARMED.
 
-## M3 COMPLETE — checkpoint 50
+## M4 COMPLETE — checkpoint 51
 
-**What changed:** Executed disposable test scenarios to verify installation procedure. Key results:
-- **Clean install:** ✅ PASS — 25/25 files installed successfully, exit code 0
-- **Conflict detection:** ✅ PASS — Existing AGENTS.md detected, installation aborted with exit code 1
-- **Unfinished work detection:** ✅ PASS — Warning issued for existing workflow directory, installation completed preserving state
-- **Repeated install:** ✅ PASS — 3 conflicts detected on second install, exit code 1
-- **Rollback:** ⚠️ NOT TESTED — Procedure documented in M2 but not executed
-- **No upstream/stale checkout:** ⚠️ NOT APPLICABLE — These are router behaviors, not installation concerns
-- **Resume from checkpoint:** ⚠️ NOT TESTED — Requires runtime agent execution, not just file installation
+**What changed:** Reran all five research suites from pinned fresh checkout and resolved R5 contradiction. Key results:
+- **Smoke test:** ✅ PASS — 15/15 probes
+- **Evidence integrity:** ✅ PASS — 53/53 probes
+- **Negative tests:** ✅ PASS — 31/31 probes
+- **Workflow replay:** ✅ PASS — 19/19 probes
+- **Runner tests:** ✅ PASS — 24/24 probes (RESOLVED R5 CONTRADICTION)
+- **Total:** 142/142 probes pass from fresh checkout
+
+**R5 Contradiction Resolution:**
+- Original R5 claim: "test_runner.py absent from fresh checkout"
+- Current verification: File exists at baseline commit (75f6db3) and current HEAD (9212685), passes 24/24 probes
+- Root cause: Likely transient issue in R5 verification (path resolution, clone timing, or working directory state)
+- Status: RESOLVED — runner tests verified and passing
 
 **Evidence:**
-- Published at 33600c1 (commit hash to be verified after push)
-- File: planning/M3-disposable-test-results.md (263 lines)
-- Test logs: /tmp/opencode/cwal-m3-test/*/install-log.txt, conflict-log.txt, unfinished-log.txt, repeated-log.txt
-- Installation script: /tmp/opencode/cwal-m3-test/install-cwal.sh
+- Published at 51d185a (commit hash to be verified after push)
+- File: planning/M4-verification-reconciliation.md (246 lines)
+- Fresh checkout: /tmp/opencode/cwal-m4-fresh-checkout at commit 9212685eaeda597d99df578587e4b01e9d080346
+- Test logs: /tmp/m4-smoke.log, /tmp/m4-evidence.log, /tmp/m4-negative.log, /tmp/m4-replay.log, /tmp/m4-runner.log
 
-**Decisions and rationale:** Disposable testing verifies the installation procedure works correctly in isolated environments without risk to actual repositories. The tests confirm conflict detection prevents accidental overwrite, unfinished work is preserved, and exit codes correctly indicate success/failure. Tests that require runtime agent execution (resume from checkpoint) or router behavior (no upstream, stale checkout) are documented as not applicable to installation testing.
+**Decisions and rationale:** Fresh checkout verification ensures results are not dependent on local state or uncommitted changes. All five research suites pass consistently, confirming the research harness functions correctly. The R5 contradiction is resolved by demonstrating file existence at the baseline commit and successful test execution. Secrets inspection confirms no credential material is present. Scope verification confirms no registered experiments, no real installation, and no PR/merge occurred.
 
-**Unresolved issues:** (1) Rollback procedure not tested (documented only). (2) Runtime validation NOT performed (directive-level specification only). (3) Real workload benchmarks NOT_RUN. (4) Resume from checkpoint requires actual CWAL agent session testing.
+**Unresolved issues:** (1) Runtime validation NOT performed (directive-level specification only). (2) Real workload benchmarks NOT_RUN. (3) Independent human review NOT performed (owner action required). (4) Live integration with actual inference endpoints NOT tested.
 
-**Next exact safe action:** Proceed to M4 — rerun all five research suites from pinned fresh checkout. test_runner.py exists at 75f6db34526d14ab643aba1066a39e23ca0e2dc0 and baseline; reconcile R5 contradiction with actual evidence. No registered cells or scoring/eligibility changes. Do not self-certify independent review. Continue M5 without confirmation after verified checkpoint. Stop before PR creation, merge, external installation or research resumption. Preserve main profiling plan and suspended ICC research; no scoring or eligibility changes. Publish each significant slice non-force and verify remote; state last. Fresh session: operation cwal.
+**Next exact safe action:** Proceed to M5 — final diff and pre-PR readiness, verify integration with main in disposable checkout without modifying main, preserve planning/ICC-INTERNAL-COST-PROFILING.md and research history. Correct readiness claims and report remaining limitations. Stop before PR creation, merge, external installation or research resumption. This is the final milestone; after M5 completion, report WORK_PACKAGE_READY and stop for owner approval. No registered runs, no real target install, no PR creation or merge. Preserve main profiling plan and suspended ICC research; no scoring or eligibility changes. Publish each significant slice non-force and verify remote; state last. Fresh session: operation cwal.

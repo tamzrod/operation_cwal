@@ -1,19 +1,20 @@
 # V2 state — single authority
 Version: 2
 Repository: tamzrod/operation_cwal
-Branch: proposal/icc-validation-and-utilization
-Package: CWAL-PREPR-CORRECTION-001
-Authority / scope: Owner 2026-12-09 requests corrective CWAL after pre-PR audit; authorizes CWAL-REL-002 M1–M5 and non-force publication on this branch only. No PR creation, main mutation, merge, external installation, registered experiment, scoring/eligibility change or research readiness approval.
-CURRENT: NONE — package complete
-Queued objectives: None.
-Status: WORK_PACKAGE_READY
-Checkpoint ID: 52
+Branch: research/icc-semantic-query-engine
+Trusted upstream: origin/research/icc-semantic-query-engine
+Package: ICC-SEMANTIC-QUERY-RESEARCH-001
+Authority / scope: Owner requests research roadmap, working branch, compose-verify-enrol-arm sequence. Authorizes bounded R1–R6 local research prototypes, synthetic tests and internal profiling with available local resources, research/icc/semantic-query/ and workflow/v2 records, non-force checkpoint publication on this branch. No main mutation, PR, merge, external repo mutation, production directives, secret access, paid external inference or registered comparative experiment changes. R7 live representation experiments, R8 integration and adoption require separate owner authorization; preserve independent verification roles.
+CURRENT: ICC-SQ-R1 (workflow/v2/tasks/ICC-SQ-R1.md), next R1.1
+Queued objectives: SQ-R2 validator; SQ-R3 maintenance planner; SQ-R4 query engine; SQ-R5 renderer; SQ-R6 internal profiling. Elaborate and verify each before promotion. SQ-R7–R9 deferred pending owner gate.
+Status: TASK_IN_PROGRESS
+Checkpoint ID: 53
 Failed task attempt count: 0
-Per-task failed attempt counts / attempt IDs: CWAL-REL-002: 0; M1 complete at checkpoint 48, M2 complete at checkpoint 49, M3 complete at checkpoint 50, M4 complete at checkpoint 51, M5 complete at checkpoint 52
+Per-task failed attempt counts / attempt IDs: ICC-SQ-R1: 0; no attempts yet
 Split lineage / dispositions: NONE
 Failure threshold (per task, owner configurable): 3
 Threshold authorization / change reference: DEFAULT
 Maximum split depth: 3
-Autonomous execution: ARMED. Bare operation cwal executes immediately after reconciliation; continue after each published checkpoint until permitted stop.
-Prior package: CWAL-DEVELOPER-PILOT-001 checkpoint 46 preserved at dec9f8ac6d8a82d6d254026c2882c24eb6493133; pre-PR readiness HOLD supersedes prior report.
-Suspended research: ICC-P003 paused, 3 historical executions, 0/36 eligible, capacity 0/72; ICC-P004 independent review pending; prior evidence/counters preserved at 3ef791f3e6086512ef55ea79b831e4426b4907a7. No automatic promotion.
+Autonomous execution: ARMED. Bare operation cwal dispatches next bounded action immediately; continue through verified checkpoints until actual permitted stop or R7 authorization gate. Publish and verify each significant checkpoint.
+Prior package: CWAL-PREPR-CORRECTION-001 checkpoint 52 preserved at 17585f0724b2eb349275b5203c030b35f2cee371.
+Suspended research: ICC-P003 paused, 3 historical executions, 0/36 eligible, capacity 0/72; ICC-P004 independent review pending; evidence preserved at 3ef791f3e6086512ef55ea79b831e4426b4907a7. No automatic promotion.

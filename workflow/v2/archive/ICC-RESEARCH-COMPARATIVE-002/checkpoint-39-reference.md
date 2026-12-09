@@ -1,0 +1,2 @@
+# Suspended research package
+Published snapshot: 3ef791f3e6086512ef55ea79b831e4426b4907a7. State and handoff headers incorrectly remained at checkpoint 37; appended M5/M6 evidence and task record establish reported checkpoint 39 completion. Preserve original records at that immutable revision. ICC-P004 implementation reported complete; independent readiness review pending. ICC-P003 paused; 0/36 eligible, three historical executions, capacity 0/72. No research approval or promotion. Package suspended for separately authorized developer release preparation.

@@ -1,0 +1,36 @@
+Command: python3 research/icc/pilot.py init oh-20261208T030312Z
+Working directory: repository root (/workspace/project/operation_cwal)
+Exit status: 1
+Observed at: 2026-12-08T03:03Z (UTC)
+
+Traceback (most recent call last):
+  File "/workspace/project/operation_cwal/research/icc/pilot.py", line 106, in <module>
+    sys.exit(main())
+  File "/workspace/project/operation_cwal/research/icc/pilot.py", line 97, in main
+    init(run)
+  File "/workspace/project/operation_cwal/research/icc/pilot.py", line 48, in init
+    dump(run / "configuration.json", {"schema":1,"run_id":run.name,"fixture_head":head(p),"source_baseline":base,"created_at":now})
+  File "/workspace/project/operation_cwal/research/icc/pilot.py", line 15, in dump
+    write(p, json.dumps(value, indent=2) + "\n")
+  File "/usr/local/lib/python3.13/json/__init__.py", line 242, in dumps
+    **kw).encode(obj)
+  File "/usr/local/lib/python3.13/json/encoder.py", line 202, in encode
+    chunks = self.iterencode(o, _one_shot=True)
+  File "/usr/local/lib/python3.13/json/encoder.py", line 263, in iterencode
+    return _iterencode(o, 0)
+  File "/usr/local/lib/python3.13/json/encoder.py", line 182, in default
+    raise TypeError(f'Object of type {o.__class__.__name__} '
+TypeError: Object of type function is not JSON serializable
+
+Post-failure observed state:
+- run directory created; fixture/ initialized with two commits (5910400 Fixture baseline, f384523 Fixture map)
+- fixture working tree clean
+- MISSING: configuration.json, question.txt, checks.jsonl (recorder never completed init)
+- No mutation.json (mutate not invoked)
+
+Code-inspection exposure (recorded): pilot.py read in full after the failure to diagnose.
+Same defect pattern (`now` referenced as a value instead of `now()`) appears at:
+- line 24 append(): {"timestamp": now, **record}
+- line 48 init(): "created_at": now
+- line 69 mutate(): {"timestamp": now, ...}
+Therefore check() would crash in append() after printing its result, and mutate() would crash after writing fixture files but before recording mutation.json, leaving an unrecoverable dirty fixture.

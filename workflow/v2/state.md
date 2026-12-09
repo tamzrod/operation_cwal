@@ -4,12 +4,12 @@ Repository: tamzrod/operation_cwal
 Branch: proposal/icc-validation-and-utilization
 Package: CWAL-PREPR-CORRECTION-001
 Authority / scope: Owner 2026-12-09 requests corrective CWAL after pre-PR audit; authorizes CWAL-REL-002 M1–M5 and non-force publication on this branch only. No PR creation, main mutation, merge, external installation, registered experiment, scoring/eligibility change or research readiness approval.
-CURRENT: CWAL-REL-002 — M5 final pre-PR gate
-Queued objectives: None (final milestone).
-Status: TASK_IN_PROGRESS
-Checkpoint ID: 51
+CURRENT: NONE — package complete
+Queued objectives: None.
+Status: WORK_PACKAGE_READY
+Checkpoint ID: 52
 Failed task attempt count: 0
-Per-task failed attempt counts / attempt IDs: CWAL-REL-002: 0; M1 complete at checkpoint 48, M2 complete at checkpoint 49, M3 complete at checkpoint 50
+Per-task failed attempt counts / attempt IDs: CWAL-REL-002: 0; M1 complete at checkpoint 48, M2 complete at checkpoint 49, M3 complete at checkpoint 50, M4 complete at checkpoint 51
 Split lineage / dispositions: NONE
 Failure threshold (per task, owner configurable): 3
 Threshold authorization / change reference: DEFAULT

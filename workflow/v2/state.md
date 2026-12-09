@@ -5,12 +5,12 @@ Branch: research/icc-semantic-query-engine
 Trusted upstream: origin/research/icc-semantic-query-engine
 Package: ICC-SEMANTIC-QUERY-RESEARCH-001
 Authority / scope: Owner 2026-12-09 authorizes next stage R7 following R1–R6 completion. Local isolated representation experiments and supporting research/icc/semantic-query/ and workflow/v2 records, non-force checkpoint publication on this branch. No main mutation, PR, merge, external repo mutation, production directives, secret access, paid external inference or registered comparative experiment changes. R8 integration and adoption require separate owner authorization; preserve independent verification roles.
-CURRENT: ICC-SQ-R7 (workflow/v2/tasks/ICC-SQ-R7.md), next R7.1
+CURRENT: ICC-SQ-R7 (workflow/v2/tasks/ICC-SQ-R7.md), next R7.2
 Queued objectives: R7.2–R7.4 within current task; R8–R9 deferred pending owner review.
 Status: TASK_IN_PROGRESS
-Checkpoint ID: 69
+Checkpoint ID: 70
 Failed task attempt count: 0
-Per-task failed attempt counts / attempt IDs: ICC-SQ-R1: 0 (prior recorded count); R2–R6 historical per-task accounting not enumerated in checkpoint 68; reconcile from evidence without inventing attempts; ICC-SQ-R7: 0, no attempts yet
+Per-task failed attempt counts / attempt IDs: ICC-SQ-R1: 0 (prior recorded count); R2–R6 historical per-task accounting not enumerated in checkpoint 68; reconcile from evidence without inventing attempts; ICC-SQ-R7: 0, R7.1 complete at checkpoint 70
 Split lineage / dispositions: NONE
 Failure threshold (per task, owner configurable): 3
 Threshold authorization / change reference: DEFAULT

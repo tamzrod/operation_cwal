@@ -113,6 +113,27 @@
 
 **Next safe action:** Update documentation (Phase 3)
 
+### Checkpoint 4 — 2026-12-10
+
+**Status:** TASK_IN_PROGRESS  
+**Actions:**
+- Updated MAP.md with validity-aware planning documentation
+- Updated R8.1-INTEGRATION.md with Issue #3 fix documentation
+- Created comprehensive verification report
+- Documented MS-1 and MS-3 safeguard enforcement
+
+**Evidence:**
+- MAP.md: Added validity-aware planning section
+- R8.1-INTEGRATION.md: Updated safeguard enforcement descriptions
+- Verification report: `ICC-CONVERGENCE-FIX-VERIFICATION.md`
+
+**Findings:**
+- ✅ Documentation complete for all phases
+- ✅ Verification report documents all corrections and test results
+- ✅ MS-1 and MS-3 safeguard enforcement documented
+
+**Next safe action:** Independent verification before closing issue #3
+
 ---
 
 ## Failed Task Attempt Count

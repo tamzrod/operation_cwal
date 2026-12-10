@@ -217,8 +217,13 @@ def orchestrate_dispatch(repo_path, max_operations=10, dry_run=False):
     result["operations_remaining"] = len(worklist)
     result["next_actions"] = worklist
     
-    # Check convergence
-    if not worklist:
+    # Check convergence - only if no verification requirements remain pending
+    has_pending_verification = any(
+        op.get("status") == "requires_verification" 
+        for op in result["completed"]
+    )
+    
+    if not worklist and not has_pending_verification:
         result["converged"] = True
     
     return result

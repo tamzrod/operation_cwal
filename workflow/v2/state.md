@@ -1,20 +1,114 @@
-# V2 state — single authority
-Version: 2
-Repository: tamzrod/operation_cwal
-Branch: research/icc-maintenance-convergence
-Trusted upstream: origin/research/icc-maintenance-convergence
-Package: ICC-MAINTENANCE-CONVERGENCE-001
-Authority / scope: Owner confirmation 2026-12-10 of upstream investigation, correction and regression testing M1–M7; local focused tests, research/icc/maintenance-convergence/, research/icc/semantic-query/ engine and tests, minimal optional pilot integration directives in versions/v2/ if evidence warrants, workflow/v2 records. Non-force checkpoint commits/push on this branch authorized. Read-only downstream evidence inspection if locally available; no downstream writes, production adoption, main mutation, PR/merge, secret access, paid inference, unrelated research or watchdog changes. Preserve independent verification requirements; no automatic semantic certification.
-CURRENT: None (package complete)
-Queued objectives: None
-Status: WORK_PACKAGE_READY
-Checkpoint ID: 86
-Failed task attempt count: 0
-Per-task failed attempt counts / attempt IDs: ICC-MC-M1: 0 (complete at CP80); ICC-MC-M2: 0 (complete at CP81); ICC-MC-M3: 0 (complete at CP82); ICC-MC-M4: 0 (complete at CP83); ICC-MC-M5: 0 (complete at CP84); ICC-MC-M6: 0 (complete at CP85); ICC-MC-M7: 0 (complete at CP86); none
-Split lineage / dispositions: NONE
-Failure threshold (per task, owner configurable): 3
-Threshold authorization / change reference: DEFAULT
-Maximum split depth: 3
-Autonomous execution: DISARMED. Package ICC-MAINTENANCE-CONVERGENCE-001 complete at checkpoint 86. All tasks M1–M7 finished. Final report published at research/icc/maintenance-convergence/FINAL-REPORT.md. Downstream retest instructions published at research/icc/maintenance-convergence/DOWNSTREAM-RETEST-INSTRUCTIONS.md. No further automatic execution authorized. Owner review required for any production adoption work.
-Prior package: ICC-SEMANTIC-QUERY-RESEARCH-001 complete CP78 at c858b5585c97ec7133b776d4ca62c2a201561573.
-Suspended research: ICC-P003 paused, 3 historical executions, 0/36 eligible, capacity 0/72; ICC-P004 independent review pending; evidence at 3ef791f3e6086512ef55ea79b831e4426b4907a7. No automatic promotion.
+# CWAL V2 State — ICC Convergence Fix
+
+**Package ID:** ICC-CONVERGENCE-FIX-001  
+**Version:** 2  
+**Status:** WORK_PACKAGE_READY  
+**Checkpoint:** 1  
+
+---
+
+## Repository
+
+**Target:** tamzrod/operation_cwal  
+**Branch:** research/icc-maintenance-convergence  
+**Trusted upstream:** origin/research/icc-maintenance-convergence  
+
+---
+
+## Authority / Scope
+
+**Authorized by:** Owner request for corrective roadmap (2026-12-10)  
+**Scope:** Research-only fixes to semantic-query modules  
+**Package type:** Defect correction (Issue #3)  
+
+**Constraints:**
+- No production adoption
+- No external repository mutation
+- No network, no model, no GPU
+- Python 3 stdlib + Git only
+- All operations read-only or research-local
+
+**Out of scope:**
+- Actual semantic verification (requires LLM or human review)
+- Production deployment
+- Performance optimization
+
+---
+
+## CURRENT
+
+**Task:** ICC-CONVERGENCE-FIX-001  
+**Status:** WORK_PACKAGE_READY  
+**Next action:** Await owner approval to begin implementation  
+
+**Work package location:** `workflow/v2/tasks/ICC-CONVERGENCE-FIX-001.md`
+
+---
+
+## Queued Objectives
+
+1. **Phase 1: Core Fixes** (Priority 0)
+   - Update planner.py to include validity-based affected node computation
+   - Update query.py to report unverified status for unverified nodes
+   - Update dispatch.py to handle unverified node transitions
+
+2. **Phase 2: Testing** (Priority 1)
+   - Unit tests for planner, query, and dispatch
+   - Integration tests for full convergence workflow
+   - Regression tests for existing fixtures
+
+3. **Phase 3: Documentation** (Priority 2)
+   - Update MAP.md with validity-based planning logic
+   - Update R8.1-INTEGRATION.md with fix documentation
+   - Create verification report
+
+---
+
+## Checkpoint History
+
+### Checkpoint 1 — 2026-12-10
+
+**Status:** WORK_PACKAGE_READY  
+**Actions:**
+- Reviewed GitHub issue #3 defect report
+- Independently reproduced defect with test fixture
+- Analyzed root cause in planner.py, query.py, and dispatch.py
+- Created corrective work package with implementation plan
+- Documented MS-1 and MS-3 safeguard preservation requirements
+
+**Evidence:**
+- Defect reproduction: `/tmp/opencode/test_unverified_defect.py`
+- Work package: `workflow/v2/tasks/ICC-CONVERGENCE-FIX-001.md`
+- Test fixture: 3 nodes with `validity=unverified`, all sources unchanged
+
+**Findings:**
+- ❌ Planner generates empty worklist despite all nodes being unverified
+- ❌ Query reports `freshness.status=current` for unverified nodes (semantic contradiction)
+- ❌ Dispatch would immediately converge without executing operations
+- ✅ Root cause confirmed: source-change-driven planning ignores validity state
+
+**Next safe action:** Await owner approval to begin Phase 1 implementation
+
+---
+
+## Failed Task Attempt Count
+
+**Package total:** 0  
+**Current task:** 0  
+
+No failed attempts recorded.
+
+---
+
+## Notes
+
+- This package addresses a critical defect that blocks convergence enforcement
+- MS-1 and MS-3 safeguards are currently violated by the system
+- Fix is additive and low-risk; existing behavior preserved for verified nodes
+- Actual semantic verification requires future LLM or human review integration
+- Issue #3 should not be closed until independent verification is complete
+
+---
+
+**Last updated:** 2026-12-10  
+**Updated by:** OpenCode Agent (BigMoe)

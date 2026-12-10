@@ -90,6 +90,20 @@ def orchestrate_dispatch(repo_path, max_operations=10, dry_run=False):
             "evidence": {},
         }
         
+        # Handle unverified nodes specially (priority 0)
+        if item.get("priority") == 0:
+            # Unverified nodes require semantic verification
+            # For now, mark as requiring manual intervention
+            operation_result["status"] = "requires_verification"
+            operation_result["evidence"] = {
+                "message": "Node requires semantic verification before transition to current",
+                "reason": item.get("reason"),
+                "suggested_action": item.get("suggested_action"),
+            }
+            result["completed"].append(operation_result)
+            result["operations_executed"] += 1
+            continue
+        
         # Step 1: Validate overlay state
         overlay_result = validate_overlay(repo_path, node_id)
         
@@ -102,7 +116,39 @@ def orchestrate_dispatch(repo_path, max_operations=10, dry_run=False):
             result["completed"].append(operation_result)
             continue
         
-        # Step 2: Transition validity with evidence
+        # Step 2: Check node's current validity state before attempting transition
+        # This prevents transitioning unverified nodes through non-priority-0 paths
+        icc_dir = repo_path / "ICC"
+        manifest_path = icc_dir / "manifest.json"
+        node_is_unverified = False
+        
+        if manifest_path.exists():
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                for node in manifest.get("nodes", []):
+                    if node.get("id") == node_id:
+                        node_state = node.get("state", {})
+                        node_validity = node_state.get("validity")
+                        
+                        # If node is still unverified, don't transition it
+                        if node_validity == "unverified":
+                            node_is_unverified = True
+                        break
+            except Exception:
+                pass
+        
+        # If node is unverified, mark as requiring verification and skip transition
+        if node_is_unverified:
+            operation_result["status"] = "requires_verification"
+            operation_result["evidence"] = {
+                "message": "Node is unverified and requires semantic verification before transition",
+                "overlay_validation": overlay_result,
+            }
+            result["completed"].append(operation_result)
+            result["operations_executed"] += 1
+            continue
+        
+        # Step 3: Transition validity with evidence
         # For now, we'll transition to "current" if sources are unchanged
         # In a real scenario, this would require actual semantic verification
         

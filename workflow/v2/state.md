@@ -2,8 +2,8 @@
 
 **Package ID:** ICC-CONVERGENCE-FIX-001  
 **Version:** 2  
-**Status:** WORK_PACKAGE_READY  
-**Checkpoint:** 1  
+**Status:** TASK_IN_PROGRESS  
+**Checkpoint:** 2  
 
 ---
 
@@ -38,8 +38,8 @@
 ## CURRENT
 
 **Task:** ICC-CONVERGENCE-FIX-001  
-**Status:** WORK_PACKAGE_READY  
-**Next action:** Await owner approval to begin implementation  
+**Status:** TASK_IN_PROGRESS  
+**Next action:** Execute Phase 1 core fixes (planner.py, query.py, dispatch.py)  
 
 **Work package location:** `workflow/v2/tasks/ICC-CONVERGENCE-FIX-001.md`
 
@@ -88,6 +88,30 @@
 - ✅ Root cause confirmed: source-change-driven planning ignores validity state
 
 **Next safe action:** Await owner approval to begin Phase 1 implementation
+
+### Checkpoint 3 — 2026-12-10
+
+**Status:** TASK_IN_PROGRESS  
+**Actions:**
+- Implemented Phase 1 core fixes (planner.py, query.py, dispatch.py)
+- Created comprehensive test suite with 7 tests
+- Fixed control flow issue in dispatch.py
+- Verified all tests pass (7/7)
+- Verified regression tests pass (8/8 fixtures)
+
+**Evidence:**
+- Test suite: `/tmp/opencode/test_convergence_fix.py`
+- All 7 tests passed
+- All 8 existing fixtures passed (F1-F8)
+
+**Findings:**
+- ✅ Planner now generates worklist for unverified nodes
+- ✅ Query reports `freshness.status=unverified` for unverified nodes
+- ✅ Dispatch prevents false convergence and auto-transition of unverified nodes
+- ✅ MS-1 and MS-3 safeguards preserved
+- ✅ No regression in existing functionality
+
+**Next safe action:** Update documentation (Phase 3)
 
 ---
 

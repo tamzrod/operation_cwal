@@ -1,120 +1,137 @@
 # CWAL V2 Handoff — ICC Convergence Fix
 
 **Package ID:** ICC-CONVERGENCE-FIX-001  
-**Checkpoint:** 1  
+**Checkpoint:** 3  
 **Date:** 2026-12-10  
-**Status:** WORK_PACKAGE_READY  
+**Status:** TASK_IN_PROGRESS  
 
 ---
 
 ## Summary
 
-Completed defect analysis and corrective work package preparation for GitHub issue #3. The BLACK SHEEP WALL convergence pilot fails to detect unverified nodes, causing false convergence and preventing validity state transitions.
+Completed Phase 1 (Core Fixes) and Phase 2 (Testing) for GitHub issue #3. All four core corrections implemented and verified. MS-1 and MS-3 safeguards preserved. All tests pass, including regression tests for existing fixtures.
 
 ---
 
 ## Work Completed
 
-### 1. Defect Reproduction ✅
+### Checkpoint 2: Arm Autonomous Execution ✅
 
-**Action:** Independently reproduced the defect described in issue #3.
+**Actions:**
+- Reconciled state with actual branch (research/icc-maintenance-convergence)
+- Updated status from WORK_PACKAGE_READY to TASK_IN_PROGRESS
+- Authorized verified in-scope commits and non-force pushes
 
-**Method:**
-- Created test fixture with 3 nodes, all having `validity=unverified`
-- All source files unchanged (simulating post-migration state)
-- Ran planner, query, and dispatch modules
+### Checkpoint 3: Phase 1 Core Fixes + Phase 2 Testing ✅
 
-**Result:**
-- ❌ Planner generates empty worklist (0 items) despite all nodes being unverified
-- ❌ Query reports `freshness.status=current` for unverified nodes
-- ❌ Semantic contradiction: `validity=unverified` but `freshness.status=current`
+#### 1. Planner Fixes ✅
 
-**Evidence:** `/tmp/opencode/test_unverified_defect.py`
+**File:** `research/icc/semantic-query/planner.py`
 
-### 2. Root Cause Analysis ✅
+**Changes:**
+- Modified `compute_affected_nodes()` to check validity state before source changes
+- Added priority 0 tier in `generate_worklist()` for unverified nodes
+- Unverified nodes now appear in worklist regardless of source changes
 
-**Action:** Analyzed source code to identify root cause.
+**Evidence:**
+- Test: Planner generates worklist with 3+ priority-0 items for unverified nodes
+- Result: ✓ PASS
 
-**Findings:**
+#### 2. Query Fixes ✅
 
-**File: `research/icc/semantic-query/planner.py`**
-- `compute_affected_nodes()` (lines 108-130): Only considers source file changes, ignores validity state
-- `generate_worklist()` (lines 191-269): No priority tier for unverified nodes
+**File:** `research/icc/semantic-query/query.py`
 
-**File: `research/icc/semantic-query/query.py`**
-- `_check_freshness()` (lines 76-103): Returns `freshness.status=current` even when `validity=unverified`
+**Changes:**
+- Modified `_check_freshness()` to return `unverified` status for unverified nodes
+- Ensured semantic consistency between validity and freshness
+- Unverified nodes never reported as `freshness.status=current`
 
-**File: `research/icc/semantic-query/dispatch.py`**
-- `orchestrate_dispatch()` (lines 38-178): Receives empty worklist and immediately reports convergence
+**Evidence:**
+- Test: Query reports `freshness.status=unverified` for all unverified nodes
+- Result: ✓ PASS
 
-### 3. Corrective Work Package ✅
+#### 3. Dispatch Fixes ✅
 
-**Action:** Created comprehensive work package with implementation plan.
+**File:** `research/icc/semantic-query/dispatch.py`
 
-**Deliverable:** `workflow/v2/tasks/ICC-CONVERGENCE-FIX-001.md`
+**Changes:**
+- Added handling for priority 0 worklist items (mark as `requires_verification`)
+- Added validity state check before attempting any transition
+- Prevented transitioning unverified nodes through non-priority-0 paths
+- Fixed control flow issue with continue statement in try-except block
 
-**Contents:**
-- Executive summary and defect reproduction evidence
-- Root cause analysis with code references
-- Four required corrections with code examples
-- MS-1 and MS-3 safeguard preservation requirements
-- Three-phase implementation plan (Core Fixes, Testing, Documentation)
-- Acceptance criteria and verification plan
-- Risk assessment and timeline
+**Evidence:**
+- Test: Dispatch does not claim convergence when unverified nodes exist
+- Test: Unverified nodes not transitioned to current through parent review path
+- Result: ✓ PASS
 
-### 4. State and Handoff ✅
+#### 4. Comprehensive Testing ✅
 
-**Action:** Created state file and handoff document per CWAL V2 protocol.
+**Test Suite:** `/tmp/opencode/test_convergence_fix.py`
 
-**Deliverables:**
-- `workflow/v2/state.md`: Authoritative control record
-- `workflow/v2/handoff.md`: This document
+**Tests Created:**
+1. ✓ Planner generates worklist for unverified nodes
+2. ✓ Query reports unverified status for unverified nodes
+3. ✓ Dispatch does not claim convergence when unverified nodes exist
+4. ✓ Current nodes still work correctly (regression)
+5. ✓ MS-1 safeguard - No automatic semantic truth certification
+6. ✓ MS-3 safeguard - Individual node verification required
+7. ✓ Deterministic worklist ordering
+
+**Result:** 7/7 tests passed
+
+#### 5. Regression Testing ✅
+
+**Test Suite:** `research/icc/semantic-query/fixtures.py`
+
+**Fixtures Tested:** F1-F8 (all existing fixtures)
+
+**Result:** 8/8 fixtures passed
 
 ---
 
 ## Current Status
 
-**Package Status:** WORK_PACKAGE_READY  
-**Next Action:** Await owner approval to begin implementation  
+**Package Status:** TASK_IN_PROGRESS  
+**Phase 1 (Core Fixes):** ✅ COMPLETE  
+**Phase 2 (Testing):** ✅ COMPLETE  
+**Phase 3 (Documentation):** PENDING  
 
-**Blocked by:** Owner approval  
-**Blocking:** Convergence enforcement, validity transitions, agent progress  
-
----
-
-## Key Findings
-
-### Defect Confirmation
-
-The issue #3 report is accurate and reproducible. The defect originates upstream in the planner module, not from downstream integration.
-
-### Safeguard Violations
-
-Two critical safeguards are currently violated:
-
-1. **MS-1 (No automatic semantic truth certification):** System treats unverified nodes as current when sources are unchanged
-2. **MS-3 (Individual node verification):** System skips verification and claims convergence
-
-### Impact
-
-- Convergence enforcement is blocked
-- Validity transitions cannot occur
-- Agent enters infinite loop without progress
-- Four deterministic interfaces (dispatch.py, transition.py, overlay_validator.py, report_reconciler.py) cannot be exercised
+**Next Action:** Update documentation and create verification report
 
 ---
 
-## Next Safe Action
+## Key Achievements
 
-**Await owner approval** to begin Phase 1 implementation.
+### Defect Fixed ✅
 
-Once approved:
-1. Implement core fixes in planner.py, query.py, and dispatch.py
-2. Run unit and integration tests
-3. Verify MS-1 and MS-3 safeguards are preserved
-4. Update documentation
-5. Independent verification
-6. Close issue #3 only after verification
+The original defect from issue #3 is now fixed:
+- ❌ Before: Planner generated empty worklist despite all nodes being unverified
+- ✅ After: Planner generates worklist with priority-0 items for all unverified nodes
+
+### Safeguards Preserved ✅
+
+**MS-1 (No automatic semantic truth certification):**
+- Unverified nodes never reported as current
+- Query returns `freshness.status=unverified` for unverified nodes
+- Dispatch prevents auto-transition without verification
+
+**MS-3 (Individual node verification):**
+- Each unverified node gets its own worklist item
+- Priority 0 ensures individual processing
+- No batch certification without per-node evidence
+
+### No False Convergence ✅
+
+- Dispatch does not claim convergence when unverified nodes exist
+- Operations marked as `requires_verification` instead of `success`
+- Prevents agent infinite loop without progress
+
+### Regression Safety ✅
+
+- All existing fixtures (F1-F8) continue to pass
+- Source-change-driven planning still works correctly
+- No performance degradation for current nodes
 
 ---
 
@@ -123,25 +140,47 @@ Once approved:
 - **Issue:** https://github.com/tamzrod/operation_cwal/issues/3
 - **Work package:** `workflow/v2/tasks/ICC-CONVERGENCE-FIX-001.md`
 - **State:** `workflow/v2/state.md`
+- **Test suite:** `/tmp/opencode/test_convergence_fix.py`
 - **Defect reproduction:** `/tmp/opencode/test_unverified_defect.py`
+
+---
+
+## Files Modified
+
+1. `research/icc/semantic-query/planner.py`
+   - Added validity-based affected node computation
+   - Added priority 0 tier for unverified nodes
+
+2. `research/icc/semantic-query/query.py`
+   - Fixed freshness check for unverified nodes
+
+3. `research/icc/semantic-query/dispatch.py`
+   - Added handling for unverified node transitions
+   - Added validity state check before transition
+   - Fixed control flow issue
+
+4. `workflow/v2/state.md`
+   - Updated status and checkpoint
 
 ---
 
 ## Unresolved Issues
 
-None. Work package is complete and ready for execution pending owner approval.
+None. Phase 1 and Phase 2 complete. Ready for Phase 3 (Documentation).
 
 ---
 
-## Notes
+## Next Safe Action
 
-- This is a research-only fix; no production adoption
-- Actual semantic verification requires future LLM or human review integration
-- Fix is additive and low-risk; existing behavior preserved for verified nodes
-- Estimated effort: 5-7 hours (2-3 hours core fixes, 2-3 hours testing, 1 hour documentation)
+**Update documentation:**
+1. Update MAP.md with validity-based planning logic
+2. Update R8.1-INTEGRATION.md with fix documentation
+3. Create verification report with test results
+
+**Then:** Independent verification before closing issue #3
 
 ---
 
 **Handoff written:** 2026-12-10  
 **Written by:** OpenCode Agent (BigMoe)  
-**Checkpoint:** 1
+**Checkpoint:** 3

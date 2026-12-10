@@ -106,10 +106,12 @@ def detect_source_changes(repo_path, manifest):
 # ---------------------------------------------------------------------------
 
 def compute_affected_nodes(manifest, source_changes):
-    """Compute which nodes are affected by source changes.
+    """Compute which nodes are affected by source changes or validity state.
 
     Returns dict of node_id -> list of affected sources with change types.
-    Only includes nodes with at least one non-unchanged source.
+    Includes nodes with:
+        - validity=unverified or overlay=unknown (highest priority)
+        - at least one non-unchanged source
     """
     affected = {}
 
@@ -118,6 +120,16 @@ def compute_affected_nodes(manifest, source_changes):
         if not nid:
             continue
 
+        state = node.get("state", {})
+        validity = state.get("validity")
+        overlay = state.get("overlay")
+
+        # Check validity state first (highest priority)
+        if validity == "unverified" or overlay == "unknown":
+            affected[nid] = [{"source": "state", "change": "unverified"}]
+            continue
+
+        # Existing source change detection
         node_changes = []
         for src in node.get("sources", []):
             change_type = source_changes.get(src, "unchanged")
@@ -192,7 +204,8 @@ def generate_worklist(manifest, affected_nodes, dependency_deltas):
     """Generate a finite maintenance worklist.
 
     Worklist items are ordered by:
-        1. Nodes with missing sources (highest priority)
+        0. Nodes with validity=unverified or overlay=unknown (highest priority)
+        1. Nodes with missing sources
         2. Nodes with modified sources
         3. Nodes with untracked sources
         4. Parent nodes (if children affected)
@@ -202,12 +215,28 @@ def generate_worklist(manifest, affected_nodes, dependency_deltas):
         - node_id
         - reason (why maintenance is needed)
         - suggested_action (what to do)
-        - priority (1=highest, higher numbers = lower priority)
+        - priority (0=highest, higher numbers = lower priority)
 
     Returns list of worklist items. Bounded — no unbounded retry loops.
     """
     worklist = []
     node_map = {n["id"]: n for n in manifest.get("nodes", []) if "id" in n}
+
+    # Priority 0: Unverified nodes (highest priority)
+    for nid, changes in affected_nodes.items():
+        state_changes = [c for c in changes if c["change"] == "unverified"]
+        if state_changes:
+            node = node_map.get(nid, {})
+            state = node.get("state", {})
+            validity = state.get("validity")
+            overlay = state.get("overlay")
+
+            worklist.append({
+                "node_id": nid,
+                "reason": f"node requires individual verification (validity={validity}, overlay={overlay})",
+                "suggested_action": "verify semantic facts against sources and transition to current",
+                "priority": 0,
+            })
 
     # Priority 1: Missing sources
     for nid, changes in affected_nodes.items():

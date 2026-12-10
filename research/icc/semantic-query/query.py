@@ -76,6 +76,15 @@ class QueryEngine:
     def _check_freshness(self, node):
         """Check if node is fresh. Returns (is_fresh, details)."""
         state = node.get("state", {})
+        validity = state.get("validity")
+
+        # Unverified nodes are never fresh
+        if validity == "unverified":
+            return False, {
+                "status": "unverified",
+                "reason": "node requires individual verification before certification"
+            }
+
         baseline = state.get("baseline")
         sources = node.get("sources", [])
 

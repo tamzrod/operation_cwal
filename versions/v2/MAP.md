@@ -15,6 +15,9 @@ Stop when sufficient. Connectors are not automatic imports.
 
 ## Maintenance
 Observe actual branch, HEAD and working-tree overlay; remote-only access cannot certify local cleanliness. Compare each selected node's baseline and audited overlay against actual changed/new/deleted/renamed paths and its material source dependencies.
+
+**Validity-aware planning:** Nodes with `validity=unverified` or `overlay=unknown` require individual verification before certification, regardless of source change status. The planner assigns these nodes priority 0 (highest) to ensure they are processed first. Unverified nodes cannot be auto-transitioned to current without semantic evidence.
+
 - REUSE: current, comparable, no relevant delta. No source reads or ICC writes.
 - UPDATE: stale/partial/unverified or relevant delta. Inspect only affected dependencies; establish complete material coverage before certifying.
 - REVEAL: required unmapped territory. Bound source, add only needed nodes/connectors.

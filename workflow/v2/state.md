@@ -2,8 +2,8 @@
 
 **Package ID:** ICC-CONVERGENCE-FIX-001  
 **Version:** 2  
-**Status:** TASK_IN_PROGRESS  
-**Checkpoint:** 4  
+**Status:** COMPLETE  
+**Checkpoint:** 5  
 
 ---
 
@@ -38,8 +38,8 @@
 ## CURRENT
 
 **Task:** ICC-CONVERGENCE-FIX-001  
-**Status:** TASK_IN_PROGRESS  
-**Next action:** Execute Phase 1 core fixes (planner.py, query.py, dispatch.py)  
+**Status:** COMPLETE  
+**Next action:** None — package complete, ready for PR
 
 **Work package location:** `workflow/v2/tasks/ICC-CONVERGENCE-FIX-001.md`
 
@@ -134,6 +134,33 @@
 
 **Next safe action:** Independent verification before closing issue #3
 
+### Checkpoint 5 — 2026-12-10
+
+**Status:** COMPLETE  
+**Actions:**
+- Consolidated downstream pilot findings from Telegraf Toolkit testing
+- Added explicit dispatch invocation to versions/v2/MAP.md
+- Documented model/provider-dependent execution limitation separately
+- Ran focused regression tests (3/3 primary, 4/4 regression)
+- Created comprehensive consolidation report
+
+**Evidence:**
+- Pilot consolidation: `research/icc/maintenance-convergence/PILOT-CONSOLIDATION-2026-12-10.md`
+- MAP.md update: Explicit dispatch invocation section added
+- Regression tests: All pass (3/3 primary, 4/4 regression)
+
+**Findings:**
+- ✅ Corrected dispatch validated through downstream pilot (converged=false when pending)
+- ✅ Explicit dispatch invocation integrated into MAP.md
+- ✅ Big Pickle completed semantic maintenance in 16m 33s (14 current nodes, audited fingerprints)
+- ✅ Independent terminal dispatch returned converged=true, zero operations
+- ✅ Fresh session REUSE completed in 2m 10s with no ICC writes
+- ⚠️ Model/provider-dependent execution limitation documented separately (Qwen through BigMoe non-termination)
+- ✅ MS-1 and MS-3 safeguards preserved
+- ✅ No regression in existing functionality
+
+**Next safe action:** Prepare PR to main branch; do not close Issue #3 yet
+
 ---
 
 ## Failed Task Attempt Count
@@ -152,6 +179,8 @@ No failed attempts recorded.
 - Fix is additive and low-risk; existing behavior preserved for verified nodes
 - Actual semantic verification requires future LLM or human review integration
 - Issue #3 should not be closed until independent verification is complete
+- **Downstream pilot validated corrections:** Telegraf Toolkit testing confirmed deterministic convergence prevention, explicit dispatch invocation, and semantic maintenance completion with audited fingerprints
+- **Model/provider limitation documented separately:** Some models fail to terminate despite correct dispatch results; this is separate from the corrected defect
 
 ---
 

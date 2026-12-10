@@ -27,3 +27,21 @@ Observe actual branch, HEAD and working-tree overlay; remote-only access cannot 
 Patch deepest affected node first. Propagate only changed meaning; topology-only changes update registry/index, validity-only changes need not rewrite knowledge. Do not revisit unrelated stale nodes. ICC-only changes are not product deltas unless governance itself is in scope.
 
 Re-read changed nodes, verify against sources, then update validity and validate structure. Publish coherent checkpoint only if authorized. On interruption do not advance unverified baselines. Return mode, boundary, checkout, relevant delta, nodes read/written, validity, route and unresolved facts; stop or return to caller.
+
+## Explicit dispatch invocation
+
+When BLACK SHEEP WALL is invoked, execute:
+
+```bash
+python3 research/icc/semantic-query/integration.py <repo-path> dispatch --json
+```
+
+Or via Python API:
+
+```python
+from integration import CWALIntegration
+integration = CWALIntegration(repo_path)
+result = integration.dispatch()
+```
+
+Process returned operations. Do not repeat equivalent status checks. Terminate maintenance immediately when dispatch confirms safe REUSE. Return an explicit blocker if no meaningful progress is possible.

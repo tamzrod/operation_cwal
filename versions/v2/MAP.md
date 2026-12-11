@@ -15,6 +15,9 @@ Stop when sufficient. Connectors are not automatic imports.
 
 ## Maintenance
 Observe actual branch, HEAD and working-tree overlay; remote-only access cannot certify local cleanliness. Compare each selected node's baseline and audited overlay against actual changed/new/deleted/renamed paths and its material source dependencies.
+
+**Validity-aware planning:** Nodes with `validity=unverified` or `overlay=unknown` require individual verification before certification, regardless of source change status. The planner assigns these nodes priority 0 (highest) to ensure they are processed first. Unverified nodes cannot be auto-transitioned to current without semantic evidence.
+
 - REUSE: current, comparable, no relevant delta. No source reads or ICC writes.
 - UPDATE: stale/partial/unverified or relevant delta. Inspect only affected dependencies; establish complete material coverage before certifying.
 - REVEAL: required unmapped territory. Bound source, add only needed nodes/connectors.
@@ -24,3 +27,25 @@ Observe actual branch, HEAD and working-tree overlay; remote-only access cannot 
 Patch deepest affected node first. Propagate only changed meaning; topology-only changes update registry/index, validity-only changes need not rewrite knowledge. Do not revisit unrelated stale nodes. ICC-only changes are not product deltas unless governance itself is in scope.
 
 Re-read changed nodes, verify against sources, then update validity and validate structure. Publish coherent checkpoint only if authorized. On interruption do not advance unverified baselines. Return mode, boundary, checkout, relevant delta, nodes read/written, validity, route and unresolved facts; stop or return to caller.
+
+## Explicit dispatch invocation
+
+The dispatch orchestrator is an optional research integration for ICC maintenance, not a prerequisite for CWAL V2. For a bare BLACK SHEEP WALL command, when a compatible research engine is installed and supports the dispatch command, execute:
+
+```bash
+python3 research/icc/semantic-query/integration.py <repo-path> dispatch --json
+```
+
+Or via Python API:
+
+```python
+from integration import CWALIntegration
+integration = CWALIntegration(repo_path)
+result = integration.dispatch()
+```
+
+Process returned operations. Do not repeat equivalent status checks. Terminate maintenance immediately when dispatch confirms safe REUSE. Return an explicit blocker if no meaningful progress is possible.
+
+If the research engine is absent or incompatible, follow the existing mandatory maintenance and verification rules above using targeted source inspection. Do not install or migrate the engine implicitly, treat its absence as proof of REUSE, or bypass verification requirements. If a required comparison or source is unavailable, report BLOCKED. BLACK SHEEP WALL --status remains strictly read-only.
+
+**Boundary:** The dispatch orchestrator enforces deterministic convergence (no false convergence when verification requirements remain pending). Semantic verification of node content remains the responsibility of the LLM or human reviewer. Dispatch prevents premature completion claims but does not certify semantic truth.

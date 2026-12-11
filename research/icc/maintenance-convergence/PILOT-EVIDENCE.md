@@ -1,0 +1,9 @@
+# Telegraf Toolkit pilot evidence
+Owner-supplied reports and screenshots, 2026-12-09; not independently reproduced. Target branch phase-5/corrective-integration, HEAD 961079d21d1f1e820f020751c41c12a6fcb7653a. Upstream installed c858b5585c97ec7133b776d4ca62c2a201561573. Downstream agent added optional MAP.md integration and copied 19 Python files into research/icc/semantic-query; backed up legacy ICC and cleared active ICC. Installation 4m34s excluded.
+| Run | Reported mode | Duration | Outcome |
+|---|---|---|---|
+| 1 | BOOTSTRAP | 11m26s | 12 nodes, structural PASS, all unverified/unknown; planner reported no maintenance; Phase 5 misclassified design-only |
+| 2 | UPDATE | 12m14s | Phase 5 branch implementation corrected; all current/unknown reported; screenshot during run 39,581 context tokens, edits used invalid dirty overlay |
+| 3 | REVEAL + UPDATE | 8m22s | Added research node; all 13 reverted to unverified citing inconsistency with bootstrap report; structural PASS; final context 37,786 tokens |
+Total 32m02s. Third run screenshot shows actual integration.py validate --json rejected overlay untracked and missing reciprocal parent-child link, then passed after repair. Intermediate context 33,037 tokens. No REUSE demonstrated. No reported application edits or commit/push. Prior legacy UPDATE 8m22s not comparable to fresh bootstrap.
+Hypotheses, not established root causes: report/state precedence, planner validity eligibility, overlay evidence, manual manifest mutation, tooling mapping scope. Research tooling may be relevant; do not blindly exclude it. Raw downstream files/logs and exact installed MAP changes unavailable here; obtain read-only evidence if available locally, otherwise explicitly label reconstruction. No downstream mutation authorized. Structural pass is not semantic certification.

@@ -176,6 +176,29 @@ class CWALIntegration:
             "worklist_size": len(plan.get("worklist", [])),
         }
 
+    def dispatch(self, max_operations=10, dry_run=False):
+        """Execute maintenance dispatch with bounded operations.
+        
+        Integrates the corrected dispatch module into the integration interface.
+        Returns dispatch results including convergence status and verification requirements.
+        """
+        if self.is_legacy:
+            return {
+                "error": "legacy_map",
+                "message": "Dispatch unavailable for legacy maps. Migration required.",
+                "operations_executed": 0,
+                "converged": False,
+            }
+
+        # Import dispatch module
+        import dispatch
+        
+        return dispatch.orchestrate_dispatch(
+            self.repo_path,
+            max_operations=max_operations,
+            dry_run=dry_run
+        )
+
 
 # ---------------------------------------------------------------------------
 # Legacy migration safeguards
@@ -239,10 +262,12 @@ def main():
     parser = argparse.ArgumentParser(description="R8.1 research-only CWAL integration")
     parser.add_argument("repo_path", help="Path to repository root")
     parser.add_argument("command", choices=["validate", "plan", "query", "render",
-                                            "migrate-check", "pilot-baseline"])
+                                            "migrate-check", "pilot-baseline", "dispatch"])
     parser.add_argument("args", nargs="*", help="Command arguments")
     parser.add_argument("--format", default="markdown", help="Render format (for render command)")
     parser.add_argument("--budget", type=int, help="Budget in chars (for render command)")
+    parser.add_argument("--max-operations", type=int, default=10, help="Maximum operations for dispatch")
+    parser.add_argument("--dry-run", action="store_true", help="Validate without making changes (for dispatch)")
     parser.add_argument("--json", action="store_true", help="Output as JSON")
     a = parser.parse_args()
 
@@ -283,6 +308,12 @@ def main():
 
     elif cmd == "pilot-baseline":
         result = integration.pilot_baseline()
+    elif cmd == "dispatch":
+        result = integration.dispatch(
+            max_operations=a.max_operations,
+            dry_run=a.dry_run
+        )
+
 
     if a.json or True:  # Always JSON for consistency
         print(json.dumps(result, indent=2))

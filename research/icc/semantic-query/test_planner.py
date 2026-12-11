@@ -177,6 +177,339 @@ def build_missing_source(p):
 
 
 # ---------------------------------------------------------------------------
+# Issue #3 follow-up: committed-drift detection regressions
+# ---------------------------------------------------------------------------
+
+def git_run(repo, *args):
+    """Helper for git commands in test builders."""
+    return subprocess.check_output(
+        ["git", "-C", str(repo),
+         "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+         *args], text=True, stderr=subprocess.DEVNULL
+    ).strip()
+
+
+def create_committed_drift_repo(p):
+    """Issue #3 follow-up fixture: repo with committed drift from baseline.
+
+    Creates a repo where:
+    - Initial commit establishes baseline
+    - Source file is modified and committed (drift from baseline)
+    - Working tree is clean (no staged/unstaged/untracked changes)
+    
+    The manifest records the OLD baseline, so committed drift should be detected.
+    """
+    p.mkdir(parents=True, exist_ok=True)
+    subprocess.check_call(["git", "-C", str(p), "init", "-q"])
+
+    (p / "src").mkdir(exist_ok=True)
+    (p / "src" / "alpha.cfg").write_text("value=1\n")
+    (p / "src" / "beta.cfg").write_text("value=2\n")
+    (p / "other").mkdir(exist_ok=True)
+    (p / "other" / "unrelated.cfg").write_text("theme=blue\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "baseline")
+    baseline = git_run(p, "rev-parse", "HEAD")
+
+    # Committed change to declared source (drift from baseline)
+    (p / "src" / "alpha.cfg").write_text("value=99\n")
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "committed drift")
+
+    icc_dir = p / "ICC"
+    (icc_dir / "context").mkdir(parents=True, exist_ok=True)
+
+    nodes = [{
+        "id": "file-node",
+        "file": "ICC/context/file-node.md",
+        "parent": None,
+        "children": [],
+        "connectors": [],
+        "sources": ["src/alpha.cfg"],
+        "state": {
+            "baseline": baseline,  # OLD baseline - before the committed drift
+            "overlay": "audited",
+            "validity": "current"
+        }
+    }]
+
+    (icc_dir / "manifest.json").write_text(json.dumps({"nodes": nodes}, indent=2))
+    (icc_dir / "context" / "file-node.md").write_text("# file-node\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "ICC map")
+
+    return p
+
+
+def build_committed_drift_detected(p):
+    """P13: Committed change after baseline — must be detected.
+
+    Issue #3 follow-up regression: detect_source_changes compared working tree
+    against HEAD only, missing committed changes between baseline and HEAD.
+    """
+    return create_committed_drift_repo(p)
+
+
+def build_unrelated_committed_change(p):
+    """P14: Unrelated committed change — REUSE preserved.
+
+    Committed change to a file outside declared sources should not trigger
+    maintenance for nodes that don't declare it.
+    """
+    p.mkdir(parents=True, exist_ok=True)
+    subprocess.check_call(["git", "-C", str(p), "init", "-q"])
+
+    (p / "src").mkdir(exist_ok=True)
+    (p / "src" / "alpha.cfg").write_text("value=1\n")
+    (p / "other").mkdir(exist_ok=True)
+    (p / "other" / "unrelated.cfg").write_text("theme=blue\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "baseline")
+    baseline = git_run(p, "rev-parse", "HEAD")
+
+    # Committed change to UNRELATED file
+    (p / "other" / "unrelated.cfg").write_text("theme=green\n")
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "unrelated committed change")
+
+    icc_dir = p / "ICC"
+    (icc_dir / "context").mkdir(parents=True, exist_ok=True)
+
+    nodes = [{
+        "id": "file-node",
+        "file": "ICC/context/file-node.md",
+        "parent": None,
+        "children": [],
+        "connectors": [],
+        "sources": ["src/alpha.cfg"],  # Only alpha declared
+        "state": {
+            "baseline": baseline,
+            "overlay": "audited",
+            "validity": "current"
+        }
+    }]
+
+    (icc_dir / "manifest.json").write_text(json.dumps({"nodes": nodes}, indent=2))
+    (icc_dir / "context" / "file-node.md").write_text("# file-node\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "ICC map")
+
+    return p
+
+
+def build_different_baselines(p):
+    """P15: Different baselines across nodes — each uses its own.
+
+    Two nodes with different baseline commits should each compare against
+    their own recorded baseline, not a shared HEAD.
+    """
+    p.mkdir(parents=True, exist_ok=True)
+    subprocess.check_call(["git", "-C", str(p), "init", "-q"])
+
+    (p / "src").mkdir(exist_ok=True)
+    (p / "src" / "alpha.cfg").write_text("value=1\n")
+    (p / "src" / "beta.cfg").write_text("value=2\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "baseline")
+    baseline_initial = git_run(p, "rev-parse", "HEAD")
+
+    # Change alpha and commit - node1 will use initial as baseline
+    (p / "src" / "alpha.cfg").write_text("value=99\n")
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "alpha changed")
+    baseline_after_alpha = git_run(p, "rev-parse", "HEAD")
+
+    # Change beta and commit - node2 will use after-alpha as baseline
+    (p / "src" / "beta.cfg").write_text("value=88\n")
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "beta changed")
+
+    icc_dir = p / "ICC"
+    (icc_dir / "context").mkdir(parents=True, exist_ok=True)
+
+    nodes = [
+        {
+            "id": "node1",
+            "file": "ICC/context/node1.md",
+            "parent": None,
+            "children": [],
+            "connectors": [],
+            "sources": ["src/alpha.cfg"],
+            "state": {
+                "baseline": baseline_initial,  # Before alpha changed
+                "overlay": "audited",
+                "validity": "current"
+            }
+        },
+        {
+            "id": "node2",
+            "file": "ICC/context/node2.md",
+            "parent": None,
+            "children": [],
+            "connectors": [],
+            "sources": ["src/beta.cfg"],
+            "state": {
+                "baseline": baseline_after_alpha,  # After alpha changed, before beta
+                "overlay": "audited",
+                "validity": "current"
+            }
+        }
+    ]
+
+    (icc_dir / "manifest.json").write_text(json.dumps({"nodes": nodes}, indent=2))
+    (icc_dir / "context" / "node1.md").write_text("# node1\n")
+    (icc_dir / "context" / "node2.md").write_text("# node2\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "ICC map")
+
+    return p
+
+
+def build_missing_baseline_commit(p):
+    """P16: Missing baseline commit — prevent unsafe REUSE.
+
+    When a node's recorded baseline commit doesn't exist (e.g., rebased away),
+    the planner must conservatively treat sources as missing to prevent unsafe REUSE.
+    """
+    p.mkdir(parents=True, exist_ok=True)
+    subprocess.check_call(["git", "-C", str(p), "init", "-q"])
+
+    (p / "src").mkdir(exist_ok=True)
+    (p / "src" / "alpha.cfg").write_text("value=1\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "baseline")
+
+    icc_dir = p / "ICC"
+    (icc_dir / "context").mkdir(parents=True, exist_ok=True)
+
+    fake_baseline = "0000000000000000000000000000000000000000"
+
+    nodes = [{
+        "id": "file-node",
+        "file": "ICC/context/file-node.md",
+        "parent": None,
+        "children": [],
+        "connectors": [],
+        "sources": ["src/alpha.cfg"],
+        "state": {
+            "baseline": fake_baseline,  # Non-existent commit
+            "overlay": "audited",
+            "validity": "current"
+        }
+    }]
+
+    (icc_dir / "manifest.json").write_text(json.dumps({"nodes": nodes}, indent=2))
+    (icc_dir / "context" / "file-node.md").write_text("# file-node\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "ICC map")
+
+    return p
+
+
+def build_combined_committed_and_worktree(p):
+    """P17: Combined committed and working-tree changes — both detected.
+
+    A source file has both a committed change (drift from baseline) and an
+    additional uncommitted working-tree change on top.
+    """
+    p.mkdir(parents=True, exist_ok=True)
+    subprocess.check_call(["git", "-C", str(p), "init", "-q"])
+
+    (p / "src").mkdir(exist_ok=True)
+    (p / "src" / "alpha.cfg").write_text("value=1\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "baseline")
+    baseline = git_run(p, "rev-parse", "HEAD")
+
+    # Committed change
+    (p / "src" / "alpha.cfg").write_text("value=2\n")
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "committed change")
+
+    # Working tree change on top
+    (p / "src" / "alpha.cfg").write_text("value=3\n")
+
+    icc_dir = p / "ICC"
+    (icc_dir / "context").mkdir(parents=True, exist_ok=True)
+
+    nodes = [{
+        "id": "file-node",
+        "file": "ICC/context/file-node.md",
+        "parent": None,
+        "children": [],
+        "connectors": [],
+        "sources": ["src/alpha.cfg"],
+        "state": {
+            "baseline": baseline,
+            "overlay": "audited",
+            "validity": "current"
+        }
+    }]
+
+    (icc_dir / "manifest.json").write_text(json.dumps({"nodes": nodes}, indent=2))
+    (icc_dir / "context" / "file-node.md").write_text("# file-node\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "ICC map")
+
+    return p
+
+
+def build_audited_unchanged_overlay(p):
+    """P18: Previously audited unchanged overlay — REUSE preserved.
+
+    When a node's baseline matches HEAD and there are no working-tree changes,
+    the overlay should be considered unchanged and REUSE preserved.
+    """
+    p.mkdir(parents=True, exist_ok=True)
+    subprocess.check_call(["git", "-C", str(p), "init", "-q"])
+
+    (p / "src").mkdir(exist_ok=True)
+    (p / "src" / "alpha.cfg").write_text("value=1\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "baseline")
+    baseline = git_run(p, "rev-parse", "HEAD")
+
+    # No changes at all - working tree matches HEAD and baseline
+
+    icc_dir = p / "ICC"
+    (icc_dir / "context").mkdir(parents=True, exist_ok=True)
+
+    nodes = [{
+        "id": "file-node",
+        "file": "ICC/context/file-node.md",
+        "parent": None,
+        "children": [],
+        "connectors": [],
+        "sources": ["src/alpha.cfg"],
+        "state": {
+            "baseline": baseline,  # Matches HEAD
+            "overlay": "audited",
+            "validity": "current"
+        }
+    }]
+
+    (icc_dir / "manifest.json").write_text(json.dumps({"nodes": nodes}, indent=2))
+    (icc_dir / "context" / "file-node.md").write_text("# file-node\n")
+
+    git_run(p, "add", "-A")
+    git_run(p, "commit", "-qm", "ICC map")
+
+    return p
+
+
+# ---------------------------------------------------------------------------
 # Expected outcomes
 # ---------------------------------------------------------------------------
 
@@ -234,6 +567,61 @@ EXPECTED = {
         "affected_nodes_contains": ["alpha-node"],
         "legacy_detected": False,
         "summary_contains": "Maintenance required",
+    },
+    # --- Issue #3 follow-up: committed-drift detection regressions ---
+    "P13": {
+        "description": "Committed change after baseline — detected",
+        "builder": build_committed_drift_detected,
+        "exit_code": 0,
+        "worklist_min_length": 1,
+        "affected_nodes_contains": ["file-node"],
+        "legacy_detected": False,
+        "summary_contains": "Maintenance required",
+    },
+    "P14": {
+        "description": "Unrelated committed change — REUSE preserved",
+        "builder": build_unrelated_committed_change,
+        "exit_code": 0,
+        "worklist_empty": True,
+        "affected_nodes_empty": True,
+        "legacy_detected": False,
+        "summary_contains": "No maintenance required",
+    },
+    "P15": {
+        "description": "Different baselines across nodes — each uses its own",
+        "builder": build_different_baselines,
+        "exit_code": 0,
+        "worklist_min_length": 2,
+        "affected_nodes_contains": ["node1", "node2"],
+        "legacy_detected": False,
+        "summary_contains": "Maintenance required",
+    },
+    "P16": {
+        "description": "Missing baseline commit — prevent unsafe REUSE",
+        "builder": build_missing_baseline_commit,
+        "exit_code": 0,
+        "worklist_min_length": 1,
+        "affected_nodes_contains": ["file-node"],
+        "legacy_detected": False,
+        "summary_contains": "Maintenance required",
+    },
+    "P17": {
+        "description": "Combined committed and working-tree changes — detected",
+        "builder": build_combined_committed_and_worktree,
+        "exit_code": 0,
+        "worklist_min_length": 1,
+        "affected_nodes_contains": ["file-node"],
+        "legacy_detected": False,
+        "summary_contains": "Maintenance required",
+    },
+    "P18": {
+        "description": "Previously audited unchanged overlay — REUSE preserved",
+        "builder": build_audited_unchanged_overlay,
+        "exit_code": 0,
+        "worklist_empty": True,
+        "affected_nodes_empty": True,
+        "legacy_detected": False,
+        "summary_contains": "No maintenance required",
     },
 }
 

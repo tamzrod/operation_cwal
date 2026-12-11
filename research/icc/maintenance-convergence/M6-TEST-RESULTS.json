@@ -1,0 +1,49 @@
+{
+  "timestamp": "2026-12-10T08:14:03.815987+00:00",
+  "total_tests": 5,
+  "passed": 5,
+  "failed": 0,
+  "pass_rate": 1.0,
+  "results": [
+    {
+      "id": "1.1",
+      "name": "Unchanged Sources \u2192 REUSE",
+      "result": {
+        "pass": true,
+        "message": "Convergence achieved with unchanged sources"
+      }
+    },
+    {
+      "id": "3.1",
+      "name": "Clean Overlay + Clean Tree",
+      "result": {
+        "pass": true,
+        "message": "Clean overlay validated against clean tree"
+      }
+    },
+    {
+      "id": "3.2",
+      "name": "Clean Overlay + Dirty Tree",
+      "result": {
+        "pass": true,
+        "message": "Dirty tree detected with clean overlay"
+      }
+    },
+    {
+      "id": "6.1",
+      "name": "Transition Evidence Complete",
+      "result": {
+        "pass": true,
+        "message": "Transition evidence recorded correctly"
+      }
+    },
+    {
+      "id": "7.1",
+      "name": "Current Without Sources Checked",
+      "result": {
+        "pass": true,
+        "message": "Transition correctly rejected without sources_checked"
+      }
+    }
+  ]
+}

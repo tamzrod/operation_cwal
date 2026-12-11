@@ -1,20 +1,33 @@
-# V2 state — single authority
+# CWAL V2 State
 Version: 2
-Repository: tamzrod/operation_cwal
-Branch: research/icc-semantic-query-engine
-Trusted upstream: origin/research/icc-semantic-query-engine
-Package: ICC-SEMANTIC-QUERY-RESEARCH-001
-Authority / scope: Owner re-arm request 2026-12-09 authorizes R8 controlled integration pilot and R9 final findings after review of reported R7 results. Research-only prototype, disposable checkout and isolated real-repository pilot within tamzrod/operation_cwal research branch; research/icc/semantic-query/ and workflow/v2 records, non-force checkpoint publication on this branch. No main mutation, PR, merge, external repo mutation, production directives, secret access, paid external inference, registered comparative experiment changes or production adoption. Preserve independent verification roles.
-CURRENT: None (package complete)
-Queued objectives: None
+Package ID: ICC-HK-001
 Status: WORK_PACKAGE_READY
-Checkpoint ID: 78
-Failed task attempt count: 0
-Per-task failed attempt counts / attempt IDs: ICC-SQ-R1: 0 (prior recorded count); R2–R6 historical per-task accounting not enumerated in checkpoint 68; reconcile from evidence without inventing attempts; ICC-SQ-R7: 0, R7.1–R7.4 complete at checkpoint 72; ICC-SQ-R8: 0, R8.1–R8.3 complete at checkpoints 74–76; ICC-SQ-R9: 0, R9.1–R9.2 complete at checkpoints 77–78
-Split lineage / dispositions: NONE
-Failure threshold (per task, owner configurable): 3
-Threshold authorization / change reference: DEFAULT
-Maximum split depth: 3
-Autonomous execution: DISARMED. Package ICC-SEMANTIC-QUERY-RESEARCH-001 complete at checkpoint 78. All tasks R1–R9 finished. Final report published at research/icc/semantic-query/R9-FINAL-REPORT.md. No further automatic execution authorized. Owner review required for any production adoption work.
-Prior package: CWAL-PREPR-CORRECTION-001 checkpoint 52 preserved at 17585f0724b2eb349275b5203c030b35f2cee371.
-Suspended research: ICC-P003 paused, 3 historical executions, 0/36 eligible, capacity 0/72; ICC-P004 independent review pending; evidence preserved at 3ef791f3e6086512ef55ea79b831e4426b4907a7. No automatic promotion.
+Execution: DISARMED
+Checkpoint: 9
+Target repository: tamzrod/operation_cwal
+Branch: research/icc-maintenance-convergence
+Trusted upstream: origin/research/icc-maintenance-convergence
+Enrollment baseline: e4f5142ee72ebede7f26dd26e0db5460310bf1dd
+Authority: Owner explicitly requested "initialize housekeeping cwal and arm" on 2026-12-11, following read-only pre-PR findings.
+Scope: consolidate redundant branch-added reports preserving unique evidence; reconcile workflow state/handoff and optional research integration wording in versions/v2/MAP.md; focused final diff and existing regression tests. Commit/push non-force housekeeping checkpoints on this research branch only. No engine changes, new research, architecture, downstream mutation, PR, merge, issue closure or production adoption.
+## CURRENT
+Task: (none — package complete)
+Status: WORK_PACKAGE_READY
+Task record: workflow/v2/tasks/ICC-HK-M3.md
+Next action: Owner review. Separate authorization required for PR submission.
+## Queued objectives
+(none — final task in progress)
+Queue is not execution authority; elaborate and promote one task at a time.
+## Failure accounting
+Package failed attempts: 0 (new package)
+Current task failed attempts: 0
+Attempt IDs/outcomes: none
+Split lineage: none; depth 0
+Threshold: 3; maximum split depth: 3.
+Prior package records retained at enrollment baseline; no retroactive reset of prior counts.
+## Checkpoint
+Handoff: workflow/v2/handoff.md, checkpoint 9.
+Prior package ICC-CONVERGENCE-FIX-001 recorded complete at checkpoint 5; historical records preserved in Git. Reported 7/7 downstream acceptance and 60/60 regressions, not independently rerun during enrollment.
+Checkpoint 7: ICC-HK-M1 complete. Consolidated 34 redundant root reports into single authoritative report (research/icc/maintenance-convergence/ICC-CONVERGENCE-FIX-001-FINAL.md). Preserved unique evidence (60/60 tests, 7/7 acceptance criteria). Updated PILOT-CONSOLIDATION references. Commit e9dce64 pushed to remote.
+Checkpoint 8: ICC-HK-M2 complete. Clarified dispatch integration boundary in MAP.md. Created ICC-HK-M2 task record. Commit a81cd1d pushed to remote.
+Checkpoint 9: ICC-HK-M3 complete. Final diff reviewed, regression tests verified (3/3 fix tests, 4/4 regression tests pass). Package marked WORK_PACKAGE_READY. Autonomous execution disarmed.

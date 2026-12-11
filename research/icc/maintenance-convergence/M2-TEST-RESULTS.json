@@ -1,0 +1,58 @@
+[
+  {
+    "fixture": "A: All Unverified",
+    "path": "/tmp/tmp9_uzz3ui/fixture_a",
+    "validate": {
+      "exit_code": 1,
+      "stdout": "{\n  \"status\": \"invalid\",\n  \"valid\": false,\n  \"issues\": [\n    \"node project: context file not found: context/project.md\",\n    \"node project: baseline must be null or 40-char hex SHA\",\n    \"node backend: context file not found: context/backend.md\",\n    \"node backend: baseline must be null or 40-char hex SHA\",\n    \"missing INDEX.md\"\n  ],\n  \"issue_count\": 5\n}\n",
+      "stderr": ""
+    },
+    "plan": {
+      "exit_code": 0,
+      "stdout": "{\n  \"input_hash\": \"fdda28275e3ea35664e58844d66c2a2cf550e70f789d8257e991db560fe5482a\",\n  \"legacy_detected\": false,\n  \"migration_plan\": null,\n  \"source_changes\": {\n    \"README.md\": \"unchanged\",\n    \"backend/\": \"unchanged\"\n  },\n  \"affected_nodes\": {},\n  \"dependency_deltas\": {},\n  \"worklist\": [],\n  \"summary\": \"No maintenance required. All nodes current.\"\n}\n",
+      "stderr": ""
+    }
+  },
+  {
+    "fixture": "B: Mixed Validity",
+    "path": "/tmp/tmp9_uzz3ui/fixture_b",
+    "validate": {
+      "exit_code": 1,
+      "stdout": "{\n  \"status\": \"invalid\",\n  \"valid\": false,\n  \"issues\": [\n    \"node project: context file not found: context/project.md\",\n    \"node project: baseline must be null or 40-char hex SHA\",\n    \"node backend: context file not found: context/backend.md\",\n    \"node backend: baseline must be null or 40-char hex SHA\",\n    \"missing INDEX.md\"\n  ],\n  \"issue_count\": 5\n}\n",
+      "stderr": ""
+    },
+    "plan": {
+      "exit_code": 0,
+      "stdout": "{\n  \"input_hash\": \"a21f60f5a2525af9f787e1ea9ac80c08ea4b37ce6eb998841ec5fb73140a99c4\",\n  \"legacy_detected\": false,\n  \"migration_plan\": null,\n  \"source_changes\": {\n    \"README.md\": \"unchanged\",\n    \"backend/\": \"unchanged\"\n  },\n  \"affected_nodes\": {},\n  \"dependency_deltas\": {},\n  \"worklist\": [],\n  \"summary\": \"No maintenance required. All nodes current.\"\n}\n",
+      "stderr": ""
+    }
+  },
+  {
+    "fixture": "C: Sources Changed",
+    "path": "/tmp/tmp9_uzz3ui/fixture_c",
+    "validate": {
+      "exit_code": 1,
+      "stdout": "{\n  \"status\": \"invalid\",\n  \"valid\": false,\n  \"issues\": [\n    \"node project: context file not found: context/project.md\",\n    \"node project: baseline must be null or 40-char hex SHA\",\n    \"node backend: context file not found: context/backend.md\",\n    \"node backend: baseline must be null or 40-char hex SHA\",\n    \"missing INDEX.md\"\n  ],\n  \"issue_count\": 5\n}\n",
+      "stderr": ""
+    },
+    "plan": {
+      "exit_code": 0,
+      "stdout": "{\n  \"input_hash\": \"15667138f3a2b292efd23a0140cc80655f0ad46c15122f375891921217dbfc2e\",\n  \"legacy_detected\": false,\n  \"migration_plan\": null,\n  \"source_changes\": {\n    \"README.md\": \"unchanged\",\n    \"backend/\": \"unchanged\"\n  },\n  \"affected_nodes\": {},\n  \"dependency_deltas\": {},\n  \"worklist\": [],\n  \"summary\": \"No maintenance required. All nodes current.\"\n}\n",
+      "stderr": ""
+    }
+  },
+  {
+    "fixture": "D: Invalid Structure",
+    "path": "/tmp/tmp9_uzz3ui/fixture_d",
+    "validate": {
+      "exit_code": 1,
+      "stdout": "{\n  \"status\": \"invalid\",\n  \"valid\": false,\n  \"issues\": [\n    \"node project: context file not found: context/project.md\",\n    \"node project: baseline must be null or 40-char hex SHA\",\n    \"node backend: context file not found: context/backend.md\",\n    \"node backend: baseline must be null or 40-char hex SHA\",\n    \"node backend: parent 'project' does not list 'backend' as child\",\n    \"missing INDEX.md\"\n  ],\n  \"issue_count\": 6\n}\n",
+      "stderr": ""
+    },
+    "plan": {
+      "exit_code": 0,
+      "stdout": "{\n  \"input_hash\": \"e02b9363314b61cf317095867f3680f2d2256873db99e3f2f9ca287155e38f2a\",\n  \"legacy_detected\": false,\n  \"migration_plan\": null,\n  \"source_changes\": {\n    \"README.md\": \"unchanged\",\n    \"backend/\": \"unchanged\"\n  },\n  \"affected_nodes\": {},\n  \"dependency_deltas\": {},\n  \"worklist\": [],\n  \"summary\": \"No maintenance required. All nodes current.\"\n}\n",
+      "stderr": ""
+    }
+  }
+]

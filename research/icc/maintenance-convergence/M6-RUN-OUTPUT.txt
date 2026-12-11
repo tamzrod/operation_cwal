@@ -1,0 +1,32 @@
+M6 Test Harness — Comprehensive Convergence Regression Testing
+======================================================================
+
+Test 1.1: Unchanged Sources → REUSE
+----------------------------------------------------------------------
+✅ PASS: Convergence achieved with unchanged sources
+
+Test 3.1: Clean Overlay + Clean Tree
+----------------------------------------------------------------------
+✅ PASS: Clean overlay validated against clean tree
+
+Test 3.2: Clean Overlay + Dirty Tree
+----------------------------------------------------------------------
+✅ PASS: Dirty tree detected with clean overlay
+
+Test 6.1: Transition Evidence Complete
+----------------------------------------------------------------------
+✅ PASS: Transition evidence recorded correctly
+
+Test 7.1: Current Without Sources Checked
+----------------------------------------------------------------------
+✅ PASS: Transition correctly rejected without sources_checked
+
+======================================================================
+TEST SUMMARY
+======================================================================
+Total tests: 5
+Passed: 5
+Failed: 0
+Pass rate: 100.0%
+
+Results saved to: /home/sysadmin/apps/operation_cwal/research/icc/maintenance-convergence/M6-TEST-RESULTS.json

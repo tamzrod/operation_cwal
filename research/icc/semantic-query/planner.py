@@ -70,29 +70,72 @@ def detect_source_changes(repo_path, manifest):
     """Detect which declared sources have changed since their baseline.
 
     Returns dict of source_path -> change_type:
-        - "modified": tracked file changed (staged or unstaged), or a file
-          within a declared directory source was modified, deleted or renamed
+        - "modified": tracked file changed (committed drift, staged or unstaged),
+          or a file within a declared directory source was modified, deleted or renamed
         - "untracked": new untracked file (the source itself, or any file
           within a declared directory source)
-        - "missing": declared source no longer exists
+        - "missing": declared source no longer exists, or baseline commit unavailable
         - "unchanged": no change detected
 
-    Change detection compares the working tree against HEAD so that both
-    staged and unstaged changes are visible. Directory sources (paths ending
-    in "/") match any changed or untracked path under their prefix, covering
-    added, modified, deleted and renamed files within them.
+    Change detection compares the working tree against each node's recorded
+    baseline commit to detect committed drift, plus staged/unstaged changes
+    and untracked files. Directory sources (paths ending in "/") match any
+    changed or untracked path under their prefix. Missing or invalid baselines
+    prevent unsafe REUSE by treating all sources as missing.
     """
     changes = {}
 
-    # All tracked-file changes vs HEAD (staged + unstaged); renames expanded
+    # Get all working tree changes (staged + unstaged vs HEAD)
     diff_output = git(repo_path, "diff", "--name-only", "--no-renames", "HEAD")
     untracked_output = git(repo_path, "ls-files", "--others", "--exclude-standard")
 
     changed_files = set(diff_output.splitlines()) if diff_output else set()
     untracked_files = set(untracked_output.splitlines()) if untracked_output else set()
 
-    # Check each node's sources
+    # Check each node's sources against its baseline
     for node in manifest.get("nodes", []):
+        state = node.get("state", {})
+        baseline = state.get("baseline")
+
+        # If no baseline recorded, fall back to HEAD comparison only
+        if not baseline:
+            for src in node.get("sources", []):
+                src_path = repo_path / src
+
+                if not src_path.exists():
+                    changes[src] = "missing"
+                elif src.endswith("/"):
+                    # Directory source: any changed/untracked path under the prefix
+                    if any(p.startswith(src) for p in changed_files):
+                        changes[src] = "modified"
+                    elif any(p.startswith(src) for p in untracked_files):
+                        changes[src] = "untracked"
+                    else:
+                        changes[src] = "unchanged"
+                elif src in untracked_files:
+                    changes[src] = "untracked"
+                elif src in changed_files:
+                    changes[src] = "modified"
+                else:
+                    changes[src] = "unchanged"
+            continue
+
+        # Verify baseline commit exists
+        verify_result = git(repo_path, "rev-parse", "--verify", f"{baseline}^{{commit}}")
+        if not verify_result:
+            # Baseline doesn't exist - conservative: treat as missing to prevent unsafe REUSE
+            for src in node.get("sources", []):
+                changes[src] = "missing"
+            continue
+
+        # Get committed changes between baseline and HEAD (committed drift)
+        committed_diff = git(repo_path, "diff", "--name-only", "--no-renames",
+                             f"{baseline}..HEAD")
+        committed_changed = set(committed_diff.splitlines()) if committed_diff else set()
+
+        # Combine committed drift with working tree changes
+        all_changed_files = changed_files | committed_changed
+
         for src in node.get("sources", []):
             src_path = repo_path / src
 
@@ -100,7 +143,7 @@ def detect_source_changes(repo_path, manifest):
                 changes[src] = "missing"
             elif src.endswith("/"):
                 # Directory source: any changed/untracked path under the prefix
-                if any(p.startswith(src) for p in changed_files):
+                if any(p.startswith(src) for p in all_changed_files):
                     changes[src] = "modified"
                 elif any(p.startswith(src) for p in untracked_files):
                     changes[src] = "untracked"
@@ -108,7 +151,7 @@ def detect_source_changes(repo_path, manifest):
                     changes[src] = "unchanged"
             elif src in untracked_files:
                 changes[src] = "untracked"
-            elif src in changed_files:
+            elif src in all_changed_files:
                 changes[src] = "modified"
             else:
                 changes[src] = "unchanged"

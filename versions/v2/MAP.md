@@ -30,7 +30,7 @@ Re-read changed nodes, verify against sources, then update validity and validate
 
 ## Explicit dispatch invocation
 
-The dispatch orchestrator provides deterministic convergence enforcement for ICC maintenance. When BLACK SHEEP WALL is invoked, execute:
+The dispatch orchestrator is an optional research integration for ICC maintenance, not a prerequisite for CWAL V2. For a bare BLACK SHEEP WALL command, when a compatible research engine is installed and supports the dispatch command, execute:
 
 ```bash
 python3 research/icc/semantic-query/integration.py <repo-path> dispatch --json
@@ -45,5 +45,7 @@ result = integration.dispatch()
 ```
 
 Process returned operations. Do not repeat equivalent status checks. Terminate maintenance immediately when dispatch confirms safe REUSE. Return an explicit blocker if no meaningful progress is possible.
+
+If the research engine is absent or incompatible, follow the existing mandatory maintenance and verification rules above using targeted source inspection. Do not install or migrate the engine implicitly, treat its absence as proof of REUSE, or bypass verification requirements. If a required comparison or source is unavailable, report BLOCKED. BLACK SHEEP WALL --status remains strictly read-only.
 
 **Boundary:** The dispatch orchestrator enforces deterministic convergence (no false convergence when verification requirements remain pending). Semantic verification of node content remains the responsibility of the LLM or human reviewer. Dispatch prevents premature completion claims but does not certify semantic truth.

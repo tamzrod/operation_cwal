@@ -70,15 +70,22 @@ def detect_source_changes(repo_path, manifest):
     """Detect which declared sources have changed since their baseline.
 
     Returns dict of source_path -> change_type:
-        - "modified": tracked file changed
-        - "untracked": new untracked file
+        - "modified": tracked file changed (staged or unstaged), or a file
+          within a declared directory source was modified, deleted or renamed
+        - "untracked": new untracked file (the source itself, or any file
+          within a declared directory source)
         - "missing": declared source no longer exists
         - "unchanged": no change detected
+
+    Change detection compares the working tree against HEAD so that both
+    staged and unstaged changes are visible. Directory sources (paths ending
+    in "/") match any changed or untracked path under their prefix, covering
+    added, modified, deleted and renamed files within them.
     """
     changes = {}
 
-    # Get all changed and untracked files
-    diff_output = git(repo_path, "diff", "--name-only", "--no-renames")
+    # All tracked-file changes vs HEAD (staged + unstaged); renames expanded
+    diff_output = git(repo_path, "diff", "--name-only", "--no-renames", "HEAD")
     untracked_output = git(repo_path, "ls-files", "--others", "--exclude-standard")
 
     changed_files = set(diff_output.splitlines()) if diff_output else set()
@@ -91,6 +98,14 @@ def detect_source_changes(repo_path, manifest):
 
             if not src_path.exists():
                 changes[src] = "missing"
+            elif src.endswith("/"):
+                # Directory source: any changed/untracked path under the prefix
+                if any(p.startswith(src) for p in changed_files):
+                    changes[src] = "modified"
+                elif any(p.startswith(src) for p in untracked_files):
+                    changes[src] = "untracked"
+                else:
+                    changes[src] = "unchanged"
             elif src in untracked_files:
                 changes[src] = "untracked"
             elif src in changed_files:

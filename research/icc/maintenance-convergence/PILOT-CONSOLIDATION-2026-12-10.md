@@ -322,3 +322,63 @@ When dispatch returns `converged=false` with verification requirements:
 **Package:** ICC-CONVERGENCE-FIX-001  
 **Issue:** #3  
 **Status:** ✅ Ready for PR
+---
+
+# Addendum — 2026-12-11: BigMoe REUSE Result and Planner Defect Follow-up (Issue #3)
+
+**Package:** ICC-CONVERGENCE-FIX-001 (follow-up)  
+**Date:** 2026-12-11  
+**Branch:** research/icc-maintenance-convergence  
+**Status:** ✅ BigMoe REUSE validated; planner defects reproduced, corrected, regression-tested
+
+## BigMoe Successful REUSE Result
+
+BigMoe completed a BLACK SHEEP WALL (V2) maintenance run against the Telegraf Toolkit downstream checkout (branch `phase-5/corrective-integration`, HEAD `961079d`):
+
+| Metric | Value |
+|--------|-------|
+| Mode | REUSE (natural termination) |
+| Duration | 6m 4s |
+| Throughput | 25.7 tok/s |
+| ICC writes | Zero |
+
+**Independent checks confirmed:**
+- 14/14 nodes `current`
+- 51/51 source fingerprints matched (git blob/tree hashes recomputed from the working tree)
+- Structural validation PASS
+- No relevant material source delta (dirty overlay outside all declared sources)
+- Dispatch `converged=true`, zero operations executed
+
+This adds a second successful REUSE demonstration to the pilot record (after the Fresh Big Pickle session REUSE, 2m 10s, 2026-12-10). The model/provider-dependent non-termination limitation documented above did not recur in this run.
+
+## Follow-up Finding: Planner Source-Change Detection Defects
+
+The REUSE run reported two suspected defects in `planner.py::detect_source_changes`:
+
+1. **Staged changes invisible:** detection used a worktree-vs-index diff (`git diff --name-only`), missing changes that are staged but not committed.
+2. **Directory sources blind:** declared directory sources (e.g., `backend/internal/`) were compared by exact path match, so added, modified, deleted or renamed files within them were never flagged.
+
+### Reproduction (disposable fixtures)
+
+Both defects reproduced: 6 of 7 fixture scenarios deviated from expected behavior — staged file-source modification, staged new file inside a directory source, unstaged modification inside a directory source, untracked file inside a directory source, deletion inside a directory source, and staged rename. The control scenario (unrelated overlay only) behaved correctly both before and after.
+
+Dispatch-level contrast on a directory-source fixture: pre-fix dispatch surfaced only the exact-match file source and silently missed the directory source; post-fix both nodes surface with verification actions.
+
+### Correction
+
+`detect_source_changes` now:
+- Compares the working tree against HEAD (`git diff --name-only --no-renames HEAD`), making staged and unstaged changes visible.
+- Matches directory sources (paths ending in `/`) by prefix, covering added, modified, deleted and renamed files within them.
+
+Change-type semantics preserved: `missing` / `modified` / `untracked` / `unchanged`. Deletion or rename of a file within a directory source is reported as `modified` (directory content changed against baseline). No other module changed; `dispatch.py` consumes the same plan interface.
+
+### Regression Tests
+
+Six regression cases added to `test_planner.py` (P7–P12): staged file-source change, directory-source modification/addition/deletion/rename, and unrelated-overlay REUSE preservation. Full suite: **60/60 pass** (planner 12/12, validator 8/8, edge cases 10/10, query 11/11, renderer 12/12, profiler 7/7). Existing P1–P6 safeguards unchanged and passing.
+
+### REUSE Preservation Verified
+
+- Fixture control (P12): staged + unstaged + untracked changes outside declared sources → empty worklist.
+- Real downstream repo with dirty overlay: fixed planner reports "No maintenance required" — no false positives.
+
+**Scope:** limited to the two reported defects. No merge, no issue closure.

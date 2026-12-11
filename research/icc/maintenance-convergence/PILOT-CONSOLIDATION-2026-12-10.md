@@ -309,11 +309,10 @@ When dispatch returns `converged=false` with verification requirements:
 
 ### Files Preserved
 
-1. `COMPLETION-REPORT.md` — Original completion report
-2. `ISSUE3-CORRECTION-VERIFICATION.md` — Detailed verification report
-3. `test_issue3_fix.py` — Primary verification tests
-4. `test_issue3_regression.py` — Regression test suite
-5. All existing research evidence and documentation
+1. `research/icc/maintenance-convergence/ICC-CONVERGENCE-FIX-001-FINAL.md` — Authoritative final report for ICC-CONVERGENCE-FIX-001 package
+2. `test_issue3_fix.py` — Primary verification tests
+3. `test_issue3_regression.py` — Regression test suite
+4. All existing research evidence and documentation
 
 ---
 

@@ -1,26 +1,16 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 30
+Checkpoint: 31
 Date: 2026-12-12
 
 Owner authorized runtime-first roadmap, ARMED_AUTONOMOUS. Active: planning/V3-RUNTIME-FIRST-ROADMAP.md. CP26 preserved at 589a05ae34b7721c90e912f6d7d2a8518b3da8a0; RL-P1 suspended, zero eligible trials, independent fixture/evaluator review retained for R6. Findings: research/v3/learning/CP27-RUNTIME-FINDINGS.md.
 
-**CP30 Progress:**
-- Historical research artifacts preserved in Git for provenance (P1 trial logs, M4 summary, status report)
-- R1 implementation verified with all tests passing (61.9% coverage)
-- CP26 blocked regression test confirmed working
-- R1 task marked complete with all acceptance criteria met
-- R2 promoted per roadmap
-- R2 API discovery complete — documented OpenCode v2.2.5 capabilities
-- R2 adapter implementation complete — integrated with R1 controller
-- R2 task marked complete with all acceptance criteria met
-- R3 promoted per roadmap
-- R3 watchdog implementation complete — cycle detection, no-progress detection, negative controls
-- R3 task marked complete with all acceptance criteria met
-- R4 promoted per roadmap
-- R4 context budget enforcement implementation complete — session-attributed occupancy tracking, warning thresholds, safe checkpoint/reset, bounded retries
-- R2/R3 defects reconciled per owner directive — verified native APIs, managed session restrictions, correct JSON parsing, proper test expectations
-- R5 promoted per roadmap
+**CP31 Progress:**
+- R5 atomic checkpoint implementation complete — AtomicCheckpoint with coherent state/task/handoff, remote SHA verification, progress deduplication, crash recovery, single writer enforcement, context budget awareness
+- All R5 tests passing (65.4% coverage)
+- R5 task marked complete with all acceptance criteria met
+- R5 commit 1985cf9 pushed to origin/v3-preparation
+- R6 promoted per roadmap — requires independent review of CP25 evaluator and CP26 fixture before resuming controlled methodology training (role/safety gate)
 
 **R1 Implementation (complete):**
 - runtime/v3/state.go: State and Authority enums, transition table, PackageState
@@ -55,6 +45,19 @@ Owner authorized runtime-first roadmap, ARMED_AUTONOMOUS. Active: planning/V3-RU
 - Safe checkpoint and reset mechanisms
 - RetryManager with bounded retry mechanisms
 
+**R5 Implementation (complete):**
+- runtime/v3/atomic_checkpoint.go: AtomicCheckpoint, ProgressDeduplicator, CrashRecovery implementations
+- runtime/v3/atomic_checkpoint_test.go: Comprehensive test suite covering all checkpoint capabilities
+- Coherent state/task/handoff bundling in single commit
+- Remote SHA verification after publication
+- Hash-based progress deduplication preventing redundant publications
+- Crash recovery with bounded retry mechanisms and recovery logging
+- Single writer enforcement for checkpoint operations
+- Context budget awareness (20K target)
+- Git integration without force pushes
+- Dirty artifact detection and preservation
+- Test coverage: 65.4% (all tests passing)
+
 **R2/R3 Defect Reconciliation:**
 - research/v3/runtime/r2-r3-defect-reconciliation.md: Complete defect analysis and reconciliation
 - Verified native OpenCode v2.2.5 APIs for active session detection and interrupts
@@ -68,4 +71,4 @@ Owner authorized runtime-first roadmap, ARMED_AUTONOMOUS. Active: planning/V3-RU
 - research/v3/runtime/r2-r3-defect-reconciliation.md: Defect reconciliation evidence
 - All tests passing in runtime/v3/ with correct expectations
 
-**CURRENT V3-P001-R5:** R5 promoted. Next action: implement atomic checkpoint system with coherent state/task/handoff in single commit, remote SHA verification, progress deduplication, dirty artifact preservation, no-force constraints, and crash/replay testing. Integrate with R1 controller, R2 adapter, R3 watchdog, and R4 budget enforcer. No agent-launched model sessions, no service restart, no unrelated interruption. One writer, 20K context target, owner-managed fresh boundaries. Publish coherent significant progress atomically and verify remote once; continue armed within gates. Resume with operation cwal.
+**CURRENT V3-P001-R6:** R6 promoted. Next action: Resume controlled methodology training requires independent review of CP25 evaluator and CP26 fixture before resuming — this is a role/safety gate that cannot be bypassed. No autonomous model child launches, no service restart, no unrelated interruption. One writer, 20K context target, owner-managed fresh boundaries. Publish coherent significant progress atomically and verify remote once; continue armed within gates. Resume with operation cwal.

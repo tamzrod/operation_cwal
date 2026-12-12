@@ -15,7 +15,7 @@ Task: V3-P001-M2B (CWAL Behavioral Baseline)
 Status: TASK_IN_PROGRESS
 Task record: workflow/v2/tasks/V3-P001-M2B.md
 Amendment: V3-P001-AMENDMENT-001 (recursive self-learning focus)
-Next action: Execute Challenge 1 (Add priority job type) using CWAL in fresh session. Measure all seven research dimensions with observed facts. Record task decomposition, context consumption, file reads, redundant operations, ICC updates, navigation efficiency, relationship discovery and handoff effectiveness.
+Next action: Execute Challenge 2 (Cross-module interface change) using CWAL in fresh session. Measure all seven research dimensions with observed facts. Record task decomposition, context consumption, file reads, redundant operations, ICC updates, navigation efficiency, relationship discovery and handoff effectiveness for interface refactoring challenge.
 ## Queued objectives
 - V3-P001-M3: Local supervisor (external controller with durable journal)
 - V3-P001-M4: Recursive recovery (inject failures, verify recovery)

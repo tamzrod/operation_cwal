@@ -1,61 +1,52 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 10
+Checkpoint: 11
 Date: 2026-12-12
 
-## Checkpoint 10 — V3-P001 Initialized
+## Checkpoint 11 — V3-P001-M0 Complete
 
-**Task:** Initialize Operation CWAL V3 preparation package.
+**Task:** Baseline and inventory for V3 preparation.
 
 **Completed Actions:**
-1. Read and analyzed planning/V3-PREPARATION-ROADMAP.md
-2. Created task records V3-P001-M0 through V3-P001-M7 from roadmap milestones
-3. Updated state to TASK_IN_PROGRESS with ARMED_AUTONOMOUS execution
-4. Set current task to V3-P001-M0 (Baseline and inventory)
-5. Preserved all historical evidence from ICC-HK-001 package
+1. Pinned CWAL revision: HEAD 42b65c0 on v3-preparation branch
+2. Documented local harness/model/config (OpenCode, BigMoe model, 20K context target)
+3. Catalogued existing tests: 7/7 passing (test_issue3_fix.py: 3/3, test_issue3_regression.py: 4/4)
+4. Verified active package state: V3-P001 current, no unfinished packages detected
+5. Documented API capabilities: session management limitations identified, supervisor requirements clear
+6. Preserved all historical evidence from ICC-HK-001 and prior packages
+7. Created comprehensive baseline inventory report: research/v3/m0-baseline-inventory.md
 
-**Package Structure:**
-- V3-P001-M0: Baseline and inventory (CURRENT)
-- V3-P001-M1: Select and build fixture
-- V3-P001-M2: V2 baseline
-- V3-P001-M3: Local supervisor
-- V3-P001-M4: Recursive recovery
-- V3-P001-M5: Evidence-driven CWAL repair
-- V3-P001-M6: Comparative replay
-- V3-P001-M7: V3 readiness
+**Key Findings:**
+- **Framework:** V2 (default), clean working tree
+- **Tests:** All existing regression tests passing
+- **Historical Packages:** All complete, evidence preserved in Git and archive
+- **API Limitations:** No automatic session spawning, no native stall detection, no automatic checkpoint/resume
+- **Supervisor Requirements:** External process control, durable journal, stall detection, checkpoint/resume, worktree isolation needed
 
-**Authority and Scope:**
-Owner explicitly authorized execution of V3-P001 and publication to v3-preparation branch within roadmap's defined scope on 2026-12-12.
-
-**Constraints:**
-- Use current CWAL V2 framework to develop and test V3
-- One active writing session at a time
-- 20K context budget per microtask
-- Preserve verified progress across fresh sessions
-- Commit and push every verified significant progress event to v3-preparation
-- Verify remote SHA after each push
-- Do not modify main, create PR, or merge
-- Implement actual session-control automation (not simulated)
+**M0 Acceptance Criteria:** ✅ All 6 criteria met
 
 **Next Action:**
-Execute V3-P001-M0: Baseline and inventory
-- Pin CWAL revision (current HEAD on v3-preparation)
-- Document local harness/model/config
-- Catalogue existing tests and run them
-- Verify active package state (ICC-HK-001 complete)
-- Document API capabilities for session management
-- Preserve any unfinished packages from prior work
+Execute V3-P001-M1: Select and build fixture
+- Compare candidate fixture projects against criteria (deterministic, offline, bounded runtime, no credentials, resettable)
+- Select Go CLI job queue with persistence, validation and restart recovery
+- Implement in research/v3/fixtures/
+- Freeze acceptance tests and fixture revision before any CWAL runs
 
-## Historical Package Reference
+## Package Status
+
+**Status:** TASK_IN_PROGRESS  
+**Execution:** ARMED_AUTONOMOUS  
+**Current Task:** V3-P001-M1 (Select and build fixture)  
+**Next Checkpoint:** 12 (after M1 completion)
+
+## Historical Reference
 
 **ICC-HK-001 (Completed at Checkpoint 9):**
-- Status: WORK_PACKAGE_READY
-- All evidence preserved in Git history and archive
-- Authoritative reports accessible in research/icc/maintenance-convergence/
-- No further action required; historical reference only
+- All evidence preserved and accessible
+- No further action required
 
 ## Conclusion
 
-V3-P001 package initialized successfully. Execution armed autonomously. Current task is baseline inventory (M0). Ready to proceed with recursive autonomous improvement of Operation CWAL through controlled dummy project execution.
+Baseline inventory complete. All acceptance criteria met. Ready to proceed with fixture selection and implementation for recursive autonomous improvement testing.
 
 **Next routine prompt:** `operation cwal`

@@ -1,0 +1,123 @@
+package v3
+
+import (
+	"fmt"
+)
+
+// Controller orchestrates the deterministic state machine for V3-P001 package lifecycle.
+type Controller struct {
+	state        *PackageState
+	singleWriter *SingleWriter
+	budget       *ContextBudget
+}
+
+// NewController creates a new controller with the given package ID.
+func NewController(packageID string) *Controller {
+	return &Controller{
+		state:        NewPackageState(packageID),
+		singleWriter: NewSingleWriter(),
+		budget:       NewContextBudget(),
+	}
+}
+
+// SetAuthority sets the authority level for the controller.
+// This should be called after reconciliation to establish the authority context.
+func (c *Controller) SetAuthority(auth Authority) {
+	c.state.Authority = auth
+}
+
+// State returns the current package state.
+func (c *Controller) State() *PackageState {
+	return c.state
+}
+
+// Budget returns the context budget configuration.
+func (c *Controller) Budget() *ContextBudget {
+	return c.budget
+}
+
+// Reconcile transitions to RECONCILE state.
+func (c *Controller) Reconcile() error {
+	return c.state.Transition(StateReconcile)
+}
+
+// LoadCurrent transitions to LOAD_CURRENT state and loads the current task.
+func (c *Controller) LoadCurrent(taskID string) error {
+	if err := c.state.Transition(StateLoadCurrent); err != nil {
+		return err
+	}
+	c.state.CurrentTask = taskID
+	return nil
+}
+
+// CheckAuthority transitions to CHECK_AUTHORITY state and validates authority.
+// Returns an error if authority is insufficient or unknown (fail closed).
+func (c *Controller) CheckAuthority(auth Authority) error {
+	if err := c.state.Transition(StateCheckAuthority); err != nil {
+		return err
+	}
+
+	c.state.Authority = auth
+
+	// Fail closed on unknown authority
+	if auth == AuthorityUnknown {
+		return fmt.Errorf("authority unknown, cannot proceed (fail closed)")
+	}
+
+	// Check if we can transition to EXECUTE_MICROTASK
+	if !c.state.CanTransition(StateExecuteMicrotask) {
+		return c.state.Block(fmt.Sprintf("insufficient authority: %s", auth))
+	}
+
+	return nil
+}
+
+// ExecuteMicrotask transitions to EXECUTE_MICROTASK state.
+// Returns an error if context budget is exceeded or telemetry unknown (fail closed).
+func (c *Controller) ExecuteMicrotask() error {
+	// Check context budget before execution
+	if err := c.budget.CanExecute(); err != nil {
+		return fmt.Errorf("cannot execute microtask: %w", err)
+	}
+
+	return c.state.Transition(StateExecuteMicrotask)
+}
+
+// Verify transitions to VERIFY state.
+func (c *Controller) Verify() error {
+	return c.state.Transition(StateVerify)
+}
+
+// CheckpointPublish transitions to CHECKPOINT_PUBLISH state and increments checkpoint.
+func (c *Controller) CheckpointPublish() error {
+	if err := c.state.Transition(StateCheckpointPublish); err != nil {
+		return err
+	}
+	c.state.Checkpoint++
+	return nil
+}
+
+// ResetContinue transitions to RESET_CONTINUE state.
+func (c *Controller) ResetContinue() error {
+	return c.state.Transition(StateResetContinue)
+}
+
+// Block blocks the package with a reason.
+func (c *Controller) Block(reason string) error {
+	return c.state.Block(reason)
+}
+
+// Unblock unblocks the package (requires owner authority).
+func (c *Controller) Unblock() error {
+	return c.state.Unblock()
+}
+
+// AcquireWriter attempts to acquire the single writer lock.
+func (c *Controller) AcquireWriter(writerID string) error {
+	return c.singleWriter.Acquire(writerID)
+}
+
+// ReleaseWriter releases the single writer lock.
+func (c *Controller) ReleaseWriter(writerID string) error {
+	return c.singleWriter.Release(writerID)
+}

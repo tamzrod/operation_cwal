@@ -2,6 +2,7 @@ package v3
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -263,19 +264,30 @@ func TestInterrupterWithFakeRunner(t *testing.T) {
 	
 	// Test 1: Managed session interruption succeeds with confirmed API acknowledgement
 	t.Run("ManagedSessionInterruptionSucceeds", func(t *testing.T) {
-		// For this test, we'll verify the adapter's interrupt mechanism is called
-		// The actual command execution would be mocked in a real implementation
+		fakeRunner := NewFakeCommandRunner()
+		adapter.SetCommandRunner(fakeRunner)
+		
+		// Configure successful interrupt response
+		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", testSessionID)
+		fakeRunner.AddCommandOutput(interruptCmd, `{"interrupted":true}`)
+		
+		// Configure active sessions to show session is no longer active after interrupt
+		activeSessionsCmd := "opencode api GET /api/session/active"
+		fakeRunner.AddCommandOutput(activeSessionsCmd, `{"data":{}}`)
 		
 		err := interrupter.InterruptSession(testSessionID)
 		
-		// In test environment without actual API, we expect an error from the command execution
-		// but NOT the "not explicitly managed" error
-		if err != nil && err.Error() == fmt.Sprintf("session %s is not explicitly managed, cannot interrupt", testSessionID) {
-			t.Error("Expected managed session to pass restriction check")
+		if err != nil {
+			t.Errorf("Expected successful interruption for managed session, got: %v", err)
 		}
 		
-		// Log the result for verification
-		t.Logf("Managed session interrupt result: %v", err)
+		// Verify the correct commands were executed
+		commands := fakeRunner.GetCommands()
+		if len(commands) < 2 {
+			t.Errorf("Expected at least 2 commands (interrupt + active check), got %d", len(commands))
+		}
+		
+		t.Logf("Managed session interruption succeeded with acknowledgement validation")
 	})
 	
 	// Test 2: Unmanaged session interruption is rejected
@@ -293,16 +305,22 @@ func TestInterrupterWithFakeRunner(t *testing.T) {
 		t.Logf("Unmanaged session correctly rejected: %v", err)
 	})
 	
-	// Test 3: Failed interruption is reported as failure
+	// Test 3: Failed interruption is reported as failure (command execution fails)
 	t.Run("FailedInterruptionReportedAsFailure", func(t *testing.T) {
 		failedSessionID := "failed-interrupt-session"
 		
 		// Add as managed so it passes the restriction check
 		adapter.AddManagedSession(failedSessionID)
 		
+		fakeRunner := NewFakeCommandRunner()
+		adapter.SetCommandRunner(fakeRunner)
+		
+		// Configure interrupt command to fail
+		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", failedSessionID)
+		fakeRunner.AddCommandError(interruptCmd, fmt.Errorf("command execution failed"))
+		
 		err := interrupter.InterruptSession(failedSessionID)
 		
-		// In test environment, the command will fail (no actual API), which is expected
 		if err == nil {
 			t.Error("Expected error when interruption fails")
 		} else if err.Error() == fmt.Sprintf("session %s is not explicitly managed, cannot interrupt", failedSessionID) {
@@ -310,5 +328,78 @@ func TestInterrupterWithFakeRunner(t *testing.T) {
 		}
 		
 		t.Logf("Failed interruption correctly reported: %v", err)
+	})
+	
+	// Test 4: Invalid acknowledgement response (interrupted:false) is rejected
+	t.Run("InvalidAcknowledgementRejected", func(t *testing.T) {
+		invalidAckSessionID := "invalid-ack-session"
+		adapter.AddManagedSession(invalidAckSessionID)
+		
+		fakeRunner := NewFakeCommandRunner()
+		adapter.SetCommandRunner(fakeRunner)
+		
+		// Configure interrupt response with interrupted:false
+		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", invalidAckSessionID)
+		fakeRunner.AddCommandOutput(interruptCmd, `{"interrupted":false}`)
+		
+		err := interrupter.InterruptSession(invalidAckSessionID)
+		
+		if err == nil {
+			t.Error("Expected error when acknowledgement is false")
+		} else if !strings.Contains(err.Error(), "interrupt acknowledgement rejected") {
+			t.Errorf("Expected acknowledgement rejection error, got: %v", err)
+		}
+		
+		t.Logf("Invalid acknowledgement correctly rejected: %v", err)
+	})
+	
+	// Test 5: Malformed acknowledgement response is rejected
+	t.Run("MalformedAcknowledgementRejected", func(t *testing.T) {
+		malformedAckSessionID := "malformed-ack-session"
+		adapter.AddManagedSession(malformedAckSessionID)
+		
+		fakeRunner := NewFakeCommandRunner()
+		adapter.SetCommandRunner(fakeRunner)
+		
+		// Configure interrupt response with malformed JSON
+		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", malformedAckSessionID)
+		fakeRunner.AddCommandOutput(interruptCmd, `{"interrupted":`)
+		
+		err := interrupter.InterruptSession(malformedAckSessionID)
+		
+		if err == nil {
+			t.Error("Expected error when acknowledgement is malformed")
+		} else if !strings.Contains(err.Error(), "failed to parse interrupt acknowledgement") {
+			t.Errorf("Expected parse error, got: %v", err)
+		}
+		
+		t.Logf("Malformed acknowledgement correctly rejected: %v", err)
+	})
+	
+	// Test 6: Session still active after interrupt is reported as failure
+	t.Run("SessionStillActiveAfterInterrupt", func(t *testing.T) {
+		stillActiveSessionID := "still-active-session"
+		adapter.AddManagedSession(stillActiveSessionID)
+		
+		fakeRunner := NewFakeCommandRunner()
+		adapter.SetCommandRunner(fakeRunner)
+		
+		// Configure successful interrupt response
+		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", stillActiveSessionID)
+		fakeRunner.AddCommandOutput(interruptCmd, `{"interrupted":true}`)
+		
+		// Configure active sessions to show session is STILL active (verification fails)
+		activeSessionsCmd := "opencode api GET /api/session/active"
+		fakeRunner.AddCommandOutput(activeSessionsCmd, fmt.Sprintf(`{"data":{"%s":{"type":"running"}}}`, stillActiveSessionID))
+		
+		err := interrupter.InterruptSession(stillActiveSessionID)
+		
+		if err == nil {
+			t.Error("Expected error when session is still active after interrupt")
+		} else if !strings.Contains(err.Error(), "still active after interrupt acknowledgement") {
+			t.Errorf("Expected verification failure error, got: %v", err)
+		}
+		
+		t.Logf("Session still active correctly reported as failure: %v", err)
 	})
 }

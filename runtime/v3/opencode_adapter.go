@@ -8,11 +8,17 @@ import (
 	"time"
 )
 
+// CommandRunner is the interface for executing commands (for testing).
+type CommandRunner interface {
+	Run(command string) (string, error)
+}
+
 // OpenCodeAdapter provides integration with OpenCode v2.2.5 API.
 type OpenCodeAdapter struct {
 	serviceURL     string
 	controller     *Controller
 	managedSessions map[string]bool // Explicitly managed session IDs
+	commandRunner   CommandRunner  // Injected command runner for testing
 }
 
 // SessionInfo represents session telemetry from OpenCode export.
@@ -92,7 +98,30 @@ func NewOpenCodeAdapter(controller *Controller) *OpenCodeAdapter {
 		controller:      controller,
 		serviceURL:      "", // Will be discovered via service status
 		managedSessions: make(map[string]bool),
+		commandRunner:   nil, // Use real exec.Command by default
 	}
+}
+
+// SetCommandRunner injects a command runner for testing.
+func (a *OpenCodeAdapter) SetCommandRunner(runner CommandRunner) {
+	a.commandRunner = runner
+}
+
+// runCommand executes a command using the injected runner or real exec.
+func (a *OpenCodeAdapter) runCommand(args ...string) (string, error) {
+	if a.commandRunner != nil {
+		// Use injected runner for testing
+		cmdStr := strings.Join(append([]string{"opencode"}, args...), " ")
+		return a.commandRunner.Run(cmdStr)
+	}
+	
+	// Use real command execution
+	cmd := exec.Command("opencode", args...)
+	output, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return string(output), nil
 }
 
 // DiscoverService discovers the OpenCode background service URL.
@@ -135,14 +164,13 @@ func (a *OpenCodeAdapter) IsManagedSession(sessionID string) bool {
 // GetActiveSessions returns the list of currently active sessions from the API.
 // This is the authoritative source of current session activity.
 func (a *OpenCodeAdapter) GetActiveSessions() ([]string, error) {
-	cmd := exec.Command("opencode", "api", "GET", "/api/session/active")
-	output, err := cmd.Output()
+	output, err := a.runCommand("api", "GET", "/api/session/active")
 	if err != nil {
 		return nil, fmt.Errorf("failed to get active sessions: %w", err)
 	}
 
 	var response ActiveSessionsResponse
-	if err := json.Unmarshal(output, &response); err != nil {
+	if err := json.Unmarshal([]byte(output), &response); err != nil {
 		return nil, fmt.Errorf("failed to parse active sessions response: %w", err)
 	}
 
@@ -344,10 +372,44 @@ func (a *OpenCodeAdapter) InterruptSession(sessionID string) error {
 	}
 
 	// Use the verified native API endpoint
-	cmd := exec.Command("opencode", "api", "POST", fmt.Sprintf("/api/session/%s/interrupt", sessionID))
-	_, err := cmd.Output()
+	output, err := a.runCommand("api", "POST", fmt.Sprintf("/api/session/%s/interrupt", sessionID))
 	if err != nil {
 		return fmt.Errorf("failed to interrupt session %s: %w", sessionID, err)
+	}
+
+	// Validate the actual API response {"interrupted":true}
+	var ack struct {
+		Interrupted bool `json:"interrupted"`
+	}
+	if err := json.Unmarshal([]byte(output), &ack); err != nil {
+		return fmt.Errorf("failed to parse interrupt acknowledgement for session %s: %w", sessionID, err)
+	}
+
+	if !ack.Interrupted {
+		return fmt.Errorf("interrupt acknowledgement rejected for session %s: interrupted field is false or missing", sessionID)
+	}
+
+	// After successful acknowledgement, verify through the authoritative active-session API
+	// that the managed session is no longer active, using bounded verification
+	maxAttempts := 3
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		isActive, err := a.IsSessionActive(sessionID)
+		if err != nil {
+			return fmt.Errorf("failed to verify session %s is inactive after interrupt: %w", sessionID, err)
+		}
+
+		if !isActive {
+			// Session successfully interrupted and no longer active
+			return nil
+		}
+
+		// If still active on the last attempt, report failure
+		if attempt == maxAttempts-1 {
+			return fmt.Errorf("session %s still active after interrupt acknowledgement (verified %d times)", sessionID, maxAttempts)
+		}
+
+		// Brief pause before retry (bounded verification)
+		time.Sleep(100 * time.Millisecond)
 	}
 
 	return nil

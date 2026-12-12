@@ -1,74 +1,53 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 15
+Checkpoint: 16
 Date: 2026-12-12
 
-## Checkpoint 15 — V3-P001-M3 Complete
+## Checkpoint 16 — M2 Baseline Validity Audit Complete
 
-**Task:** Implement local supervisor with recursive self-learning focus.
+**Task:** Audit M2 baseline validity before proceeding further.
 
-**Completed Actions:**
-1. Designed supervisor architecture with six core components
-2. Implemented durable journal with replay capability
-3. Created session management system
-4. Built mock harness for testing without OpenCode dependency
-5. Implemented stall detection logic
-6. Created recovery mechanism with checkpoint verification
-7. Wrote comprehensive test suite (17 tests, all passing)
-8. Documented complete architecture and usage
+**Critical Finding:**
+The existing M2 baseline measures **dummy application build and test performance**, not Operation CWAL's engineering methodology performance. The baseline is valid as fixture benchmark evidence but **invalid as a baseline for CWAL learning effectiveness**.
 
-**Implementation Details:**
-- **supervisor.py:** Main controller with journal, session management, monitoring
-- **mock_harness.py:** Mock OpenCode for testing
-- **test_supervisor.py:** Comprehensive test suite
-- **README.md:** Complete documentation
-- **M3-implementation-plan.md:** Detailed architecture plan
+**What M2 Actually Measured:**
+- Three runs of Go CLI job queue fixture
+- Test pass rate: 100% (all runs)
+- Elapsed time: mean 0.178s (±0.045s variance)
+- Coverage: 60.7% (consistent)
 
-**Key Features:**
-- Durable journal with daily rotation and configurable retention
-- Session lifecycle management (create, monitor, abort)
-- Stall detection with multiple criteria (timeout, progress, failure)
-- Recovery from failures with checkpoint verification
-- Duplicate write prevention
-- Model/harness independence
-- Single worker only (no parallel execution)
+**What M2 Did NOT Measure:**
+- Task decomposition quality by CWAL
+- Context consumption during CWAL execution
+- File read patterns and redundancy
+- ICC update frequency and accuracy
+- Context map navigation efficiency
+- Relationship discovery effectiveness
+- Handoff completeness across sessions
+- Redundant operations by CWAL
+- Learning retention across fresh sessions
 
-**Testing:**
-- All 17 tests passing
-- Mock harness validation complete
-- Integration tests for full session lifecycle
-- Recovery scenario testing
-- Failure injection testing
+**Root Cause:**
+M2 conflated two distinct objectives:
+1. Fixture Benchmark: Verify dummy application executes correctly under CWAL V2 ✅
+2. CWAL Baseline: Measure CWAL's engineering methodology performance ❌
 
-**Recursive Self-Learning Integration:**
-- Observation points for decision-making patterns
-- Measurement metrics for efficiency and accuracy
-- Improvement opportunities identified
-- Journal enables learning retention across sessions
-
-**Safety Boundaries Preserved:**
-- External to CWAL framework
-- No unbounded process spawning
-- Permission boundaries respected
-- Durable state survives crashes
-- Single worker only
-
-**M3 Acceptance Criteria:** ✅ Core implementation complete
+**Actions Taken:**
+1. Created M2-baseline-validity-audit.md documenting the invalidity
+2. Updated state.md to reflect M2B task (CWAL Behavioral Baseline)
+3. Created V3-P001-M2B task record with full measurement requirements
+4. Preserved existing fixture benchmark evidence
+5. Established requirement for actual CWAL behavioral baseline
 
 **Next Action:**
-Execute V3-P001-M4: Recursive recovery
-- Inject repeated tool loop, context limit, stalled session, interruption and push failure
-- Verify fresh session resumes exact next action without duplicate writes or loss
-- Test recovery mechanisms with mock harness and local OpenCode
-- Validate checkpoint integrity and resume protocol
-- Continue recursive self-learning cycle
+Execute V3-P001-M2B: Establish reproducible CWAL behavioral baseline by executing actual engineering challenges using CWAL in fresh sessions and measuring all seven research dimensions with observed facts, not speculative hypotheses.
 
 ## Package Status
 
 **Status:** TASK_IN_PROGRESS  
 **Execution:** ARMED_AUTONOMOUS  
-**Current Task:** V3-P001-M4 (Recursive recovery) with amendment  
-**Next Checkpoint:** 16 (after M4 completion)
+**Current Task:** V3-P001-M2B (CWAL Behavioral Baseline)  
+**Next Checkpoint:** 17 (after M2B completion)
 
 ## Historical Reference
 
@@ -84,12 +63,17 @@ Execute V3-P001-M4: Recursive recovery
 
 **V3-P001-M2 (Completed at Checkpoint 14):**
 - Three baseline runs with 100% test pass rate
-- Seven research dimensions analyzed
-- Seven improvement hypotheses formulated
-- Baseline metrics established
+- **INVALID for CWAL learning effectiveness measurement**
+- Valid as fixture benchmark evidence only
+- Audit documented in research/v3/baselines/M2-baseline-validity-audit.md
+
+**V3-P001-M3 (Completed at Checkpoint 15):**
+- Local supervisor implemented with durable journal
+- All 17 tests passing
+- Ready for M4 after M2B establishes valid baseline
 
 ## Conclusion
 
-M3 local supervisor implementation complete. External single-worker controller with durable journal, session management, lease isolation, stall detection, and recovery mechanisms successfully implemented and tested. All 17 tests passing. Mock harness enables testing without OpenCode dependency. Model/harness independent adapter layer preserves flexibility. Ready to proceed to M4 with enhanced failure injection testing and recursive recovery validation. The recursive self-learning focus from the amendment continues to guide implementation decisions and measurement strategies.
+M2 baseline validity audit complete. Existing M2 measures dummy application performance, not CWAL engineering methodology. Actual CWAL behavioral baseline required before proceeding to M4. New task V3-P001-M2B established to measure all seven research dimensions with observed facts from actual CWAL execution in fresh sessions. Fixture benchmark evidence preserved. Ready to execute M2B to establish reproducible CWAL behavioral baseline for recursive self-learning and improvement.
 
 **Next routine prompt:** `operation cwal`

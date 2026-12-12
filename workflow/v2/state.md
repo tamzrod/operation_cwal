@@ -11,11 +11,11 @@ Enrollment baseline: a89a770 (current HEAD on v3-preparation)
 Authority: Owner explicitly authorized "Initialize Operation CWAL V3 preparation" and "execution of V3-P001 and publication to the v3-preparation branch within the roadmap's defined scope" on 2026-12-12.
 Scope: Recursive autonomous improvement of Operation CWAL itself through execution of a controlled dummy project inside this repository. Use current CWAL V2 framework to develop and test V3. Convert published roadmap into ordered, bounded microtasks with mechanically verifiable acceptance criteria. Implement external local supervisor capable of creating fresh OpenCode sessions, issuing `operation cwal`, detecting stalls, aborting stalled sessions, and resuming from durable checkpoints. When actual CWAL defect encountered, reproduce it, create regression test, repair CWAL, verify improvement, and resume dummy project. One active writing session at a time. 20K context budget per microtask. Preserve verified progress across fresh sessions. Measure significant progress according to published roadmap. Commit and push every verified significant progress event to v3-preparation. Verify remote SHA. Preserve independent verification, retry limits, rollback capability, and supervisor safety boundaries. Do not modify main, create PR, or merge.
 ## CURRENT
-Task: V3-P001-M4 (Recursive recovery)
-Status: TASK_IN_PROGRESS
-Task record: workflow/v2/tasks/V3-P001-M4.md
+Task: V3-P001-M2B (CWAL Behavioral Baseline)
+Status: PENDING
+Task record: workflow/v2/tasks/V3-P001-M2B.md
 Amendment: V3-P001-AMENDMENT-001 (recursive self-learning focus)
-Next action: Execute M4 - inject repeated tool loop, context limit, stalled session, interruption and push failure; verify fresh session resumes exact next action without duplicate writes or loss. Test recovery mechanisms with mock harness and local OpenCode.
+Next action: Execute actual engineering challenges using CWAL in fresh sessions. Measure task decomposition, context consumption, file reads, redundant operations, ICC updates, context map navigation, relationship discovery and handoff effectiveness. Establish reproducible CWAL behavioral baseline. Distinguish observed facts from speculative hypotheses.
 ## Queued objectives
 - V3-P001-M3: Local supervisor (external controller with durable journal)
 - V3-P001-M4: Recursive recovery (inject failures, verify recovery)
@@ -39,3 +39,4 @@ Checkpoint 12: V3-P001-M1 complete. Go CLI job queue fixture implemented and tes
 Checkpoint 13: V3-P001-AMENDMENT-001 recorded. Amendment establishes recursive self-learning and improvement of CWAL's engineering methodology as primary objective. Seven research focus areas defined. Controlled curriculum requirements established. Training cycle protocol documented. Measurement separation mandated. Ready to execute M2 with amended focus.
 Checkpoint 14: V3-P001-M2 complete. Three baseline runs executed successfully (100% test pass rate, mean elapsed 0.178s, 60.7% coverage). Seven research dimensions analyzed. Seven improvement hypotheses formulated. Baseline metrics established for comparison. Evidence collected in research/v3/baselines/evidence/. Analysis documented in research/v3/baselines/M2-baseline-analysis.md. Ready to proceed to M3 (Local supervisor) with recursive self-learning focus.
 Checkpoint 15: V3-P001-M3 complete. Local supervisor implemented with durable journal, session management, lease isolation, stall detection, and recovery mechanisms. Mock harness created for testing. All 17 tests passing. Model/harness independent adapter layer. Ready to proceed to M4 (Recursive recovery) with enhanced failure injection testing.
+Checkpoint 16: M2 baseline validity audit complete. Existing M2 measures dummy application build/test performance, not CWAL engineering methodology. Baseline invalid for CWAL learning effectiveness measurement. Fixture benchmark evidence preserved. Actual CWAL behavioral baseline required before proceeding. Audit documented in research/v3/baselines/M2-baseline-validity-audit.md.

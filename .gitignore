@@ -14,4 +14,5 @@ htmlcov/
 .pytest_cache/
 
 # Worktrees
-/tmp/opencode/worktrees/
+/tmp/opencode/worktrees/runtime/v3/coverage.out
+runtime/v3/cwal-runtime

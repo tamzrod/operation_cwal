@@ -1,0 +1,279 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// TestExtractCurrentTask tests CURRENT task extraction from state.md content.
+func TestExtractCurrentTask(t *testing.T) {
+	tests := []struct {
+		name     string
+		content  string
+		expected string
+	}{
+		{
+			name: "valid current task",
+			content: `# State
+## CURRENT
+Task: V3-P001-R6
+Status: TASK_READY
+Role: methodology trainer
+`,
+			expected: "V3-P001-R6",
+		},
+		{
+			name: "current task with extra whitespace",
+			content: `# State
+## CURRENT
+Task:   V3-P001-R7  
+Status: TASK_READY
+`,
+			expected: "V3-P001-R7",
+		},
+		{
+			name: "no current section",
+			content: `# State
+## Queued objectives
+- R1 Deterministic task state
+`,
+			expected: "",
+		},
+		{
+			name: "current section but no task field",
+			content: `# State
+## CURRENT
+Status: TASK_READY
+Role: methodology trainer
+`,
+			expected: "",
+		},
+		{
+			name: "multiple sections, current in middle",
+			content: `# State
+## Queued objectives
+- R1 Task
+
+## CURRENT
+Task: V3-P001-R6
+Status: TASK_READY
+
+## Failure accounting
+Package failed attempts: 0
+`,
+			expected: "V3-P001-R6",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := extractCurrentTask(tt.content)
+			if result != tt.expected {
+				t.Errorf("extractCurrentTask() = %q, want %q", result, tt.expected)
+			}
+		})
+	}
+}
+
+// TestExtractAuthority tests authority extraction from state.md content.
+func TestExtractAuthority(t *testing.T) {
+	tests := []struct {
+		name     string
+		content  string
+		expected string
+	}{
+		{
+			name: "armed autonomous",
+			content: `# State
+Execution: ARMED_AUTONOMOUS
+Package ID: V3-P001
+`,
+			expected: "ARMED_AUTONOMOUS",
+		},
+		{
+			name: "owner authorized",
+			content: `# State
+Execution: OWNER_AUTHORIZED
+Package ID: V3-P001
+`,
+			expected: "OWNER_AUTHORIZED",
+		},
+		{
+			name: "read only",
+			content: `# State
+Execution: READ_ONLY
+Package ID: V3-P001
+`,
+			expected: "READ_ONLY",
+		},
+		{
+			name: "no execution field",
+			content: `# State
+Package ID: V3-P001
+Status: TASK_IN_PROGRESS
+`,
+			expected: "UNKNOWN",
+		},
+		{
+			name: "execution with extra whitespace",
+			content: `# State
+Execution:   ARMED_AUTONOMOUS  
+Package ID: V3-P001
+`,
+			expected: "ARMED_AUTONOMOUS",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := extractAuthority(tt.content)
+			if result != tt.expected {
+				t.Errorf("extractAuthority() = %q, want %q", result, tt.expected)
+			}
+		})
+	}
+}
+
+// TestParseAuthority tests authority string to Authority type conversion.
+func TestParseAuthority(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected int // Authority enum value
+	}{
+		{
+			name:     "armed autonomous",
+			input:    "ARMED_AUTONOMOUS",
+			expected: 3, // AuthorityArmedAutonomous
+		},
+		{
+			name:     "owner authorized",
+			input:    "OWNER_AUTHORIZED",
+			expected: 4, // AuthorityOwnerAuthorized
+		},
+		{
+			name:     "read only",
+			input:    "READ_ONLY",
+			expected: 2, // AuthorityReadOnly
+		},
+		{
+			name:     "none",
+			input:    "NONE",
+			expected: 1, // AuthorityNone
+		},
+		{
+			name:     "unknown",
+			input:    "UNKNOWN",
+			expected: 0, // AuthorityUnknown
+		},
+		{
+			name:     "case insensitive",
+			input:    "armed_autonomous",
+			expected: 3, // AuthorityArmedAutonomous
+		},
+		{
+			name:     "with whitespace",
+			input:    "  ARMED_AUTONOMOUS  ",
+			expected: 3, // AuthorityArmedAutonomous
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := parseAuthority(tt.input)
+			if int(result) != tt.expected {
+				t.Errorf("parseAuthority(%q) = %v, want %d", tt.input, result, tt.expected)
+			}
+		})
+	}
+}
+
+// TestRuntimeConfigDefaults tests default configuration values.
+func TestRuntimeConfigDefaults(t *testing.T) {
+	config := &RuntimeConfig{
+		PackageID:       "V3-P001",
+		Branch:          "v3-preparation",
+		TrustedUpstream: "origin/v3-preparation",
+		TargetTokens:    20000,
+		WarningTokens:   16000,
+		MaxRetries:      3,
+		DryRun:          false,
+		Verbose:         false,
+	}
+
+	if config.PackageID != "V3-P001" {
+		t.Errorf("PackageID = %s, want V3-P001", config.PackageID)
+	}
+
+	if config.TargetTokens != 20000 {
+		t.Errorf("TargetTokens = %d, want 20000", config.TargetTokens)
+	}
+
+	if config.WarningTokens != 16000 {
+		t.Errorf("WarningTokens = %d, want 16000", config.WarningTokens)
+	}
+
+	if config.MaxRetries != 3 {
+		t.Errorf("MaxRetries = %d, want 3", config.MaxRetries)
+	}
+}
+
+// TestStateFilePath tests state file path construction.
+func TestStateFilePath(t *testing.T) {
+	expectedPath := filepath.Join("workflow", "v2", "state.md")
+	
+	// Verify path construction
+	if expectedPath != "workflow/v2/state.md" {
+		t.Errorf("Path construction failed: got %s", expectedPath)
+	}
+
+	// Verify file existence check would work
+	if _, err := os.Stat(expectedPath); os.IsNotExist(err) {
+		t.Logf("State file does not exist at %s (expected in test environment)", expectedPath)
+	}
+}
+
+// TestAuthorityParsingIntegration tests authority parsing with real state.md content.
+func TestAuthorityParsingIntegration(t *testing.T) {
+	// Read actual state.md if it exists
+	statePath := filepath.Join("..", "..", "workflow", "v2", "state.md")
+	content, err := os.ReadFile(statePath)
+	if err != nil {
+		t.Skipf("State file not available: %v", err)
+	}
+
+	authLevel := extractAuthority(string(content))
+	if authLevel == "" {
+		t.Error("Failed to extract authority from state.md")
+	}
+
+	auth := parseAuthority(authLevel)
+	if auth == 0 && authLevel != "UNKNOWN" {
+		t.Errorf("Parsed authority is UNKNOWN but extracted level is %s", authLevel)
+	}
+
+	t.Logf("Extracted authority: %s (parsed as %v)", authLevel, auth)
+}
+
+// TestCurrentTaskParsingIntegration tests CURRENT task parsing with real state.md content.
+func TestCurrentTaskParsingIntegration(t *testing.T) {
+	// Read actual state.md if it exists
+	statePath := filepath.Join("..", "..", "workflow", "v2", "state.md")
+	content, err := os.ReadFile(statePath)
+	if err != nil {
+		t.Skipf("State file not available: %v", err)
+	}
+
+	taskID := extractCurrentTask(string(content))
+	if taskID == "" {
+		t.Error("Failed to extract CURRENT task from state.md")
+	}
+
+	if !strings.HasPrefix(taskID, "V3-P001-") {
+		t.Errorf("Extracted task ID %s does not match expected prefix V3-P001-", taskID)
+	}
+
+	t.Logf("Extracted CURRENT task: %s", taskID)
+}

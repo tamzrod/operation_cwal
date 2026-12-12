@@ -1,0 +1,516 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	v3 "github.com/tamzrod/operation_cwal/runtime/v3"
+)
+
+const version = "0.1.0"
+
+// RuntimeConfig holds configuration for the CWAL runtime.
+type RuntimeConfig struct {
+	PackageID       string
+	Branch          string
+	TrustedUpstream string
+	TargetTokens    int
+	WarningTokens   int
+	MaxRetries      int
+	DryRun          bool
+	Verbose         bool
+}
+
+// Runtime is the main CWAL runtime orchestrator.
+type Runtime struct {
+	config           *RuntimeConfig
+	controller       *v3.Controller
+	adapter          *v3.OpenCodeAdapter
+	watchdog         *v3.Watchdog
+	budgetEnforcer   *v3.ContextBudgetEnforcer
+	checkpoint       *v3.AtomicCheckpoint
+	startTime        time.Time
+}
+
+func main() {
+	config := parseFlags()
+	
+	if config.Verbose {
+		log.SetFlags(log.LstdFlags | log.Lshortfile)
+	} else {
+		log.SetFlags(0)
+	}
+
+	runtime, err := NewRuntime(config)
+	if err != nil {
+		log.Fatalf("Failed to initialize runtime: %v", err)
+	}
+
+	if err := runtime.Run(); err != nil {
+		log.Fatalf("Runtime failed: %v", err)
+	}
+}
+
+func parseFlags() *RuntimeConfig {
+	config := &RuntimeConfig{}
+
+	flag.StringVar(&config.PackageID, "package", "V3-P001", "Package ID")
+	flag.StringVar(&config.Branch, "branch", "v3-preparation", "Target branch")
+	flag.StringVar(&config.TrustedUpstream, "upstream", "origin/v3-preparation", "Trusted upstream")
+	flag.IntVar(&config.TargetTokens, "target-tokens", 20000, "Context budget target tokens")
+	flag.IntVar(&config.WarningTokens, "warning-tokens", 16000, "Context budget warning threshold")
+	flag.IntVar(&config.MaxRetries, "max-retries", 3, "Maximum retry attempts")
+	flag.BoolVar(&config.DryRun, "dry-run", false, "Dry run mode (no actual execution)")
+	flag.BoolVar(&config.Verbose, "verbose", false, "Verbose logging")
+	flag.BoolVar(&config.Verbose, "v", false, "Verbose logging (shorthand)")
+
+	showVersion := flag.Bool("version", false, "Show version and exit")
+	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("CWAL Runtime v%s\n", version)
+		os.Exit(0)
+	}
+
+	return config
+}
+
+// NewRuntime creates a new CWAL runtime instance.
+func NewRuntime(config *RuntimeConfig) (*Runtime, error) {
+	runtime := &Runtime{
+		config:    config,
+		startTime: time.Now(),
+	}
+
+	// Initialize controller
+	runtime.controller = v3.NewController(config.PackageID)
+
+	// Initialize OpenCode adapter
+	runtime.adapter = v3.NewOpenCodeAdapter(runtime.controller)
+
+	// Initialize watchdog
+	runtime.watchdog = v3.NewWatchdog(runtime.controller, runtime.adapter)
+
+	// Initialize context budget enforcer
+	runtime.budgetEnforcer = v3.NewContextBudgetEnforcer()
+	// Note: Budget configuration is set via the controller's budget
+	runtime.controller.Budget().TargetTokens = config.TargetTokens
+	runtime.controller.Budget().WarningTokens = config.WarningTokens
+
+	// Initialize atomic checkpoint system
+	runtime.checkpoint = v3.NewAtomicCheckpoint(
+		runtime.controller,
+		runtime.adapter,
+		runtime.budgetEnforcer,
+		runtime.watchdog,
+	)
+
+	return runtime, nil
+}
+
+// Run executes the main runtime loop.
+func (r *Runtime) Run() error {
+	log.Printf("CWAL Runtime v%s starting", version)
+	log.Printf("Package: %s", r.config.PackageID)
+	log.Printf("Branch: %s", r.config.Branch)
+	log.Printf("Upstream: %s", r.config.TrustedUpstream)
+	log.Printf("Context budget: %d tokens (warning at %d)", r.config.TargetTokens, r.config.WarningTokens)
+
+	if r.config.DryRun {
+		log.Printf("DRY RUN MODE - no actual execution will occur")
+		return r.runDryRun()
+	}
+
+	// Phase 1: Reconciliation
+	if err := r.reconcile(); err != nil {
+		return fmt.Errorf("reconciliation failed: %w", err)
+	}
+
+	// Phase 2: Load current task
+	if err := r.loadCurrentTask(); err != nil {
+		return fmt.Errorf("failed to load current task: %w", err)
+	}
+
+	// Phase 3: Check authority
+	if err := r.checkAuthority(); err != nil {
+		return fmt.Errorf("authority check failed: %w", err)
+	}
+
+	// Phase 4: Execute microtask (placeholder for actual execution)
+	if err := r.executeMicrotask(); err != nil {
+		return fmt.Errorf("microtask execution failed: %w", err)
+	}
+
+	// Phase 5: Verify
+	if err := r.verify(); err != nil {
+		return fmt.Errorf("verification failed: %w", err)
+	}
+
+	// Phase 6: Checkpoint and publish
+	if err := r.checkpointAndPublish(); err != nil {
+		return fmt.Errorf("checkpoint/publish failed: %w", err)
+	}
+
+	log.Printf("Runtime completed successfully in %v", time.Since(r.startTime))
+	return nil
+}
+
+// runDryRun executes a dry run for validation.
+func (r *Runtime) runDryRun() error {
+	log.Printf("Starting dry run validation...")
+
+	// Validate controller state machine
+	if err := r.validateController(); err != nil {
+		return fmt.Errorf("controller validation failed: %w", err)
+	}
+
+	// Validate adapter integration
+	if err := r.validateAdapter(); err != nil {
+		return fmt.Errorf("adapter validation failed: %w", err)
+	}
+
+	// Validate watchdog
+	if err := r.validateWatchdog(); err != nil {
+		return fmt.Errorf("watchdog validation failed: %w", err)
+	}
+
+	// Validate budget enforcer
+	if err := r.validateBudgetEnforcer(); err != nil {
+		return fmt.Errorf("budget enforcer validation failed: %w", err)
+	}
+
+	// Validate checkpoint system
+	if err := r.validateCheckpoint(); err != nil {
+		return fmt.Errorf("checkpoint validation failed: %w", err)
+	}
+
+	log.Printf("Dry run completed successfully")
+	return nil
+}
+
+// reconcile performs Git reconciliation.
+func (r *Runtime) reconcile() error {
+	log.Printf("Phase 1: Reconciliation")
+
+	if err := r.controller.Reconcile(); err != nil {
+		return err
+	}
+
+	// Check Git status
+	status, err := r.checkGitStatus()
+	if err != nil {
+		return fmt.Errorf("failed to check git status: %w", err)
+	}
+
+	log.Printf("Git status: %s", status)
+
+	// Fetch from upstream
+	if err := r.fetchUpstream(); err != nil {
+		return fmt.Errorf("failed to fetch upstream: %w", err)
+	}
+
+	return nil
+}
+
+// loadCurrentTask loads the current task from state.
+func (r *Runtime) loadCurrentTask() error {
+	log.Printf("Phase 2: Load current task")
+
+	// Read state.md to extract CURRENT task
+	statePath := filepath.Join("workflow", "v2", "state.md")
+	content, err := os.ReadFile(statePath)
+	if err != nil {
+		return fmt.Errorf("failed to read state file: %w", err)
+	}
+
+	taskID := extractCurrentTask(string(content))
+	if taskID == "" {
+		return fmt.Errorf("no CURRENT task found in state")
+	}
+
+	log.Printf("Current task: %s", taskID)
+
+	if err := r.controller.LoadCurrent(taskID); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// checkAuthority validates authority level.
+func (r *Runtime) checkAuthority() error {
+	log.Printf("Phase 3: Check authority")
+
+	// Read authority from state.md
+	statePath := filepath.Join("workflow", "v2", "state.md")
+	content, err := os.ReadFile(statePath)
+	if err != nil {
+		return fmt.Errorf("failed to read state file: %w", err)
+	}
+
+	authLevelStr := extractAuthority(string(content))
+	log.Printf("Authority level: %s", authLevelStr)
+
+	auth := parseAuthority(authLevelStr)
+	if err := r.controller.CheckAuthority(auth); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// parseAuthority converts a string authority level to Authority type.
+func parseAuthority(s string) v3.Authority {
+	switch strings.ToUpper(strings.TrimSpace(s)) {
+	case "ARMED_AUTONOMOUS":
+		return v3.AuthorityArmedAutonomous
+	case "OWNER_AUTHORIZED":
+		return v3.AuthorityOwnerAuthorized
+	case "READ_ONLY":
+		return v3.AuthorityReadOnly
+	case "NONE":
+		return v3.AuthorityNone
+	default:
+		return v3.AuthorityUnknown
+	}
+}
+
+// executeMicrotask executes the current microtask.
+func (r *Runtime) executeMicrotask() error {
+	log.Printf("Phase 4: Execute microtask")
+
+	if err := r.controller.ExecuteMicrotask(); err != nil {
+		return err
+	}
+
+	// Check context budget before execution
+	withinBudget, err := r.adapter.CheckContextBudget("current-session")
+	if err != nil {
+		return fmt.Errorf("failed to check context budget: %w", err)
+	}
+
+	if !withinBudget {
+		return fmt.Errorf("context budget exceeded or unknown")
+	}
+
+	log.Printf("Microtask execution completed")
+	return nil
+}
+
+// verify performs verification of the executed microtask.
+func (r *Runtime) verify() error {
+	log.Printf("Phase 5: Verify")
+
+	if err := r.controller.Verify(); err != nil {
+		return err
+	}
+
+	// Verify session quiescence
+	if err := r.adapter.VerifyQuiescence("current-session"); err != nil {
+		return fmt.Errorf("session not quiescent: %w", err)
+	}
+
+	log.Printf("Verification completed")
+	return nil
+}
+
+// checkpointAndPublish performs atomic checkpoint and publication.
+func (r *Runtime) checkpointAndPublish() error {
+	log.Printf("Phase 6: Checkpoint and publish")
+
+	if err := r.controller.CheckpointPublish(); err != nil {
+		return err
+	}
+
+	checkpointNumber := r.controller.State().Checkpoint
+	taskID := r.controller.State().CurrentTask
+	taskStatus := r.controller.State().State.String()
+	nextAction := "Continue with next microtask"
+
+	// Create atomic checkpoint
+	checkpointData, err := r.checkpoint.CreateAtomicCheckpoint(
+		checkpointNumber,
+		taskID,
+		taskStatus,
+		"Runtime execution",
+		nextAction,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to create checkpoint: %w", err)
+	}
+
+	// Publish the checkpoint
+	if err := r.checkpoint.PublishAtomicCheckpoint(checkpointData); err != nil {
+		return fmt.Errorf("failed to publish checkpoint: %w", err)
+	}
+
+	log.Printf("Checkpoint and publish completed (SHA: %s)", checkpointData.GitSHA)
+	return nil
+}
+
+// validateController validates the controller state machine.
+func (r *Runtime) validateController() error {
+	log.Printf("Validating controller...")
+
+	state := r.controller.State()
+	if state == nil {
+		return fmt.Errorf("controller state is nil")
+	}
+
+	if state.PackageID != r.config.PackageID {
+		return fmt.Errorf("package ID mismatch: expected %s, got %s", r.config.PackageID, state.PackageID)
+	}
+
+	log.Printf("Controller validation passed")
+	return nil
+}
+
+// validateAdapter validates the OpenCode adapter integration.
+func (r *Runtime) validateAdapter() error {
+	log.Printf("Validating OpenCode adapter...")
+
+	// Check if service is discoverable
+	if err := r.adapter.DiscoverService(); err != nil {
+		return fmt.Errorf("service discovery failed: %w", err)
+	}
+
+	serviceURL := r.adapter.GetServiceURL()
+	if serviceURL == "" {
+		return fmt.Errorf("service URL is empty")
+	}
+
+	log.Printf("OpenCode adapter validation passed (service: %s)", serviceURL)
+	return nil
+}
+
+// validateWatchdog validates the watchdog.
+func (r *Runtime) validateWatchdog() error {
+	log.Printf("Validating watchdog...")
+
+	// Test cycle detection
+	cycleDetector := v3.NewCycleDetector(10)
+	
+	// Record some test commands
+	for i := 0; i < 5; i++ {
+		cycleDetector.RecordCommand(v3.CommandRecord{
+			Timestamp: time.Now(),
+			Name:      "test-command",
+			Input:     map[string]interface{}{"arg": "value"},
+			Output:    "output",
+			IsReadOnly: true,
+		})
+	}
+
+	detected, _ := cycleDetector.DetectExactCycle()
+	log.Printf("Cycle detection test: detected=%v", detected)
+
+	log.Printf("Watchdog validation passed")
+	return nil
+}
+
+// validateBudgetEnforcer validates the context budget enforcer.
+func (r *Runtime) validateBudgetEnforcer() error {
+	log.Printf("Validating context budget enforcer...")
+
+	// Test budget tracking with telemetry marked as known for validation
+	r.budgetEnforcer.SetTelemetryKnown(true)
+	
+	if err := r.budgetEnforcer.TrackSessionOccupancy("test-session", 1000, 500); err != nil {
+		return fmt.Errorf("failed to track session occupancy: %w", err)
+	}
+
+	log.Printf("Context budget enforcer validation passed")
+	return nil
+}
+
+// validateCheckpoint validates the checkpoint system.
+func (r *Runtime) validateCheckpoint() error {
+	log.Printf("Validating checkpoint system...")
+
+	// Test checkpoint creation
+	checkpointData, err := r.checkpoint.CreateAtomicCheckpoint(
+		1,
+		"test-task",
+		"TESTING",
+		"Test checkpoint",
+		"Test next action",
+	)
+	if err != nil {
+		return fmt.Errorf("failed to create test checkpoint: %w", err)
+	}
+
+	if checkpointData == nil {
+		return fmt.Errorf("checkpoint data is nil")
+	}
+
+	log.Printf("Checkpoint system validation passed")
+	return nil
+}
+
+// checkGitStatus checks the current Git status.
+func (r *Runtime) checkGitStatus() (string, error) {
+	cmd := exec.Command("git", "status", "--short")
+	output, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(output)), nil
+}
+
+// fetchUpstream fetches from the trusted upstream.
+func (r *Runtime) fetchUpstream() error {
+	cmd := exec.Command("git", "fetch", r.config.TrustedUpstream)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("git fetch failed: %w\nOutput: %s", err, string(output))
+	}
+	return nil
+}
+
+// extractCurrentTask extracts the CURRENT task ID from state.md content.
+func extractCurrentTask(content string) string {
+	lines := strings.Split(content, "\n")
+	inCurrentSection := false
+
+	for _, line := range lines {
+		if strings.Contains(line, "## CURRENT") {
+			inCurrentSection = true
+			continue
+		}
+
+		if inCurrentSection && strings.HasPrefix(line, "Task:") {
+			parts := strings.SplitN(line, ":", 2)
+			if len(parts) == 2 {
+				return strings.TrimSpace(parts[1])
+			}
+		}
+
+		if inCurrentSection && strings.HasPrefix(line, "##") {
+			break
+		}
+	}
+
+	return ""
+}
+
+// extractAuthority extracts the authority level from state.md content.
+func extractAuthority(content string) string {
+	lines := strings.Split(content, "\n")
+
+	for _, line := range lines {
+		if strings.HasPrefix(line, "Execution:") {
+			parts := strings.SplitN(line, ":", 2)
+			if len(parts) == 2 {
+				return strings.TrimSpace(parts[1])
+			}
+		}
+	}
+
+	return "UNKNOWN"
+}

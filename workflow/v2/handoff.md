@@ -10,6 +10,7 @@ Owner authorized runtime-first roadmap, ARMED_AUTONOMOUS. Active: planning/V3-RU
 - Fixture corrections implemented per CP32 independent review requirements (all four defects corrected)
 - Comprehensive test suites passing: evaluator 5/5 tests, fixture 6/6 tests
 - All safety constraints preserved: no autonomous model child launches, single writer enforcement, fail closed on unknown authority
+- **Re-review submission document created:** research/v3/learning/R6-RE-REVIEW-SUBMISSION.md
 
 **R6 Status:** CORRECTIONS_COMPLETE_REVIEW_REQUIRED
 
@@ -32,13 +33,14 @@ Owner authorized runtime-first roadmap, ARMED_AUTONOMOUS. Active: planning/V3-RU
 - research/v3/learning/test_fixture_v2.py: Fixture test suite (6/6 tests passing)
 - research/v3/learning/CP37-EVALUATOR-CORRECTIONS.md: Evaluator implementation report
 - research/v3/learning/CP37-FIXTURE-CORRECTIONS.md: Fixture implementation report
+- research/v3/learning/R6-RE-REVIEW-SUBMISSION.md: Re-review submission document
 
 **Evidence:**
 - Evaluator: Lines 78-95 (command outcome), lines 183-229 (CURRENT validation), lines 232-289 (terminal evaluation), line 48 (provider accounting)
 - Fixture: Lines 45-89 (permission enforcement), lines 92-134 (git isolation), lines 137-189 (sanitization), lines 192-267 (isolation verification)
 - Test output: Evaluator 5/5 passed, Fixture 6/6 passed
 
-**CURRENT V3-P001-R6:** Runtime validation complete (CP34). Watchdog interruption integration complete (CP35). Interrupt acknowledgement validation complete (CP36). Evaluator and fixture corrections implemented per independent review (CP37). All CP32 review requirements addressed. Ready for independent re-review submission. No live managed-session trial authorized until independent re-review approved. One writer, 20K context target, owner-managed fresh boundaries. Resume with operation cwal after independent re-review approval.
+**CURRENT V3-P001-R6:** Runtime validation complete (CP34). Watchdog interruption integration complete (CP35). Interrupt acknowledgement validation complete (CP36). Evaluator and fixture corrections implemented per independent review (CP37). All CP32 review requirements addressed. Re-review submission document created. Ready for independent re-review submission. No live managed-session trial authorized until independent re-review approved. One writer, 20K context target, owner-managed fresh boundaries. Resume with operation cwal after independent re-review approval.
 
 **Safety Constraints Enforced:**
 - No autonomous model child launches — Owner manually opens fresh sessions
@@ -48,4 +50,4 @@ Owner authorized runtime-first roadmap, ARMED_AUTONOMOUS. Active: planning/V3-RU
 - Independent review gate — R6 trials require independent review (cannot be bypassed)
 - No force operations — No main/PR/merge/force or permission escalation
 
-**Next Action:** Submit corrected evaluator and fixture for independent re-review. Independent reviewer must be qualified and outside candidate scope. Review must validate that all CP32 requirements are addressed: (1) command outcome verification, (2) CURRENT resolution validation, (3) terminal condition evaluation, (4) provider accounting documentation, (5) permission schema verification, (6) read-only .git conflict resolution, (7) orchestration file exclusion, (8) isolation verification enhancement. No trial execution authorized until re-review approved.
+**Next Action:** Submit corrected evaluator and fixture for independent re-review. Submission document created at research/v3/learning/R6-RE-REVIEW-SUBMISSION.md. Independent reviewer must be qualified and outside candidate scope. Review must validate that all CP32 requirements are addressed: (1) command outcome verification, (2) CURRENT resolution validation, (3) terminal condition evaluation, (4) provider accounting documentation, (5) permission schema verification, (6) read-only .git conflict resolution, (7) orchestration file exclusion, (8) isolation verification enhancement. No trial execution authorized until re-review approved.

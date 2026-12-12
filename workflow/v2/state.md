@@ -16,7 +16,7 @@ Task: V3-P001-R6
 Status: CORRECTIONS_COMPLETE_REVIEW_REQUIRED
 Task record: workflow/v2/tasks/V3-P001-R6.md
 Role: methodology trainer, controlled training resumption with independent review gate
-Next action: CP37 evaluator and fixture corrections complete per CP32 independent review requirements. Evaluator: all four defects corrected (command outcome verification, CURRENT resolution validation, terminal condition evaluation, provider accounting documentation). Fixture: all four defects corrected (permission schema verification, read-only .git conflict resolution, orchestration file exclusion, isolation verification enhancement). Comprehensive test suites passing (evaluator 5/5, fixture 6/6). Ready for independent re-review submission.
+Next action: CP37 corrections complete and submitted for independent re-review. All eight defects corrected (evaluator: command outcome verification, CURRENT resolution validation, terminal condition evaluation, provider accounting documentation; fixture: permission schema verification, read-only .git conflict resolution, orchestration file exclusion, isolation verification enhancement). Test suites passing (evaluator 5/5, fixture 6/6). Submission document created at research/v3/learning/R6-RE-REVIEW-SUBMISSION.md. Awaiting independent re-review by qualified reviewer outside candidate scope. No trial execution authorized until re-review approved.
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

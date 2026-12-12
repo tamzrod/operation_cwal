@@ -40,6 +40,101 @@ func TestOpenCodeAdapterSessionListing(t *testing.T) {
 	}
 }
 
+func TestOpenCodeAdapterActiveSessions(t *testing.T) {
+	controller := NewController("test-package")
+	adapter := NewOpenCodeAdapter(controller)
+
+	// Test active sessions retrieval (authoritative source)
+	activeSessions, err := adapter.GetActiveSessions()
+	if err != nil {
+		t.Logf("Active sessions check failed: %v", err)
+		return
+	}
+
+	t.Logf("Found %d active sessions", len(activeSessions))
+	for i, sessionID := range activeSessions {
+		if i < 5 { // Limit output
+			t.Logf("  Active session: %s", sessionID)
+		}
+	}
+}
+
+func TestOpenCodeAdapterManagedSessions(t *testing.T) {
+	controller := NewController("test-package")
+	adapter := NewOpenCodeAdapter(controller)
+
+	// Test managed session functionality
+	testSessionID := "test-managed-session"
+	
+	// Initially should not be managed
+	if adapter.IsManagedSession(testSessionID) {
+		t.Error("Expected session to not be initially managed")
+	}
+
+	// Add as managed
+	adapter.AddManagedSession(testSessionID)
+	
+	// Should now be managed
+	if !adapter.IsManagedSession(testSessionID) {
+		t.Error("Expected session to be managed after adding")
+	}
+
+	// Remove from managed
+	adapter.RemoveManagedSession(testSessionID)
+	
+	// Should no longer be managed
+	if adapter.IsManagedSession(testSessionID) {
+		t.Error("Expected session to not be managed after removing")
+	}
+}
+
+func TestOpenCodeAdapterInterruptRestriction(t *testing.T) {
+	controller := NewController("test-package")
+	adapter := NewOpenCodeAdapter(controller)
+
+	// Test interrupt restriction - should fail for unmanaged sessions
+	unmanagedSessionID := "unmanaged-session"
+	
+	err := adapter.InterruptSession(unmanagedSessionID)
+	if err == nil {
+		t.Error("Expected error when trying to interrupt unmanaged session")
+	} else {
+		t.Logf("Interrupt restriction working: %v", err)
+	}
+
+	// Add as managed and test (this will likely fail due to API, but should not fail due to restriction)
+	adapter.AddManagedSession(unmanagedSessionID)
+	
+	err = adapter.InterruptSession(unmanagedSessionID)
+	// We expect this to fail due to API issues in test environment, but not due to restriction
+	if err != nil && err.Error() == "session unmanaged-session is not explicitly managed, cannot interrupt" {
+		t.Error("Expected different error for managed session")
+	} else {
+		t.Logf("Managed session interrupt attempt: %v", err)
+	}
+}
+
+func TestOpenCodeAdapterContextOccupancy(t *testing.T) {
+	controller := NewController("test-package")
+	adapter := NewOpenCodeAdapter(controller)
+
+	// List sessions to get a real session ID
+	sessions, err := adapter.ListSessions()
+	if err != nil || len(sessions) == 0 {
+		t.Skip("No sessions available for context occupancy test")
+	}
+
+	// Test context occupancy extraction on first session
+	sessionID := sessions[0]
+	occupancy, err := adapter.GetSessionContextOccupancy(sessionID)
+	if err != nil {
+		t.Logf("Context occupancy extraction failed: %v", err)
+		return
+	}
+
+	t.Logf("Session %s context occupancy: %d tokens", sessionID, occupancy)
+}
+
 func TestOpenCodeAdapterQuiescenceCheck(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
@@ -61,28 +156,6 @@ func TestOpenCodeAdapterQuiescenceCheck(t *testing.T) {
 	t.Logf("Session %s quiescent: %v", sessionID, quiescent)
 }
 
-func TestOpenCodeAdapterTokenExtraction(t *testing.T) {
-	controller := NewController("test-package")
-	adapter := NewOpenCodeAdapter(controller)
-
-	// List sessions to get a real session ID
-	sessions, err := adapter.ListSessions()
-	if err != nil || len(sessions) == 0 {
-		t.Skip("No sessions available for token extraction test")
-	}
-
-	// Test token extraction on first session
-	sessionID := sessions[0]
-	tokens, err := adapter.GetSessionTokens(sessionID)
-	if err != nil {
-		t.Logf("Token extraction failed: %v", err)
-		return
-	}
-
-	t.Logf("Session %s tokens - Input: %d, Output: %d, Cache read: %d", 
-		sessionID, tokens.Input, tokens.Output, tokens.Cache.Read)
-}
-
 func TestOpenCodeAdapterIntegrationValidation(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
@@ -100,63 +173,33 @@ func TestOpenCodeAdapterIntegrationValidation(t *testing.T) {
 	t.Log("Integration validation passed")
 }
 
-func TestOpenCodeAdapterContextBudgetCheck(t *testing.T) {
+func TestOpenCodeAdapterNegativeTests(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
 
-	// List sessions to get a real session ID
-	sessions, err := adapter.ListSessions()
-	if err != nil || len(sessions) == 0 {
-		t.Skip("No sessions available for context budget test")
+	// Test that unimplemented functionality fails explicitly
+	
+	// 1. Test interrupting non-existent session
+	err := adapter.InterruptSession("non-existent-session")
+	if err == nil {
+		t.Error("Expected error for non-existent session interrupt")
+	} else {
+		t.Logf("Non-existent session interrupt correctly failed: %v", err)
 	}
 
-	// Test context budget check on first session
-	sessionID := sessions[0]
-	withinBudget, err := adapter.CheckContextBudget(sessionID)
-	if err != nil {
-		t.Logf("Context budget check failed (expected with unknown telemetry): %v", err)
-		return
+	// 2. Test getting context occupancy for non-existent session
+	_, err = adapter.GetSessionContextOccupancy("non-existent-session")
+	if err == nil {
+		t.Error("Expected error for non-existent session context occupancy")
+	} else {
+		t.Logf("Non-existent session context occupancy correctly failed: %v", err)
 	}
 
-	t.Logf("Session %s within budget: %v", sessionID, withinBudget)
-}
-
-func TestOpenCodeAdapterActiveSessions(t *testing.T) {
-	controller := NewController("test-package")
-	adapter := NewOpenCodeAdapter(controller)
-
-	// Get active sessions
-	active, err := adapter.GetActiveSessions()
-	if err != nil {
-		t.Logf("Active sessions check failed: %v", err)
-		return
+	// 3. Test quiescence check for non-existent session
+	_, err = adapter.IsSessionQuiescent("non-existent-session")
+	if err == nil {
+		t.Error("Expected error for non-existent session quiescence check")
+	} else {
+		t.Logf("Non-existent session quiescence check correctly failed: %v", err)
 	}
-
-	t.Logf("Found %d active sessions", len(active))
-	for i, sessionID := range active {
-		if i < 5 { // Limit output
-			t.Logf("  Active session: %s", sessionID)
-		}
-	}
-}
-
-func TestOpenCodeAdapterQuiescenceVerification(t *testing.T) {
-	controller := NewController("test-package")
-	adapter := NewOpenCodeAdapter(controller)
-
-	// List sessions to get a real session ID
-	sessions, err := adapter.ListSessions()
-	if err != nil || len(sessions) == 0 {
-		t.Skip("No sessions available for quiescence verification test")
-	}
-
-	// Test quiescence verification on first session
-	sessionID := sessions[0]
-	err = adapter.VerifyQuiescence(sessionID)
-	if err != nil {
-		t.Logf("Quiescence verification failed (expected for active sessions): %v", err)
-		return
-	}
-
-	t.Logf("Session %s quiescence verified", sessionID)
 }

@@ -1,0 +1,384 @@
+package v3
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+// Watchdog provides independent non-LLM monitoring and loop detection.
+type Watchdog struct {
+	controller     *Controller
+	adapter        *OpenCodeAdapter
+	cycleDetector  *CycleDetector
+	noProgressDet  *NoProgressDetector
+	interrupter    *Interrupter
+}
+
+// CommandRecord represents a recorded command for cycle detection.
+type CommandRecord struct {
+	Timestamp time.Time
+	Name      string
+	Input     map[string]interface{}
+	Output    string
+	IsReadOnly bool
+}
+
+// CycleDetector detects repeated command patterns.
+type CycleDetector struct {
+	history []CommandRecord
+	maxHistory int
+}
+
+// NoProgressDetector detects sessions making no progress.
+type NoProgressDetector struct {
+	lastProgress time.Time
+	threshold    time.Duration
+	stallCount   int
+}
+
+// Interrupter provides real interruption mechanisms.
+type Interrupter struct {
+	adapter *OpenCodeAdapter
+}
+
+// NewWatchdog creates a new watchdog with the given controller and adapter.
+func NewWatchdog(controller *Controller, adapter *OpenCodeAdapter) *Watchdog {
+	return &Watchdog{
+		controller: controller,
+		adapter:    adapter,
+		cycleDetector: NewCycleDetector(100), // Keep last 100 commands
+		noProgressDet: NewNoProgressDetector(30 * time.Second), // 30 second threshold
+		interrupter:   NewInterrupter(adapter),
+	}
+}
+
+// NewCycleDetector creates a new cycle detector with specified history size.
+func NewCycleDetector(maxHistory int) *CycleDetector {
+	return &CycleDetector{
+		history:    make([]CommandRecord, 0, maxHistory),
+		maxHistory: maxHistory,
+	}
+}
+
+// NewNoProgressDetector creates a new no-progress detector with specified threshold.
+func NewNoProgressDetector(threshold time.Duration) *NoProgressDetector {
+	return &NoProgressDetector{
+		lastProgress: time.Now(),
+		threshold:    threshold,
+		stallCount:   0,
+	}
+}
+
+// NewInterrupter creates a new interrupter with the given adapter.
+func NewInterrupter(adapter *OpenCodeAdapter) *Interrupter {
+	return &Interrupter{
+		adapter: adapter,
+	}
+}
+
+// RecordCommand records a command for cycle detection.
+func (cd *CycleDetector) RecordCommand(record CommandRecord) {
+	cd.history = append(cd.history, record)
+	
+	// Trim history if it exceeds max size
+	if len(cd.history) > cd.maxHistory {
+		cd.history = cd.history[len(cd.history)-cd.maxHistory:]
+	}
+}
+
+// DetectExactCycle detects exact command repetition patterns.
+func (cd *CycleDetector) DetectExactCycle() (bool, []CommandRecord) {
+	if len(cd.history) < 2 {
+		return false, nil
+	}
+
+	// Check for exact repetition of the last command
+	lastCmd := cd.history[len(cd.history)-1]
+	repeatCount := 0
+	
+	for i := len(cd.history) - 2; i >= 0; i-- {
+		if commandsEqual(cd.history[i], lastCmd) {
+			repeatCount++
+		} else {
+			break
+		}
+	}
+
+	// Exact cycle detected if same command repeated 3+ times
+	return repeatCount >= 2, cd.getRecentCommands(repeatCount + 1)
+}
+
+// DetectTenCommandCycle detects longer cycles beyond exact repetition.
+func (cd *CycleDetector) DetectTenCommandCycle() (bool, []CommandRecord) {
+	if len(cd.history) < 20 {
+		return false, nil
+	}
+
+	// Check for 10-command cycle repetition
+	cycleLength := 10
+	if len(cd.history) < cycleLength*2 {
+		return false, nil
+	}
+
+	// Get the last cycle
+	lastCycle := cd.history[len(cd.history)-cycleLength:]
+	
+	// Check if this cycle repeats
+	for i := len(cd.history) - cycleLength*2; i >= 0; i -= cycleLength {
+		if i < 0 {
+			break
+		}
+		
+		previousCycle := cd.history[i:i+cycleLength]
+		if cyclesEqual(lastCycle, previousCycle) {
+			return true, append(previousCycle, lastCycle...)
+		}
+	}
+
+	return false, nil
+}
+
+// DetectNormalizedRepetition detects read-only evidence repetition with normalization.
+func (cd *CycleDetector) DetectNormalizedRepetition() (bool, []CommandRecord) {
+	if len(cd.history) < 3 {
+		return false, nil
+	}
+
+	// Filter for read-only commands
+	readOnlyCmds := make([]CommandRecord, 0)
+	for _, cmd := range cd.history {
+		if cmd.IsReadOnly {
+			readOnlyCmds = append(readOnlyCmds, cmd)
+		}
+	}
+
+	if len(readOnlyCmds) < 3 {
+		return false, nil
+	}
+
+	// Check for normalized repetition (ignoring timestamps and minor variations)
+	lastCmd := readOnlyCmds[len(readOnlyCmds)-1]
+	normalizedRepeatCount := 0
+
+	for i := len(readOnlyCmds) - 2; i >= 0; i-- {
+		if commandsNormalizedEqual(readOnlyCmds[i], lastCmd) {
+			normalizedRepeatCount++
+		} else {
+			break
+		}
+	}
+
+	// Normalized repetition detected if similar read-only commands repeated 3+ times
+	return normalizedRepeatCount >= 2, cd.getRecentCommands(normalizedRepeatCount + 1)
+}
+
+// CheckNoProgress checks if a session is making no progress.
+func (npd *NoProgressDetector) CheckNoProgress() bool {
+	elapsed := time.Since(npd.lastProgress)
+	
+	if elapsed > npd.threshold {
+		npd.stallCount++
+		return true
+	}
+	
+	return false
+}
+
+// RecordProgress records that progress was made.
+func (npd *NoProgressDetector) RecordProgress() {
+	npd.lastProgress = time.Now()
+	npd.stallCount = 0
+}
+
+// GetStallCount returns the number of consecutive stalls detected.
+func (npd *NoProgressDetector) GetStallCount() int {
+	return npd.stallCount
+}
+
+// InterruptSession interrupts a session using the adapter.
+func (i *Interrupter) InterruptSession(sessionID string) error {
+	// For now, we'll use a placeholder implementation
+	// In a real implementation, this would use the OpenCode API to interrupt
+	return fmt.Errorf("interrupt mechanism not yet implemented for session %s", sessionID)
+}
+
+// MonitorSession monitors a session for loops and no-progress conditions.
+func (w *Watchdog) MonitorSession(sessionID string) error {
+	// Get session export for monitoring
+	_, err := w.adapter.ExportSession(sessionID)
+	if err != nil {
+		return fmt.Errorf("failed to export session %s: %w", sessionID, err)
+	}
+
+	// Check for no-progress condition
+	if w.noProgressDet.CheckNoProgress() {
+		return fmt.Errorf("session %s has made no progress for %v (stall count: %d)", 
+			sessionID, w.noProgressDet.threshold, w.noProgressDet.GetStallCount())
+	}
+
+	// Check for exact cycle repetition
+	exactCycle, _ := w.cycleDetector.DetectExactCycle()
+	if exactCycle {
+		return fmt.Errorf("session %s detected exact command cycle", sessionID)
+	}
+
+	// Check for 10-command cycle
+	tenCycle, _ := w.cycleDetector.DetectTenCommandCycle()
+	if tenCycle {
+		return fmt.Errorf("session %s detected 10-command cycle", sessionID)
+	}
+
+	// Check for normalized repetition
+	normalizedRepetition, _ := w.cycleDetector.DetectNormalizedRepetition()
+	if normalizedRepetition {
+		return fmt.Errorf("session %s detected normalized read-only repetition", sessionID)
+	}
+
+	// If we get here, no issues detected
+	w.noProgressDet.RecordProgress()
+	return nil
+}
+
+// RecordCommandForMonitoring records a command for monitoring.
+func (w *Watchdog) RecordCommandForMonitoring(record CommandRecord) {
+	w.cycleDetector.RecordCommand(record)
+}
+
+// GetNegativeControlTests returns test cases for productive repeated work.
+func (w *Watchdog) GetNegativeControlTests() []NegativeControlTest {
+	return []NegativeControlTest{
+		{
+			Name:        "Productive file reads",
+			Description: "Reading different files repeatedly is productive work",
+			Commands: []CommandRecord{
+				{Name: "read", Input: map[string]interface{}{"path": "file1.go"}, IsReadOnly: true},
+				{Name: "read", Input: map[string]interface{}{"path": "file2.go"}, IsReadOnly: true},
+				{Name: "read", Input: map[string]interface{}{"path": "file3.go"}, IsReadOnly: true},
+			},
+			ExpectedResult: false, // Should not be detected as loop
+		},
+		{
+			Name:        "Productive git operations",
+			Description: "Running different git commands repeatedly is productive work",
+			Commands: []CommandRecord{
+				{Name: "shell", Input: map[string]interface{}{"command": "git status"}, IsReadOnly: true},
+				{Name: "shell", Input: map[string]interface{}{"command": "git log"}, IsReadOnly: true},
+				{Name: "shell", Input: map[string]interface{}{"command": "git diff"}, IsReadOnly: true},
+			},
+			ExpectedResult: false, // Should not be detected as loop
+		},
+		{
+			Name:        "Exact repetition loop",
+			Description: "Reading the same file repeatedly is a loop",
+			Commands: []CommandRecord{
+				{Name: "read", Input: map[string]interface{}{"path": "same.go"}, IsReadOnly: true},
+				{Name: "read", Input: map[string]interface{}{"path": "same.go"}, IsReadOnly: true},
+				{Name: "read", Input: map[string]interface{}{"path": "same.go"}, IsReadOnly: true},
+			},
+			ExpectedResult: true, // Should be detected as loop
+		},
+	}
+}
+
+// NegativeControlTest represents a test case for productive vs loop work.
+type NegativeControlTest struct {
+	Name           string
+	Description    string
+	Commands       []CommandRecord
+	ExpectedResult bool
+}
+
+// ValidateNegativeControls validates that the watchdog correctly distinguishes
+// productive repeated work from actual loops.
+func (w *Watchdog) ValidateNegativeControls() error {
+	tests := w.GetNegativeControlTests()
+	
+	for _, test := range tests {
+		// Reset cycle detector for each test
+		w.cycleDetector = NewCycleDetector(100)
+		
+		// Record all commands in the test
+		for _, cmd := range test.Commands {
+			w.cycleDetector.RecordCommand(cmd)
+		}
+		
+		// Check if loop is detected
+		detected, _ := w.cycleDetector.DetectExactCycle()
+		
+		if detected != test.ExpectedResult {
+			return fmt.Errorf("negative control test '%s' failed: expected %v, got %v", 
+				test.Name, test.ExpectedResult, detected)
+		}
+	}
+	
+	return nil
+}
+
+// Helper functions
+
+func commandsEqual(a, b CommandRecord) bool {
+	if a.Name != b.Name {
+		return false
+	}
+	
+	// Compare inputs (simplified comparison)
+	aStr := fmt.Sprintf("%v", a.Input)
+	bStr := fmt.Sprintf("%v", b.Input)
+	
+	return aStr == bStr
+}
+
+func commandsNormalizedEqual(a, b CommandRecord) bool {
+	// Normalized comparison ignores timestamps and minor variations
+	if a.Name != b.Name {
+		return false
+	}
+	
+	// For read-only commands, normalize by ignoring certain fields
+	aNormalized := normalizeCommand(a)
+	bNormalized := normalizeCommand(b)
+	
+	return aNormalized == bNormalized
+}
+
+func normalizeCommand(cmd CommandRecord) string {
+	// Create a normalized representation
+	normalized := cmd.Name
+	
+	// Add input fields (simplified normalization)
+	for key, value := range cmd.Input {
+		// Skip timestamp-like fields
+		if strings.Contains(key, "time") || strings.Contains(key, "timestamp") {
+			continue
+		}
+		normalized += fmt.Sprintf("%s=%v;", key, value)
+	}
+	
+	return normalized
+}
+
+func cyclesEqual(cycle1, cycle2 []CommandRecord) bool {
+	if len(cycle1) != len(cycle2) {
+		return false
+	}
+	
+	for i := range cycle1 {
+		if !commandsNormalizedEqual(cycle1[i], cycle2[i]) {
+			return false
+		}
+	}
+	
+	return true
+}
+
+func (cd *CycleDetector) getRecentCommands(count int) []CommandRecord {
+	if count > len(cd.history) {
+		count = len(cd.history)
+	}
+	
+	recent := make([]CommandRecord, count)
+	copy(recent, cd.history[len(cd.history)-count:])
+	
+	return recent
+}

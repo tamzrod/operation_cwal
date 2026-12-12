@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Journal files (generated at runtime)
+research/v3/supervisor/journal/
+research/v3/supervisor/research/
+
+# Test artifacts
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Worktrees
+/tmp/opencode/worktrees/

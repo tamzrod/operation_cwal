@@ -3,7 +3,7 @@ Version: 2
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 36
+Checkpoint: 37
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -13,10 +13,10 @@ Authority: Owner explicitly authorized runtime-first roadmap and armed autonomou
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
 Task: V3-P001-R6
-Status: VALIDATION_COMPLETE_REVIEW_REQUIRED
+Status: EVALUATOR_CORRECTIONS_COMPLETE
 Task record: workflow/v2/tasks/V3-P001-R6.md
 Role: methodology trainer, controlled training resumption with independent review gate
-Next action: CP36 interrupt acknowledgement validation and feedback verification complete. OpenCodeAdapter.InterruptSession now validates actual API response {"interrupted":true}, rejects false/missing/malformed acknowledgements, and verifies session is no longer active through authoritative API (bounded 3 attempts). CommandRunner interface injected for deterministic testing of production implementation. All runtime tests passing. Ready for R6 independent review submission.
+Next action: CP37 evaluator corrections implemented per CP32 independent review requirements. All four defects corrected: (1) command outcome verification with status/output parsing, (2) CURRENT resolution validation with state.md parsing and authority fail-closed, (3) terminal condition evaluation with script-based criteria, (4) provider accounting documentation with explicit UNKNOWN for per-request occupancy. Comprehensive test suite passing (5/5 tests). Ready for fixture corrections microtask.
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

@@ -3,7 +3,7 @@ Version: 2
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 29
+Checkpoint: 30
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -16,7 +16,7 @@ Task: V3-P001-R1
 Status: TASK_IN_PROGRESS
 Task record: workflow/v2/tasks/V3-P001-R1.md
 Role: runtime implementer
-Next action: R1 core implementation complete (deterministic state machine, authority validation, single writer enforcement, context budget interface). All tests passing with 61.9% coverage. CP26 blocked regression test verified. Next: integrate controller with V2 state records or proceed to R2 OpenCode API adapter depending on integration verification needs.
+Next action: R1 core implementation complete and verified (deterministic state machine, authority validation, single writer enforcement, context budget interface). All tests passing with 61.9% coverage. CP26 blocked regression test verified. Historical research artifacts preserved in Git (P1 trial instrumentation/log, M4 completion summary, V3-P001 status report). Next: integrate controller with V2 state records or proceed to R2 OpenCode API adapter depending on integration verification needs.
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter
@@ -34,5 +34,5 @@ Attempt IDs/outcomes: CP23–26 interrupted/looping pilot evidence retained; zer
 Split lineage: none; depth 0
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Handoff: workflow/v2/handoff.md, checkpoint 29.
-CP26 full prior state preserved at 589a05ae34b7721c90e912f6d7d2a8518b3da8a0. CP27 owner-authorized runtime-first ordering; evidence ledger published; R0 promoted and accepted. CP28: R0 acceptance recorded, R1 promoted with deterministic state contract defined. CP29: R1 core implementation complete — deterministic state machine, authority validation, single writer enforcement, context budget interface implemented in Go under runtime/v3/. All tests passing (61.9% coverage). CP26 blocked regression test verified. No runtime integration or validated learning claimed yet.
+Handoff: workflow/v2/handoff.md, checkpoint 30.
+CP26 full prior state preserved at 589a05ae34b7721c90e912f6d7d2a8518b3da8a0. CP27 owner-authorized runtime-first ordering; evidence ledger published; R0 promoted and accepted. CP28: R0 acceptance recorded, R1 promoted with deterministic state contract defined. CP29: R1 core implementation complete — deterministic state machine, authority validation, single writer enforcement, context budget interface implemented in Go under runtime/v3/. All tests passing (61.9% coverage). CP26 blocked regression test verified. No runtime integration or validated learning claimed yet. CP30: Historical research artifacts preserved in Git (P1 trial instrumentation/log from CP23, M4 completion summary and V3-P001 status report from CP21). R1 implementation verified with all tests passing.

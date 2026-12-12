@@ -16,7 +16,7 @@ Task: V3-P001-RL-P1
 Status: TASK_IN_PROGRESS
 Task record: workflow/v2/tasks/V3-P001-RL-P1.md
 Role: evidence analyst / planner (baseline measurement only)
-Next action: Recover interrupted pilot evidence and validate instrumentation/evaluator under CP24 containment amendment. Verify local quiescence first. No agent-launched sessions; owner-managed fresh contexts only. Zero eligible completed trials; no candidate implementation yet.
+Next action: Awaiting independent review of fixture design before executing five trials. Owner must configure OpenCode permission settings for read-only mode, verify permission enforcement, and conduct independent review of research/v3/learning/P1-CP25-FIXTURE-DESIGN.md. Agent never launches child sessions; owner starts each trial manually. Zero eligible completed trials; no candidate implementation yet.
 ## Queued objectives
 - RL-P1 Control and task management
 - RL-P2 Context management

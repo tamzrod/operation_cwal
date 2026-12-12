@@ -1,52 +1,61 @@
 # CWAL V2 Handoff
-Package ID: ICC-HK-001
-Checkpoint: 9
-Date: 2026-12-11
+Package ID: V3-P001
+Checkpoint: 10
+Date: 2026-12-12
 
-## Checkpoint 9 — ICC-HK-M3 Complete (Final)
+## Checkpoint 10 — V3-P001 Initialized
 
-**Task:** Focused final diff and existing regression verification; report readiness and disarm.
+**Task:** Initialize Operation CWAL V3 preparation package.
 
 **Completed Actions:**
-1. Reviewed complete package diff from enrollment baseline (e4f5142) to current HEAD
-2. Executed existing regression tests: test_issue3_fix.py (3/3 pass), test_issue3_regression.py (4/4 pass)
-3. Verified no regressions introduced by housekeeping work
-4. Created final summary report: research/icc/maintenance-convergence/ICC-HK-001-FINAL-SUMMARY.md
-5. Updated state to WORK_PACKAGE_READY and disarmed autonomous execution
+1. Read and analyzed planning/V3-PREPARATION-ROADMAP.md
+2. Created task records V3-P001-M0 through V3-P001-M7 from roadmap milestones
+3. Updated state to TASK_IN_PROGRESS with ARMED_AUTONOMOUS execution
+4. Set current task to V3-P001-M0 (Baseline and inventory)
+5. Preserved all historical evidence from ICC-HK-001 package
 
-**Package Summary:**
-- 41 files changed, 379 insertions(+), 8,265 deletions(-)
-- Net reduction: 7,886 lines (documentation consolidation)
-- All evidence preserved in Git history and authoritative reports
-- No engine changes, no test changes, no scope expansion
+**Package Structure:**
+- V3-P001-M0: Baseline and inventory (CURRENT)
+- V3-P001-M1: Select and build fixture
+- V3-P001-M2: V2 baseline
+- V3-P001-M3: Local supervisor
+- V3-P001-M4: Recursive recovery
+- V3-P001-M5: Evidence-driven CWAL repair
+- V3-P001-M6: Comparative replay
+- V3-P001-M7: V3 readiness
 
-**Test Results:**
-```
-test_issue3_fix.py: 3/3 tests pass ✅
-test_issue3_regression.py: 4/4 tests pass ✅
-```
+**Authority and Scope:**
+Owner explicitly authorized execution of V3-P001 and publication to v3-preparation branch within roadmap's defined scope on 2026-12-12.
 
-## Package Status
+**Constraints:**
+- Use current CWAL V2 framework to develop and test V3
+- One active writing session at a time
+- 20K context budget per microtask
+- Preserve verified progress across fresh sessions
+- Commit and push every verified significant progress event to v3-preparation
+- Verify remote SHA after each push
+- Do not modify main, create PR, or merge
+- Implement actual session-control automation (not simulated)
 
-**Status:** WORK_PACKAGE_READY  
-**Autonomous Execution:** DISARMED  
-**Next Step:** Owner review. Separate authorization required for PR submission.
+**Next Action:**
+Execute V3-P001-M0: Baseline and inventory
+- Pin CWAL revision (current HEAD on v3-preparation)
+- Document local harness/model/config
+- Catalogue existing tests and run them
+- Verify active package state (ICC-HK-001 complete)
+- Document API capabilities for session management
+- Preserve any unfinished packages from prior work
 
-**Not Authorized by This Package:**
-- PR creation
-- Merge to main
-- Issue closure
-- Production adoption
+## Historical Package Reference
 
-## Authoritative Reports
-
-1. **Original Investigation:** research/icc/maintenance-convergence/FINAL-REPORT.md (ICC-MAINTENANCE-CONVERGENCE-001)
-2. **Issue #3 Corrections:** research/icc/maintenance-convergence/ICC-CONVERGENCE-FIX-001-FINAL.md (ICC-CONVERGENCE-FIX-001)
-3. **Pilot Consolidation:** research/icc/maintenance-convergence/PILOT-CONSOLIDATION-2026-12-10.md
-4. **Housekeeping Summary:** research/icc/maintenance-convergence/ICC-HK-001-FINAL-SUMMARY.md
+**ICC-HK-001 (Completed at Checkpoint 9):**
+- Status: WORK_PACKAGE_READY
+- All evidence preserved in Git history and archive
+- Authoritative reports accessible in research/icc/maintenance-convergence/
+- No further action required; historical reference only
 
 ## Conclusion
 
-Housekeeping package ICC-HK-001 has successfully completed all objectives within authorized scope. The repository now has a single authoritative report for the ICC-CONVERGENCE-FIX-001 package, clear dispatch integration boundaries in MAP.md, and verified no regressions introduced by housekeeping work. All evidence preserved and accessible.
+V3-P001 package initialized successfully. Execution armed autonomously. Current task is baseline inventory (M0). Ready to proceed with recursive autonomous improvement of Operation CWAL through controlled dummy project execution.
 
-**Package complete. Ready for owner review.**
+**Next routine prompt:** `operation cwal`

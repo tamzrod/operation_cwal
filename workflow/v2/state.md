@@ -1,22 +1,28 @@
 # CWAL V2 State
 Version: 2
-Package ID: ICC-HK-001
-Status: WORK_PACKAGE_READY
-Execution: DISARMED
-Checkpoint: 9
+Package ID: V3-P001
+Status: TASK_IN_PROGRESS
+Execution: ARMED_AUTONOMOUS
+Checkpoint: 10
 Target repository: tamzrod/operation_cwal
-Branch: research/icc-maintenance-convergence
-Trusted upstream: origin/research/icc-maintenance-convergence
-Enrollment baseline: e4f5142ee72ebede7f26dd26e0db5460310bf1dd
-Authority: Owner explicitly requested "initialize housekeeping cwal and arm" on 2026-12-11, following read-only pre-PR findings.
-Scope: consolidate redundant branch-added reports preserving unique evidence; reconcile workflow state/handoff and optional research integration wording in versions/v2/MAP.md; focused final diff and existing regression tests. Commit/push non-force housekeeping checkpoints on this research branch only. No engine changes, new research, architecture, downstream mutation, PR, merge, issue closure or production adoption.
+Branch: v3-preparation
+Trusted upstream: origin/v3-preparation
+Enrollment baseline: a89a770 (current HEAD on v3-preparation)
+Authority: Owner explicitly authorized "Initialize Operation CWAL V3 preparation" and "execution of V3-P001 and publication to the v3-preparation branch within the roadmap's defined scope" on 2026-12-12.
+Scope: Recursive autonomous improvement of Operation CWAL itself through execution of a controlled dummy project inside this repository. Use current CWAL V2 framework to develop and test V3. Convert published roadmap into ordered, bounded microtasks with mechanically verifiable acceptance criteria. Implement external local supervisor capable of creating fresh OpenCode sessions, issuing `operation cwal`, detecting stalls, aborting stalled sessions, and resuming from durable checkpoints. When actual CWAL defect encountered, reproduce it, create regression test, repair CWAL, verify improvement, and resume dummy project. One active writing session at a time. 20K context budget per microtask. Preserve verified progress across fresh sessions. Measure significant progress according to published roadmap. Commit and push every verified significant progress event to v3-preparation. Verify remote SHA. Preserve independent verification, retry limits, rollback capability, and supervisor safety boundaries. Do not modify main, create PR, or merge.
 ## CURRENT
-Task: (none — package complete)
-Status: WORK_PACKAGE_READY
-Task record: workflow/v2/tasks/ICC-HK-M3.md
-Next action: Owner review. Separate authorization required for PR submission.
+Task: V3-P001-M0 (Baseline and inventory)
+Status: TASK_IN_PROGRESS
+Task record: workflow/v2/tasks/V3-P001-M0.md
+Next action: Execute M0 baseline inventory - pin CWAL revision, document harness/model/config, catalogue existing tests, verify active package state, document API capabilities, preserve unfinished packages.
 ## Queued objectives
-(none — final task in progress)
+- V3-P001-M1: Select and build fixture (Go CLI job queue)
+- V3-P001-M2: V2 baseline (three runs from clean fixture)
+- V3-P001-M3: Local supervisor (external controller with durable journal)
+- V3-P001-M4: Recursive recovery (inject failures, verify recovery)
+- V3-P001-M5: Evidence-driven CWAL repair (reproduce defect, patch, verify)
+- V3-P001-M6: Comparative replay (baseline vs candidate, three repetitions)
+- V3-P001-M7: V3 readiness (independent audit, propose specification)
 Queue is not execution authority; elaborate and promote one task at a time.
 ## Failure accounting
 Package failed attempts: 0 (new package)
@@ -26,8 +32,6 @@ Split lineage: none; depth 0
 Threshold: 3; maximum split depth: 3.
 Prior package records retained at enrollment baseline; no retroactive reset of prior counts.
 ## Checkpoint
-Handoff: workflow/v2/handoff.md, checkpoint 9.
-Prior package ICC-CONVERGENCE-FIX-001 recorded complete at checkpoint 5; historical records preserved in Git. Reported 7/7 downstream acceptance and 60/60 regressions, not independently rerun during enrollment.
-Checkpoint 7: ICC-HK-M1 complete. Consolidated 34 redundant root reports into single authoritative report (research/icc/maintenance-convergence/ICC-CONVERGENCE-FIX-001-FINAL.md). Preserved unique evidence (60/60 tests, 7/7 acceptance criteria). Updated PILOT-CONSOLIDATION references. Commit e9dce64 pushed to remote.
-Checkpoint 8: ICC-HK-M2 complete. Clarified dispatch integration boundary in MAP.md. Created ICC-HK-M2 task record. Commit a81cd1d pushed to remote.
-Checkpoint 9: ICC-HK-M3 complete. Final diff reviewed, regression tests verified (3/3 fix tests, 4/4 regression tests pass). Package marked WORK_PACKAGE_READY. Autonomous execution disarmed.
+Handoff: workflow/v2/handoff.md, checkpoint 10.
+Prior package ICC-HK-001 recorded complete at checkpoint 9; historical records preserved in Git and archive. All evidence from ICC-HK-001 retained and accessible.
+Checkpoint 10: V3-P001 initialized. Created task records M0-M7 from published roadmap. Set execution to ARMED_AUTONOMOUS. Current task: V3-P001-M0 (baseline inventory).

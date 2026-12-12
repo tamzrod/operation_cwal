@@ -12,11 +12,11 @@ Research baseline: 62fa3a0f3e48b78579f9b89e8ec19f0170868ed7
 Authority: Owner authorized revised recursive learning roadmap, autonomous execution and push of significant verified progress to v3-preparation on 2026-12-12. Preserve original authorization and evidence in Git.
 Scope: planning/V3-RECURSIVE-LEARNING-ROADMAP.md is active. Train CWAL methodology through controlled evidence, task/context management, ICC navigation and relationships, execution and independent validation. Scoped candidate changes in isolated worktree; one writer; 20K context target; no main/PR/merge/force push or permission escalation. Preserve delta-only ICC discipline, frozen evaluator and acceptance, rollback and bounded retries. Continue through every significant checkpoint without routine confirmation. Actual errors with safe retries are not terminal; stop only at real unresolved blocker, role/safety gate, evidenced runtime/context limit, run bound or curriculum completion.
 ## CURRENT
-Task: V3-P001-RL-P0
+Task: V3-P001-RL-P1
 Status: TASK_IN_PROGRESS
-Task record: workflow/v2/tasks/V3-P001-RL-P0.md
-Role: evidence analyst / planner
-Next action: Audit initial findings against targeted M3/M4 source and evidence, record dispositions, freeze independent regression/evaluation scenarios before candidate changes.
+Task record: workflow/v2/tasks/V3-P001-RL-P1.md
+Role: evidence analyst / planner (baseline measurement only)
+Next action: Execute 5 fresh bootstrap trials with token instrumentation; verify correct CURRENT selection and authority resolution; measure actual context usage against baseline. No candidate implementation yet.
 ## Queued objectives
 - RL-P1 Control and task management
 - RL-P2 Context management
@@ -33,5 +33,5 @@ Attempt IDs/outcomes: none for new CURRENT
 Split lineage: none; depth 0
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Handoff: workflow/v2/handoff.md, checkpoint 22.
-Prior checkpoints 10–21 and M0–M7 records preserved at research baseline; M0/M1 historical completed, M2 fixture benchmark only, M2B partial behavioral baseline, M3/M4 acceptance pending audit, old M5–M7 sequence superseded by owner-approved RL roadmap (not passed or erased). Checkpoint 22: owner-approved replan, initial observations recorded, P0 promoted. No experimental repair or test validation claimed.
+Handoff: workflow/v2/handoff.md, checkpoint 23.
+Prior checkpoints 10–22 and M0–M7 records preserved at research baseline; M0/M1 historical completed, M2 fixture benchmark only, M2B partial behavioral baseline, M3 plan only (no live integration evidence), M4 mock tests pass but supervisor integration unverified, old M5–M7 sequence superseded by owner-approved RL roadmap (not passed or erased). Checkpoint 23: P0 evidence audit complete, 8 findings classified (L003-L005, L008 validated; L001, L002, L006 require reproduction; L007 requires instrumentation), evaluator scenarios frozen, P1 promoted. No candidate changes yet; baseline measurement only.

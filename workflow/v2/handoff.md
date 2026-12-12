@@ -12,12 +12,14 @@ Owner authorized runtime-first roadmap, ARMED_AUTONOMOUS. Active: planning/V3-RU
   - V3-P001 status report (CP21 comprehensive progress snapshot)
 - R1 implementation verified with all tests passing (61.9% coverage)
 - CP26 blocked regression test confirmed working
+- R1 task marked complete with all acceptance criteria met
+- R2 promoted per roadmap
 
-**Implementation status:**
+**R1 Implementation (complete):**
 - runtime/v3/state.go: State and Authority enums, transition table, PackageState with CanTransition/Transition/Block/Unblock methods
 - runtime/v3/controller.go: Controller orchestrating state transitions with SetAuthority, Reconcile, LoadCurrent, CheckAuthority, ExecuteMicrotask, Verify, CheckpointPublish, ResetContinue, Block, Unblock, AcquireWriter, ReleaseWriter
 - runtime/v3/single_writer.go: SingleWriter with Acquire/Release/IsLocked/CurrentWriter methods
 - runtime/v3/context_budget.go: ContextBudget with CanExecute/IsWarning/UpdateTokens/RemainingTokens/Utilization methods (unknown telemetry fails closed)
 - runtime/v3/controller_test.go: Comprehensive tests for state transitions, authority validation, CP26 blocked regression, single writer enforcement, context budget interface
 
-**CURRENT V3-P001-R1:** R1 core implementation complete and verified. Next action: integrate controller with V2 state records or proceed to R2 OpenCode API adapter depending on integration verification needs. No agent-launched model sessions, no service restart, no unrelated interruption. One writer, 20K context target, owner-managed fresh boundaries. Publish coherent significant progress atomically and verify remote once; continue armed within gates. Resume with operation cwal.
+**CURRENT V3-P001-R2:** R2 promoted. Next action: Discover and document OpenCode v2.2.5 API capabilities. Verify active/interrupt mechanisms. Map interfaces to controller needs. Implement adapter integration with R1 controller. Write tests for API discovery and integration without launching actual model sessions. No agent-launched model sessions, no service restart, no unrelated interruption. One writer, 20K context target, owner-managed fresh boundaries. Publish coherent significant progress atomically and verify remote once; continue armed within gates. Resume with operation cwal.

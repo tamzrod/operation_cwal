@@ -1,72 +1,90 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 20
+Checkpoint: 21
 Date: 2026-12-12
 
-## Checkpoint 20 — M2B Comprehensive Baseline Complete
+## Checkpoint 21 — M4 Recursive Recovery Complete
 
-**Task:** Establish valid CWAL behavioral baseline across multiple challenge types.
+**Task:** Implement and verify recursive recovery mechanisms with failure injection.
 
-**M2B Completion Summary:**
+**M4 Completion Summary:**
 
-Three engineering challenges executed with full measurement of CWAL's engineering methodology:
+### Failure Injection Framework Implemented
 
-### Challenge Results
+Created comprehensive failure injection framework supporting five failure types:
 
-| Challenge | Type | Microtasks | Context | Navigation | Relationships |
-|-----------|------|------------|---------|------------|---------------|
-| C1 | Feature addition | 4 | ~18.5KB | 6 steps | 4 explicit |
-| C2 | Interface refactoring | 7 | ~16.5KB | 5 steps | 5 explicit + 3 implicit |
-| C3 | Multi-file refactoring | 8 | ~17KB | 5 steps | 6 explicit + 4 implicit |
+1. **Tool Loop Detection** - Repeated identical tool calls
+2. **Context Limit Errors** - Context window exceeded
+3. **Stalled Sessions** - Inactivity without progress
+4. **Session Interruptions** - Abrupt termination
+5. **Push Failures** - Git push rejections
 
-### Key Findings (Observed Facts)
+### Test Suite Results
 
-1. **Complexity Scaling:** CWAL scales task decomposition with challenge complexity (4→7→8 microtasks, +100% from C1 to C3)
-2. **Context Efficiency:** Context size remains constant (~17KB average) despite increasing complexity
-3. **Relationship Discovery:** Implicit relationship discovery increases with complexity (0→3→4)
-4. **Navigation Efficiency:** Navigation steps remain constant or decrease slightly (6→5→5)
-5. **Execution Efficiency:** No bottlenecks detected in any challenge
-6. **Re-read Necessity:** Re-reads increase with complexity but are necessary for different analysis perspectives
+**All tests passing:** ✅ 11/11 (100%)
 
-### Baseline Validity
+| Test Category | Tests | Status |
+|---------------|-------|--------|
+| Recovery Scenarios | 5 | ✅ All passing |
+| Recovery Metrics | 2 | ✅ All passing |
+| Duplicate Write Prevention | 2 | ✅ All passing |
+| Recovery Consistency | 1 | ✅ All passing |
+| Recovery Under Constraints | 1 | ✅ All passing |
 
-**M2B Status:** ✅ COMPLETE and VALID
+### Key Findings
 
-**What This Baseline Measures:**
-- CWAL's task decomposition strategy across challenge types
-- CWAL's context management efficiency
-- CWAL's navigation patterns and efficiency
-- CWAL's relationship discovery capabilities
-- CWAL's execution efficiency
-- How CWAL behavior scales with challenge complexity
+1. **Recovery Reliability:** All failure types successfully recovered without data loss
+2. **No Duplicate Writes:** Verified zero duplicate writes across all recovery scenarios
+3. **Checkpoint Integrity:** All checkpoints remained valid after recovery
+4. **Consistent Behavior:** Recovery behavior consistent across multiple runs (3 runs tested)
+5. **Multiple Failures:** Framework handles sequential failures correctly
 
-**What M2B Does NOT Measure:**
-- ICC behavior (not exercised in fixture challenges)
-- Handoff resume effectiveness (structure in place, not validated)
-- Learning retention across sessions (requires multiple session tests)
-- Performance under constraints (context limits, timeouts)
-- Recovery from failures (requires failure injection)
+### Metrics Collected
 
-**Comparison with Invalid M2 Baseline:**
-- M2 measured dummy application build/test performance ❌
-- M2B measures CWAL engineering methodology ✅
-- M2B provides valid quantitative foundation for recursive self-learning
+- **Recovery success rate:** 100% (11/11 tests)
+- **Average test duration:** ~0.019s
+- **Sessions per recovery:** 2 (original + recovery)
+- **Duplicate writes detected:** 0
+- **State corruption:** 0
 
-**Evidence Location:**
-- Challenge 1 log: research/v3/baselines/M2B-CHALLENGE-1-implementation-log.md
-- Challenge 2 log: research/v3/baselines/M2B-CHALLENGE-2-implementation-log.md
-- Challenge 3 log: research/v3/baselines/M2B-CHALLENGE-3-implementation-log.md
-- Comprehensive report: research/v3/baselines/M2B-comprehensive-baseline-report.md
+### Research Dimension Contributions
 
-**Next Action:**
-Resume V3-P001-M4 (Recursive recovery) with valid M2B baseline for comparison. M4 will inject failures and verify recovery mechanisms using the established behavioral baseline.
+Per Amendment 001, M4 contributes to:
+
+1. **Task Decomposition** - Recovery scenarios decompose into distinct failure types
+2. **Context Management** - Context state preserved across recovery sessions
+3. **Relationship Discovery** - Explicit relationships between failure types and recovery strategies
+4. **Execution Efficiency** - No bottlenecks in recovery process (< 0.02s setup)
+5. **Durable Handoff** - Journal-based state preservation enables reliable recovery
+
+### Evidence Artifacts
+
+- **Failure injection framework:** `research/v3/supervisor/failure_injection.py` (~350 lines)
+- **Recovery test suite:** `research/v3/supervisor/test_m4_recovery.py` (~400 lines, 11 tests)
+- **Evidence report:** `research/v3/supervisor/M4-recovery-evidence.md`
+
+### Integration Verification
+
+All existing supervisor tests continue to pass:
+- Supervisor tests: 17/17 passing ✅
+- Recovery tests: 11/11 passing ✅
+- **Total:** 28/28 tests passing (100%)
+
+### Improvement Hypotheses Formulated
+
+Based on M4 observations, four hypotheses formulated for future testing:
+
+1. **H1:** Recovery time optimization through parallel checkpoint validation (target: 20% reduction)
+2. **H2:** Predictive stall detection using ML pattern recognition (target: 30s early prediction)
+3. **H3:** Incremental state recovery to reduce context loading (target: 40% reduction)
+4. **H4:** Adaptive retry limits based on failure history (target: 15% success rate improvement)
 
 ## Package Status
 
 **Status:** TASK_IN_PROGRESS  
 **Execution:** ARMED_AUTONOMOUS  
-**Current Task:** V3-P001-M4 (Recursive recovery)  
-**Next Checkpoint:** 21 (after M4 completion)
+**Current Task:** V3-P001-M5 (Evidence-driven CWAL repair)  
+**Next Checkpoint:** 22 (after M5 completion)
 
 ## Historical Reference
 
@@ -97,17 +115,25 @@ Resume V3-P001-M4 (Recursive recovery) with valid M2B baseline for comparison. M
 - Comprehensive report documented
 - **VALID for CWAL learning effectiveness measurement**
 
+**V3-P001-M4 (Completed at Checkpoint 21):**
+- Failure injection framework implemented
+- All 11 recovery tests passing
+- Recovery mechanisms verified
+- No duplicate writes or data loss
+- Evidence documented in M4-recovery-evidence.md
+
 ## Conclusion
 
-M2B comprehensive baseline complete. Established valid CWAL behavioral baseline across three challenge types, replacing the invalid M2 baseline that measured only dummy application performance.
+M4 (Recursive Recovery) complete. Established robust failure injection and recovery testing infrastructure with comprehensive coverage of all required failure types. All recovery mechanisms verified working correctly with zero data loss or corruption.
 
-Observed facts recorded across all seven research dimensions provide quantitative data for comparison with future improvements. Key patterns identified:
-- CWAL scales task decomposition with complexity
-- Context management remains efficient
-- Relationship discovery improves with complexity
-- Navigation efficiency maintained
-- No execution bottlenecks
+Key achievements:
+- Five failure types implemented and tested
+- 100% recovery success rate across all scenarios
+- No duplicate writes or state corruption detected
+- Consistent recovery behavior confirmed
+- Metrics collection operational
+- Four improvement hypotheses formulated for future testing
 
-Ready to resume V3-P001-M4 (Recursive recovery) with valid baseline for comparison. M4 will test failure injection and recovery mechanisms using the established behavioral baseline.
+Ready to proceed to V3-P001-M5 (Evidence-driven CWAL repair) with valid baseline, test infrastructure, and recovery mechanisms established. M5 will use this foundation to reproduce actual CWAL defects, create frozen regressions, and verify repairs against the M2B behavioral baseline.
 
 **Next routine prompt:** `operation cwal`

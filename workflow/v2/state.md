@@ -33,7 +33,7 @@ Attempt IDs/outcomes: CP23 pilot interrupted by owner; uncontrolled lifecycle, i
 Split lineage: none; depth 0
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Handoff: workflow/v2/handoff.md, checkpoint 25.
+Handoff: workflow/v2/handoff.md, checkpoint 26.
 Prior checkpoints 10–22 and M0–M7 records preserved at research baseline; M0/M1 historical completed, M2 fixture benchmark only, M2B partial behavioral baseline, M3 plan only (no live integration evidence), M4 mock tests pass but supervisor integration unverified, old M5–M7 sequence superseded by owner-approved RL roadmap (not passed or erased). Checkpoint 23: P0 evidence audit complete, 8 findings classified (L003-L005, L008 validated; L001, L002, L006 require reproduction; L007 requires instrumentation), evaluator scenarios frozen, P1 promoted. No candidate changes yet; baseline measurement only.
 
 CP24: owner-directed containment correction and observational findings published; P1 remains CURRENT. No trial acceptance. No autonomous child launches or permission escalation. Existing V2 ICC selective context/zoom and delta-only discipline retained.
@@ -43,3 +43,5 @@ CP24 evidence reconciliation: Trial 1 (ses_d9613cab8ffe8XKYFvrW2sjZJj) status co
 CP24 quiescence verification: No active trial sessions or background workers detected. All three trial exports (trial-1.json, trial-2.json, trial-3.json) show interrupted/aborted states. Only current interactive OpenCode session running. Local artifacts preserved. See research/v3/learning/P1-QUIESCENCE-VERIFICATION.md for detailed evidence.
 
 CP25 evaluator validation: Instrumentation and evaluator logic validated against existing trial exports. Corrections applied: cache read interpretation clarified (cumulative vs per-request), historical reads boundary corrected (pre-CURRENT only), recursive scans boundary clarified (pre-router only), token accounting documented (cumulative session totals). All three trials validated successfully; evaluator logic accurately reflects recorded events. Per-request prompt occupancy unavailable in current export format (UNKNOWN). Instrumentation method sufficient for baseline measurement once eligible completed trials exist. See research/v3/learning/P1-CP24-EVALUATOR-VALIDATION.md for detailed validation.
+
+CP26 fixture design: Externally controlled, isolated read-only bootstrap participant fixture designed per CP24 containment amendment. Identical prompt (bare `operation cwal`), identical starting snapshot (commit b8775ee, branch v3-preparation), no spawn/write permission, unique trial ID format (P1-T{N}-{YYYYMMDD}-{HHMMSS}), four terminal boundary conditions (COMPLETED/INTERRUPTED/TIMEOUT/ERROR). Differences from CP23 documented: owner-controlled launch, explicit permission restrictions, real-time monitoring, structured metadata. Independent review required before executing five trials. See research/v3/learning/P1-CP25-FIXTURE-DESIGN.md for detailed design.

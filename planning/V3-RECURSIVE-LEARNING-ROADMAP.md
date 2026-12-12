@@ -1,5 +1,5 @@
 # Operation CWAL V3 — Recursive Learning Roadmap
-Active at checkpoint 22, 2026-12-12. Package V3-P001, branch v3-preparation. Owner authorized autonomous execution and significant-progress publication. Supersedes the execution sequence of V3-PREPARATION-ROADMAP.md; preserve that document, amendment 001, fixture and all historical evidence. V2 remains the selected framework; no release or migration.
+Historical roadmap (execution ordering superseded by V3-RUNTIME-FIRST-ROADMAP.md at CP27; original research acceptance retained). Active at checkpoint 22, 2026-12-12. Package V3-P001, branch v3-preparation. Owner authorized autonomous execution and significant-progress publication. Supersedes the execution sequence of V3-PREPARATION-ROADMAP.md; preserve that document, amendment 001, fixture and all historical evidence. V2 remains the selected framework; no release or migration.
 
 ## Objective
 Train CWAL methodology, not model weights or the dummy application. Learn from actual successful, failed and inefficient engineering sessions. Separate task completion from validated reusable learning. Use fresh sessions, same model/config for matched comparisons, 20K context target, one writer, bounded attempts. Preserve ICC delta-only discipline and existing semantic query research.

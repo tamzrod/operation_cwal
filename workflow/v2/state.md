@@ -39,3 +39,5 @@ Prior checkpoints 10–22 and M0–M7 records preserved at research baseline; M0
 CP24: owner-directed containment correction and observational findings published; P1 remains CURRENT. No trial acceptance. No autonomous child launches or permission escalation. Existing V2 ICC selective context/zoom and delta-only discipline retained.
 
 CP24 evidence reconciliation: Trial 1 (ses_d9613cab8ffe8XKYFvrW2sjZJj) status corrected from COMPLETED to INTERRUPTED. Session ended with pending tool calls during instrumentation setup phase; no final response produced. Bootstrap behavior correct (all 6 success criteria passed during bootstrap phase), but trial incomplete. Zero eligible completed trials confirmed. See research/v3/learning/P1-TRIAL-STATUS-CORRECTION.md for detailed evidence.
+
+CP24 quiescence verification: No active trial sessions or background workers detected. All three trial exports (trial-1.json, trial-2.json, trial-3.json) show interrupted/aborted states. Only current interactive OpenCode session running. Local artifacts preserved. See research/v3/learning/P1-QUIESCENCE-VERIFICATION.md for detailed evidence.

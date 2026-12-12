@@ -13,10 +13,10 @@ Authority: Owner explicitly authorized runtime-first roadmap and armed autonomou
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
 Task: V3-P001-R6
-Status: EVALUATOR_CORRECTIONS_COMPLETE
+Status: CORRECTIONS_COMPLETE_REVIEW_REQUIRED
 Task record: workflow/v2/tasks/V3-P001-R6.md
 Role: methodology trainer, controlled training resumption with independent review gate
-Next action: CP37 evaluator corrections implemented per CP32 independent review requirements. All four defects corrected: (1) command outcome verification with status/output parsing, (2) CURRENT resolution validation with state.md parsing and authority fail-closed, (3) terminal condition evaluation with script-based criteria, (4) provider accounting documentation with explicit UNKNOWN for per-request occupancy. Comprehensive test suite passing (5/5 tests). Ready for fixture corrections microtask.
+Next action: CP37 evaluator and fixture corrections complete per CP32 independent review requirements. Evaluator: all four defects corrected (command outcome verification, CURRENT resolution validation, terminal condition evaluation, provider accounting documentation). Fixture: all four defects corrected (permission schema verification, read-only .git conflict resolution, orchestration file exclusion, isolation verification enhancement). Comprehensive test suites passing (evaluator 5/5, fixture 6/6). Ready for independent re-review submission.
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

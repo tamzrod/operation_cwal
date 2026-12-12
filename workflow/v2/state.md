@@ -3,7 +3,7 @@ Version: 2
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 12
+Checkpoint: 13
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -14,7 +14,8 @@ Scope: Recursive autonomous improvement of Operation CWAL itself through executi
 Task: V3-P001-M2 (V2 baseline)
 Status: TASK_IN_PROGRESS
 Task record: workflow/v2/tasks/V3-P001-M2.md
-Next action: Execute M2 - run fixture under V2 with manual recovery if necessary; record task completion, stalls, session count, context and elapsed time; repeat three times from clean fixture.
+Amendment: V3-P001-AMENDMENT-001 (recursive self-learning focus)
+Next action: Execute M2 with amended focus - run fixture under V2, observe CWAL behavior across seven research dimensions, measure context/navigation/task management/correctness, identify inefficiencies, formulate improvement hypotheses.
 ## Queued objectives
 - V3-P001-M3: Local supervisor (external controller with durable journal)
 - V3-P001-M4: Recursive recovery (inject failures, verify recovery)
@@ -30,8 +31,9 @@ Split lineage: none; depth 0
 Threshold: 3; maximum split depth: 3.
 Prior package records retained at enrollment baseline; no retroactive reset of prior counts.
 ## Checkpoint
-Handoff: workflow/v2/handoff.md, checkpoint 12.
+Handoff: workflow/v2/handoff.md, checkpoint 13.
 Prior package ICC-HK-001 recorded complete at checkpoint 9; historical records preserved in Git and archive. All evidence from ICC-HK-001 retained and accessible.
 Checkpoint 10: V3-P001 initialized. Created task records M0-M7 from published roadmap. Set execution to ARMED_AUTONOMOUS. Current task: V3-P001-M0 (baseline inventory).
 Checkpoint 11: V3-P001-M0 complete. Baseline inventory documented: CWAL revision pinned (42b65c0), harness/model/config documented, 7/7 existing tests passing, no unfinished packages, API capabilities assessed. Ready to proceed to M1 (fixture selection).
 Checkpoint 12: V3-P001-M1 complete. Go CLI job queue fixture implemented and tested (10/10 tests passing). Fixture frozen at research/v3/fixtures/job-queue/, commit 20f4fa3. All acceptance criteria met. Ready to proceed to M2 (V2 baseline).
+Checkpoint 13: V3-P001-AMENDMENT-001 recorded. Amendment establishes recursive self-learning and improvement of CWAL's engineering methodology as primary objective. Seven research focus areas defined. Controlled curriculum requirements established. Training cycle protocol documented. Measurement separation mandated. Ready to execute M2 with amended focus.

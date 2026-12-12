@@ -1,50 +1,46 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 12
+Checkpoint: 13
 Date: 2026-12-12
 
-## Checkpoint 12 — V3-P001-M1 Complete
+## Checkpoint 13 — V3-P001 Amendment Recorded
 
-**Task:** Select and build fixture for CWAL V3 preparation.
+**Task:** Amend V3-P001 before executing M2.
 
 **Completed Actions:**
-1. Evaluated 3 candidate fixture projects against criteria (deterministic, offline, bounded runtime, no credentials, resettable)
-2. Selected Go CLI job queue with persistence, validation, and restart recovery
-3. Implemented complete fixture in research/v3/fixtures/job-queue/
-4. Created comprehensive test suite (10 test functions, all passing)
-5. Verified deterministic behavior and reset capability
-6. Documented failure injection points for CWAL testing
-7. Committed and pushed fixture (commit 20f4fa3)
+1. Reviewed user requirements for recursive self-learning focus
+2. Created amendment document V3-P001-AMENDMENT-001
+3. Updated state to reflect amendment
+4. Prepared for M2 execution with amended focus
 
-**Fixture Details:**
-- **Location:** research/v3/fixtures/job-queue/
-- **Language:** Go 1.26
-- **Components:** main.go, queue.go, validation.go, queue_test.go
-- **Test Results:** 10/10 tests passing (100%)
-- **Runtime:** Full test suite in 0.004 seconds
-- **Features:** Job submission, processing, persistence, recovery, validation, reset
+**Amendment Details:**
+- **Primary Objective:** Recursive self-learning and improvement of CWAL's engineering methodology
+- **Seven Research Focus Areas:** Task decomposition, context management, ICC accuracy, navigation efficiency, relationship discovery, execution efficiency, durable handoff
+- **Controlled Curriculum:** Feature additions, cross-module changes, dependency changes, refactoring, bug fixes, context-limited tasks
+- **Training Cycle Protocol:** 10-step cycle from execution through validation and retention
+- **Measurement Separation:** Dummy project progress vs CWAL learning progress tracked independently
 
-**Job Types:**
-- echo: Always succeeds (happy path)
-- fail: Always fails (error handling)
-- compute: Succeeds with numeric payload (validation)
-
-**M1 Acceptance Criteria:** ✅ All 5 criteria met
+**M1 Completion (Preserved):**
+- Fixture: research/v3/fixtures/job-queue/
+- Commit: 20f4fa3
+- Tests: 10/10 passing
+- Status: FROZEN and verified
 
 **Next Action:**
-Execute V3-P001-M2: V2 baseline
-- Run fixture under CWAL V2 with manual recovery if necessary
-- Record task completion, stalls, session count, context and elapsed time
-- Repeat three times from clean fixture state
-- Document any failures or bottlenecks
-- Compile comprehensive baseline metrics
+Execute V3-P001-M2: V2 baseline with amended focus
+- Run fixture under CWAL V2
+- Observe actual CWAL behavior across seven research dimensions
+- Measure context consumption, navigation, task management, correctness
+- Identify inefficiencies even when execution succeeds
+- Formulate testable improvement hypotheses
+- Record baseline metrics for comparison
 
 ## Package Status
 
 **Status:** TASK_IN_PROGRESS  
 **Execution:** ARMED_AUTONOMOUS  
-**Current Task:** V3-P001-M2 (V2 baseline)  
-**Next Checkpoint:** 13 (after M2 completion)
+**Current Task:** V3-P001-M2 (V2 baseline) with amendment  
+**Next Checkpoint:** 14 (after M2 completion)
 
 ## Historical Reference
 
@@ -54,6 +50,6 @@ Execute V3-P001-M2: V2 baseline
 
 ## Conclusion
 
-Fixture implementation complete and frozen. Ready to establish V2 baseline performance metrics through three complete runs from clean state.
+Amendment recorded successfully. Ready to execute M2 with recursive self-learning focus. The dummy project is a training environment; the primary objective is improving CWAL's engineering methodology through controlled execution, observation, measurement, and isolated improvement.
 
 **Next routine prompt:** `operation cwal`

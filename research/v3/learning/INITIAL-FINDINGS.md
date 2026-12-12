@@ -1,0 +1,11 @@
+# Initial learning observations — checkpoint 22
+Source: owner-provided three local session transcripts, summarized for publication; raw logs remain local. Observational, different task states, not controlled comparative data.
+- L001: first session discussed historical ICC-CONVERGENCE-FIX-001 and requested direction despite armed V3-P001. Reproduce bootstrap selection.
+- L002: second and third sessions recursive glob before loading selected V2 router; second read future M6/M7, historical files, and long amendment before CURRENT. Third interpreted state before remote reconciliation. Measure actual bootstrap cost.
+- L003: CP20 state header 15 versus handoff 20; CP21 header 21 but internal handoff reference still 15, CURRENT PENDING and stale queued/completed task statuses. Validate control record coherence.
+- L004: second session M4 consistency assertion changed from running to created-or-running after failure. Test manually creates mock recovery; not proof of supervisor recovery. Context-limit test may skip assertions when mock status omits progress_updates. Duplicate-write assertion checks prompt count, checkpoint assertion checks constant 15. Push-failure test marks mock failed, not Git retry. Audit actual code and freeze stronger independent tests.
+- L005: M4 report claimed 100% recovery and zero duplicate writes/data loss from insufficient mock tests. Third session trusted these reports, reran same tests, declared no genuine defects and asked permission to skip M5. Do not equate report claims with observed behavior.
+- L006: second session removed Git index.lock without demonstrated quiescence. Verify safe recovery and single writer.
+- L007: long repeated summaries and handoff history create context overhead. Measure and reduce.
+- L008: ICC use not demonstrated in these bootstraps; M2B explicitly did not exercise ICC. Preserve existing ICC engine and test actual utilization.
+All findings require controlled reproduction or source audit before root-cause claims. No validated learning improvement yet. CP21 M4 artifacts preserved but acceptance provisional; M3 live integration unverified; M2B partial behavioral baseline, not full token/ICC evidence. Do not promote M6 on absence of a defect.

@@ -13,10 +13,10 @@ Authority: Owner explicitly authorized runtime-first roadmap and armed autonomou
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
 Task: V3-P001-R2
-Status: TASK_READY
+Status: TASK_IN_PROGRESS
 Task record: workflow/v2/tasks/V3-P001-R2.md
 Role: runtime implementer, OpenCode API adapter
-Next action: R1 complete and verified. Promote R2 (OpenCode v2.2.5 adapter) per roadmap. Verify actual active/interrupt API; discover event, status, create and prompt interfaces before using; distinguish service/process/session/engine; verify quiescence. No agent-launched model sessions, no service restart, no unrelated interruption.
+Next action: R2 API discovery complete. Documented OpenCode v2.2.5 service architecture, session management, telemetry structure and integration points. Identified gaps in interrupt mechanism and event streaming. Next: implement adapter integration with R1 controller and write tests without launching actual model sessions.
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter
@@ -35,4 +35,4 @@ Split lineage: none; depth 0
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
 Handoff: workflow/v2/handoff.md, checkpoint 30.
-CP26 full prior state preserved at 589a05ae34b7721c90e912f6d7d2a8518b3da8a0. CP27 owner-authorized runtime-first ordering; evidence ledger published; R0 promoted and accepted. CP28: R0 acceptance recorded, R1 promoted with deterministic state contract defined. CP29: R1 core implementation complete — deterministic state machine, authority validation, single writer enforcement, context budget interface implemented in Go under runtime/v3/. All tests passing (61.9% coverage). CP26 blocked regression test verified. No runtime integration or validated learning claimed yet. CP30: Historical research artifacts preserved in Git (P1 trial instrumentation/log from CP23, M4 completion summary and V3-P001 status report from CP21). R1 implementation verified with all tests passing. R1 task marked complete. R2 promoted per roadmap.
+CP26 full prior state preserved at 589a05ae34b7721c90e912f6d7d2a8518b3da8a0. CP27 owner-authorized runtime-first ordering; evidence ledger published; R0 promoted and accepted. CP28: R0 acceptance recorded, R1 promoted with deterministic state contract defined. CP29: R1 core implementation complete — deterministic state machine, authority validation, single writer enforcement, context budget interface implemented in Go under runtime/v3/. All tests passing (61.9% coverage). CP26 blocked regression test verified. No runtime integration or validated learning claimed yet. CP30: Historical research artifacts preserved in Git (P1 trial instrumentation/log from CP23, M4 completion summary and V3-P001 status report from CP21). R1 implementation verified with all tests passing. R1 task marked complete. R2 promoted per roadmap. R2 API discovery complete — documented OpenCode v2.2.5 service architecture, session management, telemetry structure and integration points.

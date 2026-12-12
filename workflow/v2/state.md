@@ -12,10 +12,10 @@ Authority: Owner explicitly authorized "Initialize Operation CWAL V3 preparation
 Scope: Recursive autonomous improvement of Operation CWAL itself through execution of a controlled dummy project inside this repository. Use current CWAL V2 framework to develop and test V3. Convert published roadmap into ordered, bounded microtasks with mechanically verifiable acceptance criteria. Implement external local supervisor capable of creating fresh OpenCode sessions, issuing `operation cwal`, detecting stalls, aborting stalled sessions, and resuming from durable checkpoints. When actual CWAL defect encountered, reproduce it, create regression test, repair CWAL, verify improvement, and resume dummy project. One active writing session at a time. 20K context budget per microtask. Preserve verified progress across fresh sessions. Measure significant progress according to published roadmap. Commit and push every verified significant progress event to v3-preparation. Verify remote SHA. Preserve independent verification, retry limits, rollback capability, and supervisor safety boundaries. Do not modify main, create PR, or merge.
 ## CURRENT
 Task: V3-P001-M2B (CWAL Behavioral Baseline)
-Status: PENDING
+Status: TASK_IN_PROGRESS
 Task record: workflow/v2/tasks/V3-P001-M2B.md
 Amendment: V3-P001-AMENDMENT-001 (recursive self-learning focus)
-Next action: Execute actual engineering challenges using CWAL in fresh sessions. Measure task decomposition, context consumption, file reads, redundant operations, ICC updates, context map navigation, relationship discovery and handoff effectiveness. Establish reproducible CWAL behavioral baseline. Distinguish observed facts from speculative hypotheses.
+Next action: Execute Challenge 1 (Add priority job type) using CWAL in fresh session. Measure all seven research dimensions with observed facts. Record task decomposition, context consumption, file reads, redundant operations, ICC updates, navigation efficiency, relationship discovery and handoff effectiveness.
 ## Queued objectives
 - V3-P001-M3: Local supervisor (external controller with durable journal)
 - V3-P001-M4: Recursive recovery (inject failures, verify recovery)

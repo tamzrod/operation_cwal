@@ -198,9 +198,8 @@ func (npd *NoProgressDetector) GetStallCount() int {
 
 // InterruptSession interrupts a session using the adapter.
 func (i *Interrupter) InterruptSession(sessionID string) error {
-	// For now, we'll use a placeholder implementation
-	// In a real implementation, this would use the OpenCode API to interrupt
-	return fmt.Errorf("interrupt mechanism not yet implemented for session %s", sessionID)
+	// Use the existing adapter interrupt mechanism
+	return i.adapter.InterruptSession(sessionID)
 }
 
 // MonitorSession monitors a session for loops and no-progress conditions.

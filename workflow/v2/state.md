@@ -3,7 +3,7 @@ Version: 2
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 23
+Checkpoint: 24
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -16,7 +16,7 @@ Task: V3-P001-RL-P1
 Status: TASK_IN_PROGRESS
 Task record: workflow/v2/tasks/V3-P001-RL-P1.md
 Role: evidence analyst / planner (baseline measurement only)
-Next action: Execute 5 fresh bootstrap trials with token instrumentation; verify correct CURRENT selection and authority resolution; measure actual context usage against baseline. No candidate implementation yet.
+Next action: Recover interrupted pilot evidence and validate instrumentation/evaluator under CP24 containment amendment. Verify local quiescence first. No agent-launched sessions; owner-managed fresh contexts only. Zero eligible completed trials; no candidate implementation yet.
 ## Queued objectives
 - RL-P1 Control and task management
 - RL-P2 Context management
@@ -29,9 +29,11 @@ Queue is not execution authority; promote bounded slices under PLAN.md.
 ## Failure accounting
 Package failed attempts: UNKNOWN historical (prior record reported 0; session evidence requires reconciliation, do not erase history).
 Current task failed attempts: 0
-Attempt IDs/outcomes: none for new CURRENT
+Attempt IDs/outcomes: CP23 pilot interrupted by owner; uncontrolled lifecycle, incomplete trials; historical attempt accounting unresolved, do not treat as accepted or silently erase.
 Split lineage: none; depth 0
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Handoff: workflow/v2/handoff.md, checkpoint 23.
+Handoff: workflow/v2/handoff.md, checkpoint 24.
 Prior checkpoints 10–22 and M0–M7 records preserved at research baseline; M0/M1 historical completed, M2 fixture benchmark only, M2B partial behavioral baseline, M3 plan only (no live integration evidence), M4 mock tests pass but supervisor integration unverified, old M5–M7 sequence superseded by owner-approved RL roadmap (not passed or erased). Checkpoint 23: P0 evidence audit complete, 8 findings classified (L003-L005, L008 validated; L001, L002, L006 require reproduction; L007 requires instrumentation), evaluator scenarios frozen, P1 promoted. No candidate changes yet; baseline measurement only.
+
+CP24: owner-directed containment correction and observational findings published; P1 remains CURRENT. No trial acceptance. No autonomous child launches or permission escalation. Existing V2 ICC selective context/zoom and delta-only discipline retained.

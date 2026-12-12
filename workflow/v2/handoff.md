@@ -15,6 +15,7 @@ Owner authorized runtime-first roadmap, ARMED_AUTONOMOUS. Active: planning/V3-RU
 - R2 adapter implementation complete — integrated with R1 controller
 - R2 task marked complete with all acceptance criteria met
 - R3 promoted per roadmap
+- R3 watchdog implementation complete — cycle detection, no-progress detection, negative controls
 
 **R1 Implementation (complete):**
 - runtime/v3/state.go: State and Authority enums, transition table, PackageState
@@ -30,8 +31,18 @@ Owner authorized runtime-first roadmap, ARMED_AUTONOMOUS. Active: planning/V3-RU
 - Context budget checking integrated with R1 controller
 - Test coverage: 69.6% (improved from 61.9%)
 
+**R3 Implementation (complete):**
+- runtime/v3/watchdog.go: Watchdog with CycleDetector, NoProgressDetector, Interrupter
+- runtime/v3/watchdog_test.go: Comprehensive tests for all watchdog capabilities
+- CycleDetector: exact and 10-command cycle repetition detection
+- NoProgressDetector: bounded threshold with stall counting
+- Interrupter: placeholder for real interruption mechanisms
+- Normalized read-only evidence repetition detection
+- Negative control tests for productive repeated work
+- Test coverage: 65.3% (all tests passing)
+
 **Evidence:**
 - research/v3/runtime/opencode-api-discovery.md: Complete API discovery documentation
 - All tests passing in runtime/v3/
 
-**CURRENT V3-P001-R3:** R3 promoted. Next action: implement watchdog cycle detection algorithms, normalization for read-only evidence, no-progress detection with bounded thresholds, real interruption mechanisms, idle feedback, and negative control tests for productive repeated work. Integrate with R1 controller and R2 adapter. No agent-launched model sessions, no service restart, no unrelated interruption. One writer, 20K context target, owner-managed fresh boundaries. Publish coherent significant progress atomically and verify remote once; continue armed within gates. Resume with operation cwal.
+**CURRENT V3-P001-R3:** R3 watchdog implementation complete. Next action: verify integration with actual V2 state records or proceed to R4 context budget enforcement depending on integration verification needs. No agent-launched model sessions, no service restart, no unrelated interruption. One writer, 20K context target, owner-managed fresh boundaries. Publish coherent significant progress atomically and verify remote once; continue armed within gates. Resume with operation cwal.

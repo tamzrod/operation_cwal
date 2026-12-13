@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 72
+Checkpoint: 73
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-TELEMETRY-CONSOLIDATION
+CURRENT: V3-P001-R6-TELEMETRY-INTEGRATION-COVERAGE
 Status: COMPLETE
-Baseline: 46136c3 (CP70)
+Baseline: 81cc366 (CP72)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP73 telemetry integration coverage complete. Added integration test `TestTelemetryExecutionIntegration` in `runtime/v3/cmd/cwal-runtime/telemetry_execution_integration_test.go` to verify CP72's telemetry extraction consolidation works end-to-end in the actual `executeMicrotask()` execution path. The test exercises the production code path where telemetry is extracted once and used for both budget gate check (`EvaluateCompletedRequestBudget`) and delayed-feedback evaluation (`EvaluateCompletedRequest`). Test verifies that fresh telemetry at trip threshold (20200 tokens >= 20K target) correctly blocks execution with a budget-related error before reaching the monitoring phase. All existing tests continue to pass without modification (race-enabled suite 1.016s). The test provides coverage for the integration path that was previously only tested in isolation by component-level tests. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP72 telemetry extraction consolidation complete. Eliminated redundant completed-request telemetry extraction in `runtime/v3/cmd/cwal-runtime/main.go` execution path. Previously, `CheckCompletedRequestBudget` (line 356) internally called `GetCompletedRequestTelemetry`, then line 378 called it again explicitly for delayed-feedback evaluation, creating duplicate API calls and potential inconsistency if session state changed between calls. Refactored to extract telemetry once at the start of the budget/feedback section and use the same instance for both the budget gate check (via new `EvaluateCompletedRequestBudget` method that accepts pre-extracted telemetry) and delayed-feedback evaluation. Added `EvaluateCompletedRequestBudget` to `OpenCodeAdapter` with identical semantics to `CheckCompletedRequestBudget` but operating on provided telemetry instead of extracting it. All existing tests pass without modification (race-enabled suite 5.942s + 1.015s). No changes to telemetry extraction logic, budget evaluation, or adapter contracts. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 

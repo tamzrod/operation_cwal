@@ -276,42 +276,33 @@ func (a *OpenCodeAdapter) ExportSession(ctx context.Context, sessionID string) (
 }
 
 // GetSessionContextOccupancy returns the actual context occupancy for a session.
-// This distinguishes cumulative token counts from actual context occupancy.
+// 
+// IMPORTANT: Per-request prompt occupancy is NOT available in OpenCode export format.
+// This method returns a conservative estimate based on cumulative cache read tokens,
+// which represents an upper bound approximation of context size, not verified occupancy.
+// 
+// Returns:
+//   - Conservative estimate (cumulative cache read tokens) if available
+//   - Error if session export fails or no telemetry available
+//
+// For verified per-request occupancy, see GetContextOccupancyTelemetry() which explicitly
+// marks PerRequestPromptOccupancy as unavailable.
 func (a *OpenCodeAdapter) GetSessionContextOccupancy(ctx context.Context, sessionID string) (int, error) {
-	export, err := a.ExportSession(ctx, sessionID)
+	telemetry, err := a.GetContextOccupancyTelemetry(ctx, sessionID)
 	if err != nil {
 		return 0, err
 	}
 
-	// Context occupancy is typically the input tokens from the most recent message
-	// or the peak cache read, not the cumulative total
-	// For now, we'll use the input tokens as a proxy for context occupancy
-	// In a real implementation, this would be more sophisticated
+	// Use conservative estimate from cache read tokens
+	// This is NOT verified per-request occupancy but represents maximum possible context size
+	estimate := EstimateContextOccupancyFromCacheReads(telemetry)
 	
-	// Find the maximum input tokens across all messages (approximation of context size)
-	maxInputTokens := 0
-	for _, msg := range export.Messages {
-		if msg.Type == "assistant" && len(msg.Content) > 0 {
-			// Parse message content to extract token information
-			// This is a simplified approach - in reality, we'd need to parse the actual message structure
-			var contentMap map[string]interface{}
-			if err := json.Unmarshal(msg.Content, &contentMap); err == nil {
-				if tokens, ok := contentMap["tokens"].(map[string]interface{}); ok {
-					if input, ok := tokens["input"].(float64); ok && int(input) > maxInputTokens {
-						maxInputTokens = int(input)
-					}
-				}
-			}
-		}
+	// If no cache read data available, we cannot provide any estimate
+	if estimate == 0 {
+		return 0, fmt.Errorf("no context occupancy telemetry available for session %s (per-request occupancy not available in export format)", sessionID)
 	}
 
-	// If we couldn't parse individual messages, fall back to a reasonable estimate
-	// Use the total input tokens divided by message count as an approximation
-	if maxInputTokens == 0 && len(export.Messages) > 0 {
-		maxInputTokens = export.Info.Tokens.Input / len(export.Messages)
-	}
-
-	return maxInputTokens, nil
+	return estimate, nil
 }
 
 // IsSessionQuiescent checks if a session is quiescent (idle and stable).

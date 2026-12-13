@@ -373,8 +373,9 @@ func (r *Runtime) executeMicrotask() error {
 		defer close(monitorDone)
 		result, err := r.watchdog.MonitorSessionWithInterruption(monitorCtx, sessionID)
 		if err != nil {
+			// Monitoring failed - return FAILED outcome (not interrupted or completed)
 			monitoringComplete <- &v3.MicrotaskResult{
-				Outcome:   v3.OutcomeInterrupted,
+				Outcome:   v3.OutcomeFailed,
 				SessionID: sessionID,
 				Error:     err,
 				Details:   "monitoring failed",
@@ -391,15 +392,22 @@ func (r *Runtime) executeMicrotask() error {
 			return fmt.Errorf("watchdog monitoring failed for session %s: %w", sessionID, result.Error)
 		}
 		
-		// Check outcome - interrupted microtasks cannot proceed to verification
-		if result.IsInterrupted() {
+		// Check outcome - only successful completion allows proceeding to verification
+		switch {
+		case result.IsInterrupted():
 			log.Printf("Microtask interrupted for session %s: %s", sessionID, result.Details)
 			return fmt.Errorf("microtask interrupted due to loop detection: %s", result.Details)
-		}
-		
-		// Only successful completion allows proceeding to verification
-		if !result.IsSuccessful() {
+		case result.IsFailed():
+			log.Printf("Microtask failed for session %s: %s", sessionID, result.Details)
+			return fmt.Errorf("microtask failed: %s", result.Details)
+		case result.IsUnknown():
+			log.Printf("Microtask outcome unknown for session %s", sessionID)
 			return fmt.Errorf("microtask outcome unknown for session %s", sessionID)
+		case result.IsSuccessful():
+			// Only successful completion allows proceeding to verification
+			break
+		default:
+			return fmt.Errorf("microtask outcome invalid for session %s", sessionID)
 		}
 	case <-monitorCtx.Done():
 		// Timeout - cancel monitoring and wait for it to exit

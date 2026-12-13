@@ -316,7 +316,7 @@ func TestMicrotaskOutcomeRepresentation(t *testing.T) {
 		}
 	})
 
-	t.Run("LoopDetectionWithFailedInterruptionReturnsInterruptedOutcomeWithError", func(t *testing.T) {
+	t.Run("LoopDetectionWithFailedInterruptionReturnsFailedOutcomeWithError", func(t *testing.T) {
 		watchdog.seenEventIDs = make(map[string]bool)
 		watchdog.cycleDetector = NewCycleDetector(100)
 
@@ -382,9 +382,9 @@ func TestMicrotaskOutcomeRepresentation(t *testing.T) {
 			t.Fatal("Expected non-nil result even on failure")
 		}
 
-		// Verify outcome is INTERRUPTED with error
-		if result.Outcome != OutcomeInterrupted {
-			t.Errorf("Expected OutcomeInterrupted, got %v", result.Outcome)
+		// Verify outcome is FAILED with error (loop detected but interruption failed)
+		if result.Outcome != OutcomeFailed {
+			t.Errorf("Expected OutcomeFailed when interruption fails after loop detection, got %v", result.Outcome)
 		}
 
 		if result.Error == nil {

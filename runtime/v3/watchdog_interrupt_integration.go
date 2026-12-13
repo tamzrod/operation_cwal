@@ -58,7 +58,7 @@ func (w *Watchdog) MonitorSessionWithInterruption(ctx context.Context, sessionID
 		if interruptErr != nil {
 			// Return a combined error showing both the detection and interruption failure
 			return &MicrotaskResult{
-				Outcome:   OutcomeInterrupted,
+				Outcome:   OutcomeFailed,
 				SessionID: sessionID,
 				Error:     fmt.Errorf("loop detected for session %s (%v) but interruption failed: %w", sessionID, err, interruptErr),
 				Details:   "interruption failed after loop detection",
@@ -75,9 +75,10 @@ func (w *Watchdog) MonitorSessionWithInterruption(ctx context.Context, sessionID
 		}, nil
 	}
 
-	// For non-loop errors (cancellation, deadline, etc.), return the original error
+	// For non-loop errors (cancellation, deadline, session errors, etc.), return FAILED outcome
+	// This ensures externally interrupted sessions and session errors cannot become successful completions
 	return &MicrotaskResult{
-		Outcome:   OutcomeInterrupted,
+		Outcome:   OutcomeFailed,
 		SessionID: sessionID,
 		Error:     err,
 		Details:   "monitoring failed with non-loop error",

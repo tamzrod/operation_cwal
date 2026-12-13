@@ -1,88 +1,51 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 52
+Checkpoint: 53
 Date: 2026-12-13
 
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6
-Status: CP52_COMPLETE
+Status: CP53_EVIDENCE_PUBLISHED
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
-CP51 baseline: d4decfb (CP51 context occupancy telemetry correction published)
-Owner authorized external progress review and rearm. CP51 prior handoff preserved in Git.
+CP52 baseline: 5df92e8 (CP52 fail-closed context budget correction published)
+Owner authorized CP53 recovery evidence checkpoint. CP52 prior handoff preserved in Git.
 
-## CP52 Bounded correction — COMPLETE
+## CP53 evidence checkpoint — COMPLETE (documentation only)
 
-Removed cumulative cache-read estimation from context budget enforcement per CP51 external source review. When HasVerifiedOccupancy is false, the system now returns explicit UNKNOWN status and rejects execution rather than using conservative estimates.
+Recorded the owner-provided SQLite telemetry evidence and preserved both interrupted CP53 attempts. No runtime implementation, new prompt-occupancy telemetry discovery, model trials, historical Git investigation, or roadmap changes.
 
-### Defect:
-```go
-// BEFORE (incorrect): Used conservative cache read estimation for budget enforcement
-func (a *OpenCodeAdapter) GetSessionContextOccupancy(ctx context.Context, sessionID string) (int, error) {
-    telemetry, err := a.GetContextOccupancyTelemetry(ctx, sessionID)
-    if err != nil {
-        return 0, err
-    }
+### Recorded evidence (owner-provided; not re-discovered)
 
-    // Use conservative estimate from cache read tokens
-    estimate := EstimateContextOccupancyFromCacheReads(telemetry)
-    
-    if estimate == 0 {
-        return 0, fmt.Errorf("no context occupancy telemetry available for session %s", sessionID)
-    }
+- Database: `~/.local/share/opencode/opencode.db` (OpenCode v2.2.5)
+- Table: `session_message` (columns `id`, `session_id`, `type`, `seq`, `data`)
+- Assistant message JSON fields: `$.tokens.input`, `$.tokens.cache.read`, `$.tokens.cache.write`, `$.tokens.output`
+- Source sample: session `ses_d91dfb1d7ffeLcc78Pu5BQxbCd`, `seq=1492`
+- Values: `input=15`, `cache.read=49634`, `cache.write=0`, `output=89`
+- Candidate occupancy: **49649 tokens** (`15 + 49634 + 0`; output excluded)
+- **Unverified:** provider token accounting semantics and telemetry freshness. The occupancy formula is **not certified**.
 
-    return estimate, nil  // Returned unverified estimate as if it were actual occupancy
-}
-```
+### Prior CP53 attempts and failure accounting
 
-### Correction:
-```go
-// AFTER (correct): Enforce fail-closed behavior when verified occupancy unavailable
-func (a *OpenCodeAdapter) GetSessionContextOccupancy(ctx context.Context, sessionID string) (int, error) {
-    telemetry, err := a.GetContextOccupancyTelemetry(ctx, sessionID)
-    if err != nil {
-        return 0, err
-    }
+- **CP53-ATTEMPT-1 FAILED:** repeated per-message SQLite telemetry queries (222 shell calls, no edits) instead of bounded schema inspection. Interrupted with no durable repository change; its verified sample is retained above.
+- **CP53-ATTEMPT-2 FAILED:** after the owner supplied the evidence, repeated historical Git-log inspection (79 shell calls, no edits) instead of documentation edits. Interrupted with no state/task/handoff update.
+- Per-task failed attempts: **4** (2 prior + 2 CP53). Threshold: **3**.
 
-    // Enforce fail-closed behavior: reject execution when verified occupancy is unavailable
-    if !telemetry.HasVerifiedOccupancy {
-        return 0, fmt.Errorf("UNKNOWN: verified context occupancy not available for session %s (per-request occupancy not available in export format; conservative estimation removed from budget enforcement)", sessionID)
-    }
+### Decomposition at threshold
 
-    // Only return occupancy if verified (currently unreachable code path)
-    return telemetry.PerRequestPromptOccupancy, nil
-}
-```
+- **CP53A** evidence and failure-accounting record — **COMPLETE** (this checkpoint).
+- **CP53B** provider token accounting semantics and telemetry freshness verification — **DEFERRED/BLOCKED** pending external review or owner-provided accounting semantics. No discovery retry authorized.
+- R6 parent remains not accepted; no trial approval.
 
-### Key Changes:
-- **Removed:** Conservative cache read estimation from budget enforcement decisions
-- **Added:** Explicit UNKNOWN error when HasVerifiedOccupancy is false
-- **Enforced:** Fail-closed behavior - reject execution without verified occupancy
-- **Preserved:** EstimateContextOccupancyFromCacheReads function (marked deprecated, excluded from enforcement)
-- **Updated:** GetBudgetEnforcementDecision returns "unknown" for all unverified telemetry
+### Scope boundaries maintained
 
-### Test Results:
-- All context occupancy telemetry tests pass (6/6 tests)
-- Full race-enabled suite passes (5.498s)
-- No race conditions detected
-- Tests verify explicit UNKNOWN rejection when verified occupancy unavailable
-
-### Unresolved Telemetry Discovery:
-Per-request prompt occupancy remains unavailable in OpenCode export format. This is recorded as an unresolved limitation requiring future telemetry interface discovery outside this bounded slice.
-
-### Scope Boundaries Maintained:
-- 20K target and 16K warning threshold preserved
-- Explicit UNKNOWN handling enforced for unverified telemetry
-- Existing watchdog interruption and lifecycle protections preserved
-- Single writer and owner-managed sessions preserved
+- 20K target and warning threshold preserved
+- Single writer and owner-managed session lifecycle preserved
+- V2 ICC and frozen research acceptance unchanged
 - Independent review gate retained
-- ARMED_AUTONOMOUS authority preserved
-- No actual session interruption or model trials executed
-- V2 ICC and frozen research acceptance criteria unchanged
-- No permission escalation or main/PR/merge/force operations
+- No live trial, live interrupt, model launch, permission escalation, main/PR/merge/force operations, or roadmap changes
 
 ## Next exact action
-Ready for external review of CP52 bounded correction. The implementation now enforces fail-closed behavior: when verified per-request occupancy is unavailable, execution is rejected with explicit UNKNOWN status rather than using conservative cache read estimates. Independent gate remains binding; no trial execution authorized until external re-review approval.
 
-Read only the R6 task record and relevant implementation files. CP52 is a completed bounded correction slice, not a claim of full R6 acceptance or trial readiness. Resume with operation cwal alone for next bounded work action under owner authorization.
+External review of the CP53 evidence checkpoint. Do not certify 49649 as prompt occupancy and do not proceed to CP53B or runtime implementation until review approval and verified accounting semantics. Read only the R6 task record and CP53 evidence. Resume with `operation cwal` alone for the next authorized bounded action.
 
 Preserve 20K target, one writer, owner-managed session lifecycle, V2 ICC, frozen research acceptance, and independent review gate. No live trial, live interrupt, child launch, permission escalation, main/PR/merge/force operations. No changes to the roadmap.

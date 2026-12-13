@@ -1,13 +1,13 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 54
+Checkpoint: 55
 Date: 2026-12-13
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6
-Status: CP54_AUTONOMOUS_REARMED
+Status: CP54A_VERIFIED
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
-Baseline: 0006459157179cebeca9dc36a2b319211eff8ee5
-Prior CP53B handoff and evidence retained in Git at baseline and workflow/v2/checkpoints/CP53B.md.
+Baseline: 6d76214dbd794dabcf8b9990dd32f57df27c6e96
+Prior CP54/CP53B handoff and evidence retained in Git at baseline, workflow/v2/checkpoints/CP54.md and workflow/v2/checkpoints/CP53B.md.
 
 ## CP54 — owner-authorized autonomous continuation
 
@@ -25,7 +25,13 @@ Failure accounting: retain four prior failures and record the newly stopped loop
 
 CP53B publication accepted as evidence of reported findings, not independently certified source provenance. Candidate 49,649 remains conditional until CP54A verifies the mapping. Historical records below are retained evidence, not current instructions.
 
+## CP55 — CP54A immutable upstream provenance verified
+
+Immutable identity: repository `https://github.com/anomalyco/opencode`, tag `v2.2.5`, commit `9bbb8ce18c80f099e0e448775f59d965ead40a21`. Exact paths, source excerpts, persistence chain, BigMoe route and applicability are recorded in `workflow/v2/checkpoints/CP55.md`.
+
+CP53B's literal excerpts are **refuted** (standalone `tokens()` function, wrong cache-write field name, omitted cached-token fallbacks and zero clamp). Their semantic conclusion is **verified**: persisted `tokens.input = nonCachedInputTokens`; `nonCached = max(0, prompt_tokens - (cached + cacheWrite))`; `tokens.input`, `cache.read` and `cache.write` are disjoint. BigMoe's OpenAI-compatible route reuses `OpenAIChat.protocol` end-to-end. Persistence occurs only on provider finish, so this is **completed-request telemetry**, not live or pre-request occupancy. Sample 15 + 49634 + 0 = 49649 is certified for completed-request accounting only. CP54A accepted; CP54B promoted.
+
 ## Next exact action
-Execute CP54A: resolve immutable upstream provenance and actual BigMoe accounting path for CP53B using targeted evidence; do not repeat schema discovery or historical audits. If verified, checkpoint and autonomously promote CP54B (completed-request telemetry integration and deterministic tests), then continue eligible in-scope runtime corrections under PLAN/EXECUTE. If unavailable, record precise blocker, retain UNKNOWN and stop unless a genuinely independent authorized correction can proceed. No routine external review after ordinary successful slices; mandatory independent research/readiness gates remain binding.
+Execute CP54B: implement session-attributed completed-request telemetry in the existing adapter with explicit freshness, missing/invalid counter handling, deterministic tests and 16K/20K warning/trip semantics appropriate to delayed feedback. Never treat historical completed requests as current/pre-request occupancy; preserve fail-closed UNKNOWN for unsupported enforcement. No live trials. Checkpoint on ordinary success and continue eligible in-scope runtime corrections under PLAN/EXECUTE. No routine external review after ordinary successful slices; mandatory independent research/readiness gates remain binding.
 
 Resume with operation cwal alone. Follow remote-first reconciliation. No routine confirmation.

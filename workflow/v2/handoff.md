@@ -7,7 +7,7 @@ Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6
 Status: CP46_COMPLETE
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
-CP46 baseline: pending commit (CP46 corrections)
+CP46 baseline: e7e7a2f (CP46 corrections published)
 Owner authorized external progress review and rearm. CP45 prior handoff preserved in Git.
 
 ## CP46 external source review corrections — COMPLETE

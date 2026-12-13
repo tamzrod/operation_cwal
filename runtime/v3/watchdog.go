@@ -18,8 +18,14 @@ type Watchdog struct {
 	interrupter    *Interrupter
 	seenEventIDs   map[string]bool // Deduplication by stable event ID
 	pollInterval   time.Duration   // Bounded polling interval for continuous monitoring
-	cancelFunc     context.CancelFunc // Race-safe cancellation function
-	cancelOnce     sync.Once          // Ensures cancel is called only once
+
+	// Monitoring lifecycle state. All fields below are guarded by mu and are
+	// the authoritative source of cancellation reporting.
+	mu           sync.Mutex
+	cancelFunc   context.CancelFunc // Cancels the active monitoring context, if any
+	monitorCtx   context.Context    // Context of the active monitoring run, if any
+	monitorDone  chan struct{}      // Closed when the active monitoring run exits
+	cancelled    bool               // Cancellation has been requested for the active run
 }
 
 // CommandRecord represents a recorded command for cycle detection.
@@ -305,18 +311,35 @@ func (w *Watchdog) MonitorSessionContinuous(ctx context.Context, sessionID strin
 	}
 }
 
-// CancelMonitoring cancels continuous monitoring.
-func (w *Watchdog) CancelMonitoring() {
-	w.cancelOnce.Do(func() {
-		if w.cancelFunc != nil {
-			w.cancelFunc()
-		}
-	})
+// MonitorSessionContinuousTracked performs bounded continuous monitoring and
+// reports cancellation state through the watchdog lifecycle. The done channel
+// is closed when monitoring exits, enabling callers to wait for termination.
+func (w *Watchdog) MonitorSessionContinuousTracked(ctx context.Context, sessionID string, done chan struct{}) error {
+	defer close(done)
+	return w.MonitorSessionContinuous(ctx, sessionID)
 }
 
-// SetCancelFunc sets the cancellation function for race-safe cancellation.
-func (w *Watchdog) SetCancelFunc(cancel context.CancelFunc) {
+// CancelMonitoring cancels continuous monitoring.
+func (w *Watchdog) CancelMonitoring() {
+	w.mu.Lock()
+	cancel := w.cancelFunc
+	w.cancelled = true
+	w.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// SetCancelFunc registers the cancellation function and context of an active
+// monitoring run so that cancellation state can be reported accurately.
+// The done channel is closed when the monitoring run exits.
+func (w *Watchdog) SetCancelFunc(cancel context.CancelFunc, ctx context.Context, done chan struct{}) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	w.cancelFunc = cancel
+	w.monitorCtx = ctx
+	w.monitorDone = done
 }
 
 // SetPollInterval sets the bounded polling interval for continuous monitoring.
@@ -335,23 +358,27 @@ func (w *Watchdog) GetPollInterval() time.Duration {
 	return w.pollInterval
 }
 
-// IsCancelled returns whether monitoring has been cancelled.
+// IsCancelled reports whether cancellation has been requested for the active
+// monitoring lifecycle, or whether the active monitoring context is done.
+// It reflects the actual monitoring state rather than a synthetic context.
 func (w *Watchdog) IsCancelled() bool {
-	// Check if cancel function exists and context is done
-	if w.cancelFunc == nil {
-		return false
-	}
-	
-	// Create a test context to check cancellation state
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel() // Cancel immediately to test
-	
-	select {
-	case <-ctx.Done():
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.cancelled {
 		return true
-	default:
-		return false
 	}
+
+	if w.monitorCtx != nil {
+		select {
+		case <-w.monitorCtx.Done():
+			return true
+		default:
+			return false
+		}
+	}
+
+	return false
 }
 
 // SetPollIntervalForTesting sets the polling interval without bounds checking for testing purposes.

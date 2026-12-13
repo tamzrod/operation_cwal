@@ -361,12 +361,16 @@ func (r *Runtime) executeMicrotask() error {
 	monitorCtx, monitorCancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer monitorCancel()
 	
-	// Set the cancel function in watchdog for race-safe cancellation
-	r.watchdog.SetCancelFunc(monitorCancel)
+	// Create done channel to signal when monitoring goroutine exits
+	monitorDone := make(chan struct{})
+	
+	// Set the cancel function in watchdog for race-safe cancellation and accurate state reporting
+	r.watchdog.SetCancelFunc(monitorCancel, monitorCtx, monitorDone)
 	
 	// Start continuous monitoring in a goroutine with context
 	monitoringComplete := make(chan error, 1)
 	go func() {
+		defer close(monitorDone)
 		monitoringComplete <- r.watchdog.MonitorSessionContinuous(monitorCtx, sessionID)
 	}()
 	
@@ -379,6 +383,16 @@ func (r *Runtime) executeMicrotask() error {
 	case <-monitorCtx.Done():
 		// Timeout - cancel monitoring and wait for it to exit
 		monitorCancel() // Ensure cancellation is called
+		
+		// Wait for the monitoring goroutine to exit before returning
+		select {
+		case <-monitorDone:
+			// Monitoring goroutine has exited cleanly
+		case <-time.After(5 * time.Second):
+			// Bounded wait - log but don't block indefinitely
+			log.Printf("WARNING: monitoring goroutine did not exit within 5s after cancellation for session %s", sessionID)
+		}
+		
 		return fmt.Errorf("watchdog monitoring timeout for session %s after 5 minutes", sessionID)
 	}
 

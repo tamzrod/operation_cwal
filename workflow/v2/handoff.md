@@ -1,13 +1,13 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 55
+Checkpoint: 56
 Date: 2026-12-13
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6
-Status: CP54A_VERIFIED
+Status: CP54B_COMPLETE
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
-Baseline: 6d76214dbd794dabcf8b9990dd32f57df27c6e96
-Prior CP54/CP53B handoff and evidence retained in Git at baseline, workflow/v2/checkpoints/CP54.md and workflow/v2/checkpoints/CP53B.md.
+Baseline: 1c9af540ff29433d092adc2071e85ef285b719b9
+Prior CP55/CP54/CP53B handoff and evidence retained in Git at baseline, workflow/v2/checkpoints/CP55.md, workflow/v2/checkpoints/CP54.md and workflow/v2/checkpoints/CP53B.md.
 
 ## CP54 — owner-authorized autonomous continuation
 
@@ -31,7 +31,20 @@ Immutable identity: repository `https://github.com/anomalyco/opencode`, tag `v2.
 
 CP53B's literal excerpts are **refuted** (standalone `tokens()` function, wrong cache-write field name, omitted cached-token fallbacks and zero clamp). Their semantic conclusion is **verified**: persisted `tokens.input = nonCachedInputTokens`; `nonCached = max(0, prompt_tokens - (cached + cacheWrite))`; `tokens.input`, `cache.read` and `cache.write` are disjoint. BigMoe's OpenAI-compatible route reuses `OpenAIChat.protocol` end-to-end. Persistence occurs only on provider finish, so this is **completed-request telemetry**, not live or pre-request occupancy. Sample 15 + 49634 + 0 = 49649 is certified for completed-request accounting only. CP54A accepted; CP54B promoted.
 
+## CP56 — CP54B completed-request telemetry complete
+
+Implemented session-attributed completed-request telemetry in `runtime/v3/completed_request_telemetry.go` and added the optional parsed token field to `runtime/v3/opencode_adapter.go`. Details and evidence are in `workflow/v2/checkpoints/CP56.md`.
+
+- Pointer counters distinguish missing from zero; missing/negative/malformed counters fail explicitly.
+- Latest completed assistant message only; streaming/interrupted messages ignored.
+- 60s default freshness bound, injectable clock; future timestamps are not fresh.
+- Occupancy = `tokens.input + tokens.cache.read + tokens.cache.write`.
+- Fresh telemetry yields verified/warning/trip at 16K/20K; stale telemetry is non-enforceable and never claimed as current/pre-request occupancy.
+- `GetSessionContextOccupancy` remains fail-closed UNKNOWN for live/pre-request occupancy.
+- Deterministic fake-runner tests and the full race-enabled suite pass. No live trials or model launches.
+- R6 parent is not accepted. Evaluator correction, fixture isolation, matched trials and independent verification remain mandatory role/readiness gates.
+
 ## Next exact action
-Execute CP54B: implement session-attributed completed-request telemetry in the existing adapter with explicit freshness, missing/invalid counter handling, deterministic tests and 16K/20K warning/trip semantics appropriate to delayed feedback. Never treat historical completed requests as current/pre-request occupancy; preserve fail-closed UNKNOWN for unsupported enforcement. No live trials. Checkpoint on ordinary success and continue eligible in-scope runtime corrections under PLAN/EXECUTE. No routine external review after ordinary successful slices; mandatory independent research/readiness gates remain binding.
+CP54A and CP54B are complete and published. Stop at the mandatory R6 readiness/role gate: independent evaluator review, fixture isolation review, matched live trials and independent verification are not authorized to be self-certified or bypassed. Resume with `operation cwal` only after the owner supplies independent review/trial authorization or promotes a genuinely independent in-scope correction under PLAN.md. Preserve completed-request telemetry as delayed feedback, never as current/pre-request occupancy.
 
 Resume with operation cwal alone. Follow remote-first reconciliation. No routine confirmation.

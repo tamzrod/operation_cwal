@@ -1,0 +1,365 @@
+package v3
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+func newCompletedRequestTestAdapter(t *testing.T, sessionID, exportJSON string) *OpenCodeAdapter {
+	t.Helper()
+
+	adapter := NewOpenCodeAdapter(NewController("test-package"))
+	runner := NewFakeCommandRunner()
+	runner.AddCommandOutput(fmt.Sprintf("opencode session export %s", sessionID), exportJSON)
+	adapter.SetCommandRunner(runner)
+
+	return adapter
+}
+
+func completedRequestExport(sessionID string, messages ...string) string {
+	return fmt.Sprintf(`{"info":{"id":%q},"messages":[%s]}`, sessionID, strings.Join(messages, ","))
+}
+
+func completedAssistantMessage(id string, input, cacheRead, cacheWrite, output int, completedAt time.Time) string {
+	return fmt.Sprintf(
+		`{"id":%q,"type":"assistant","time":{"completed":%d},"tokens":{"input":%d,"output":%d,"cache":{"read":%d,"write":%d}}}`,
+		id, completedAt.UnixMilli(), input, output, cacheRead, cacheWrite,
+	)
+}
+
+func TestCompletedRequestTelemetryFreshCompletedRequest(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	completedAt := now.Add(-5 * time.Second)
+	sessionID := "ses_completed_request"
+
+	export := completedRequestExport(sessionID,
+		completedAssistantMessage("msg_1", 15, 49634, 0, 89, completedAt),
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if !telemetry.Available {
+		t.Fatal("expected completed-request telemetry to be available")
+	}
+	if !telemetry.Fresh {
+		t.Fatalf("expected fresh telemetry, reason: %s", telemetry.Reason)
+	}
+	if telemetry.SessionID != sessionID {
+		t.Errorf("expected session attribution %q, got %q", sessionID, telemetry.SessionID)
+	}
+	if telemetry.MessageID != "msg_1" {
+		t.Errorf("expected message msg_1, got %q", telemetry.MessageID)
+	}
+	if telemetry.InputTokens != 15 || telemetry.CacheReadTokens != 49634 || telemetry.CacheWriteTokens != 0 {
+		t.Errorf("unexpected counters: input=%d read=%d write=%d", telemetry.InputTokens, telemetry.CacheReadTokens, telemetry.CacheWriteTokens)
+	}
+	if telemetry.PromptOccupancy != 49649 {
+		t.Errorf("expected prompt occupancy 49649, got %d", telemetry.PromptOccupancy)
+	}
+	if telemetry.OutputTokens != 89 {
+		t.Errorf("expected output tokens 89, got %d", telemetry.OutputTokens)
+	}
+	if telemetry.Scope != CompletedRequestScope {
+		t.Errorf("expected scope %q, got %q", CompletedRequestScope, telemetry.Scope)
+	}
+	if telemetry.Age != 5*time.Second {
+		t.Errorf("expected age 5s, got %s", telemetry.Age)
+	}
+}
+
+func TestCompletedRequestTelemetryThresholds(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+
+	tests := []struct {
+		name         string
+		occupancy    int
+		wantDecision string
+		wantWarning  bool
+		wantTrip     bool
+	}{
+		{name: "below warning", occupancy: 15999, wantDecision: CompletedRequestDecisionVerified},
+		{name: "at warning", occupancy: 16000, wantDecision: CompletedRequestDecisionWarning, wantWarning: true},
+		{name: "below target", occupancy: 19999, wantDecision: CompletedRequestDecisionWarning, wantWarning: true},
+		{name: "at target", occupancy: 20000, wantDecision: CompletedRequestDecisionTrip, wantWarning: true, wantTrip: true},
+		{name: "above target", occupancy: 25000, wantDecision: CompletedRequestDecisionTrip, wantWarning: true, wantTrip: true},
+	}
+
+	enforcer := NewContextBudgetEnforcer()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			telemetry := &CompletedRequestTelemetry{
+				SessionID:       "ses_threshold",
+				MessageID:       "msg_threshold",
+				PromptOccupancy: tt.occupancy,
+				CompletedAt:     now,
+				Fresh:           true,
+				Available:       true,
+				Scope:           CompletedRequestScope,
+			}
+
+			decision := enforcer.EvaluateCompletedRequest(telemetry)
+			if decision.Decision != tt.wantDecision {
+				t.Errorf("expected decision %q, got %q", tt.wantDecision, decision.Decision)
+			}
+			if decision.Warning != tt.wantWarning {
+				t.Errorf("expected warning=%v, got %v", tt.wantWarning, decision.Warning)
+			}
+			if decision.Trip != tt.wantTrip {
+				t.Errorf("expected trip=%v, got %v", tt.wantTrip, decision.Trip)
+			}
+			if !decision.Enforceable {
+				t.Error("expected fresh completed-request telemetry to be enforceable for delayed feedback")
+			}
+			if decision.Scope != CompletedRequestScope {
+				t.Errorf("expected scope %q, got %q", CompletedRequestScope, decision.Scope)
+			}
+		})
+	}
+}
+
+func TestCompletedRequestTelemetryStaleIsNotCurrentOccupancy(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	completedAt := now.Add(-5 * time.Minute)
+	sessionID := "ses_stale"
+
+	export := completedRequestExport(sessionID,
+		completedAssistantMessage("msg_stale", 0, 25000, 0, 100, completedAt),
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, time.Minute)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if telemetry.Fresh {
+		t.Fatal("expected stale telemetry to report Fresh=false")
+	}
+	if telemetry.Reason == "" {
+		t.Error("expected explicit stale reason")
+	}
+
+	decision := NewContextBudgetEnforcer().EvaluateCompletedRequest(telemetry)
+	if decision.Decision != CompletedRequestDecisionStale {
+		t.Errorf("expected stale decision, got %q", decision.Decision)
+	}
+	if decision.Enforceable {
+		t.Error("stale completed-request telemetry must not be enforceable as current occupancy")
+	}
+	if decision.Warning || decision.Trip {
+		t.Errorf("stale telemetry must not claim warning/trip: warning=%v trip=%v", decision.Warning, decision.Trip)
+	}
+}
+
+func TestCompletedRequestTelemetryMissingCounterIsExplicit(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_missing"
+
+	tests := []struct {
+		name   string
+		tokens string
+	}{
+		{
+			name:   "missing cache write",
+			tokens: `{"input":15,"output":89,"cache":{"read":49634}}`,
+		},
+		{
+			name:   "missing cache object",
+			tokens: `{"input":15,"output":89}`,
+		},
+		{
+			name:   "missing input",
+			tokens: `{"output":89,"cache":{"read":49634,"write":0}}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			export := fmt.Sprintf(
+				`{"info":{"id":%q},"messages":[{"id":"msg_missing","type":"assistant","time":{"completed":%d},"tokens":%s}]}`,
+				sessionID, now.UnixMilli(), tt.tokens,
+			)
+
+			adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+			telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+			if err == nil {
+				t.Fatalf("expected explicit error for missing counter, got telemetry: %+v", telemetry)
+			}
+			if !strings.Contains(err.Error(), "INVALID completed-request telemetry") {
+				t.Errorf("expected explicit INVALID error, got: %v", err)
+			}
+		})
+	}
+}
+
+func TestCompletedRequestTelemetryInvalidCounterIsExplicit(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_invalid"
+
+	export := completedRequestExport(sessionID,
+		`{"id":"msg_invalid","type":"assistant","time":{"completed":1800000000000},"tokens":{"input":-1,"cache":{"read":10,"write":0}}}`,
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	_, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err == nil {
+		t.Fatal("expected explicit error for negative counter")
+	}
+	if !strings.Contains(err.Error(), "negative token counter") {
+		t.Errorf("expected negative counter error, got: %v", err)
+	}
+}
+
+func TestCompletedRequestTelemetryIncompleteMessagesAreIgnored(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_incomplete"
+
+	export := completedRequestExport(sessionID,
+		`{"id":"msg_running","type":"assistant","time":{"created":1799999999000},"tokens":{"input":100,"cache":{"read":0,"write":0}}}`,
+		`{"id":"msg_user","type":"user","time":{"completed":1799999998000}}`,
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if telemetry.Available {
+		t.Fatal("incomplete messages must not be treated as completed-request telemetry")
+	}
+	if telemetry.Reason == "" {
+		t.Error("expected explicit reason for unavailable completed-request telemetry")
+	}
+
+	decision := NewContextBudgetEnforcer().EvaluateCompletedRequest(telemetry)
+	if decision.Decision != CompletedRequestDecisionUnknown {
+		t.Errorf("expected unknown decision, got %q", decision.Decision)
+	}
+	if decision.Enforceable {
+		t.Error("unavailable completed-request telemetry must not be enforceable")
+	}
+}
+
+func TestCompletedRequestTelemetryUsesLatestCompletedMessage(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_latest"
+
+	export := completedRequestExport(sessionID,
+		completedAssistantMessage("msg_older", 0, 30000, 0, 10, now.Add(-10*time.Second)),
+		completedAssistantMessage("msg_newest", 15, 49634, 0, 89, now.Add(-2*time.Second)),
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if telemetry.MessageID != "msg_newest" {
+		t.Errorf("expected newest completed message, got %q", telemetry.MessageID)
+	}
+	if telemetry.PromptOccupancy != 49649 {
+		t.Errorf("expected occupancy from newest message, got %d", telemetry.PromptOccupancy)
+	}
+}
+
+func TestCompletedRequestTelemetryZeroCountersAreValid(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_zero"
+
+	export := completedRequestExport(sessionID,
+		`{"id":"msg_zero","type":"assistant","time":{"completed":1800000000000},"tokens":{"input":0,"cache":{"read":0,"write":0}}}`,
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !telemetry.Available || telemetry.PromptOccupancy != 0 {
+		t.Fatalf("expected valid zero occupancy, got %+v", telemetry)
+	}
+
+	decision := NewContextBudgetEnforcer().EvaluateCompletedRequest(telemetry)
+	if decision.Decision != CompletedRequestDecisionVerified {
+		t.Errorf("expected verified decision, got %q", decision.Decision)
+	}
+}
+
+func TestCompletedRequestTelemetryFutureTimestampIsNotFresh(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_future"
+
+	export := completedRequestExport(sessionID,
+		completedAssistantMessage("msg_future", 1, 1, 0, 1, now.Add(5*time.Second)),
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if telemetry.Fresh {
+		t.Fatal("future completion timestamp must not be treated as fresh")
+	}
+	if !strings.Contains(telemetry.Reason, "future") {
+		t.Errorf("expected explicit future-timestamp reason, got %q", telemetry.Reason)
+	}
+
+	decision := NewContextBudgetEnforcer().EvaluateCompletedRequest(telemetry)
+	if decision.Decision != CompletedRequestDecisionStale || decision.Enforceable {
+		t.Errorf("expected non-enforceable stale decision, got %+v", decision)
+	}
+}
+
+func TestCompletedRequestTelemetrySessionAttribution(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	requestedSessionID := "ses_requested"
+	exportedSessionID := "ses_exported"
+
+	export := completedRequestExport(exportedSessionID,
+		completedAssistantMessage("msg_attributed", 10, 20, 3, 1, now),
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, requestedSessionID, export)
+	telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), requestedSessionID, now, DefaultCompletedRequestMaxAge)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if telemetry.SessionID != exportedSessionID {
+		t.Errorf("expected session attributed from export (%q), got %q", exportedSessionID, telemetry.SessionID)
+	}
+}
+
+func TestCompletedRequestTelemetryExportFailureIsExplicit(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_bad_export"
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, `{"info":`)
+	_, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err == nil {
+		t.Fatal("expected error for malformed export")
+	}
+	if !strings.Contains(err.Error(), "failed to parse session export") {
+		t.Errorf("expected export parse error, got: %v", err)
+	}
+}
+
+func TestCompletedRequestTelemetryRejectsInvalidMaxAge(t *testing.T) {
+	sessionID := "ses_invalid_age"
+	adapter := newCompletedRequestTestAdapter(t, sessionID, completedRequestExport(sessionID))
+
+	_, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, time.Now(), 0)
+	if err == nil {
+		t.Fatal("expected error for non-positive max age")
+	}
+	if !strings.Contains(err.Error(), "max age must be positive") {
+		t.Errorf("expected max age error, got: %v", err)
+	}
+}

@@ -17,10 +17,10 @@ type CommandRunner interface {
 
 // OpenCodeAdapter provides integration with OpenCode v2.2.5 API.
 type OpenCodeAdapter struct {
-	serviceURL     string
-	controller     *Controller
+	serviceURL      string
+	controller      *Controller
 	managedSessions map[string]bool // Explicitly managed session IDs
-	commandRunner   CommandRunner  // Injected command runner for testing
+	commandRunner   CommandRunner   // Injected command runner for testing
 }
 
 // SessionInfo represents session telemetry from OpenCode export.
@@ -37,10 +37,10 @@ type SessionInfo struct {
 
 // TokenInfo represents token usage telemetry.
 type TokenInfo struct {
-	Input     int         `json:"input"`
-	Output    int         `json:"output"`
-	Reasoning int         `json:"reasoning"`
-	Cache     CacheInfo   `json:"cache"`
+	Input     int       `json:"input"`
+	Output    int       `json:"output"`
+	Reasoning int       `json:"reasoning"`
+	Cache     CacheInfo `json:"cache"`
 }
 
 // CacheInfo represents cache read/write telemetry.
@@ -75,6 +75,7 @@ type Message struct {
 	Text    string          `json:"text,omitempty"`
 	Type    string          `json:"type"`
 	Content json.RawMessage `json:"content,omitempty"`
+	Tokens  *MessageTokens  `json:"tokens,omitempty"`
 }
 
 // MessageTime represents message timing.
@@ -116,7 +117,7 @@ func (a *OpenCodeAdapter) runCommand(args ...string) (string, error) {
 		cmdStr := strings.Join(append([]string{"opencode"}, args...), " ")
 		return a.commandRunner.Run(cmdStr)
 	}
-	
+
 	// Use real command execution
 	cmd := exec.Command("opencode", args...)
 	output, err := cmd.Output()
@@ -133,7 +134,7 @@ func (a *OpenCodeAdapter) runCommandContext(ctx context.Context, args ...string)
 		cmdStr := strings.Join(append([]string{"opencode"}, args...), " ")
 		return a.commandRunner.RunContext(ctx, cmdStr)
 	}
-	
+
 	// Use real command execution with context
 	cmd := exec.CommandContext(ctx, "opencode", args...)
 	output, err := cmd.Output()
@@ -246,7 +247,7 @@ func (a *OpenCodeAdapter) ExportSession(ctx context.Context, sessionID string) (
 	// Use the injected command runner if available (for testing)
 	var output []byte
 	var err error
-	
+
 	if a.commandRunner != nil {
 		cmdStr := fmt.Sprintf("opencode session export %s", sessionID)
 		outputStr, cmdErr := a.commandRunner.RunContext(ctx, cmdStr)
@@ -257,7 +258,7 @@ func (a *OpenCodeAdapter) ExportSession(ctx context.Context, sessionID string) (
 		cmd := exec.CommandContext(ctx, "opencode", "session", "export", sessionID)
 		output, err = cmd.Output()
 	}
-	
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to export session %s: %w", sessionID, err)
 	}
@@ -276,17 +277,22 @@ func (a *OpenCodeAdapter) ExportSession(ctx context.Context, sessionID string) (
 }
 
 // GetSessionContextOccupancy returns the actual context occupancy for a session.
-// 
+//
 // IMPORTANT: Per-request prompt occupancy is NOT available in OpenCode export format.
 // This method now enforces fail-closed behavior: when verified occupancy is unavailable,
 // it returns an explicit UNKNOWN error and rejects execution rather than using conservative estimates.
-// 
+//
 // Returns:
 //   - Verified context occupancy if HasVerifiedOccupancy is true (currently never happens)
 //   - Error with explicit UNKNOWN status if verified occupancy is unavailable
 //
 // For telemetry details, see GetContextOccupancyTelemetry() which explicitly marks
 // PerRequestPromptOccupancy as unavailable in the current export format.
+//
+// Completed-request telemetry is available separately through
+// GetCompletedRequestTelemetry(). It is delayed feedback from the most recent
+// finished assistant request and is intentionally NOT accepted here as current
+// or pre-request occupancy.
 func (a *OpenCodeAdapter) GetSessionContextOccupancy(ctx context.Context, sessionID string) (int, error) {
 	telemetry, err := a.GetContextOccupancyTelemetry(ctx, sessionID)
 	if err != nil {
@@ -329,7 +335,7 @@ func (a *OpenCodeAdapter) IsSessionQuiescent(ctx context.Context, sessionID stri
 	// Check if idle timestamp is recent (within last 5 seconds)
 	now := time.Now().UnixMilli()
 	idleAge := now - export.Info.Time.Idle
-	
+
 	// Session is quiescent if idle for at least 1 second and outcome is terminal
 	return idleAge >= 1000, nil
 }
@@ -369,7 +375,7 @@ func (a *OpenCodeAdapter) CheckContextBudget(ctx context.Context, sessionID stri
 	}
 
 	budget := a.controller.Budget()
-	
+
 	// If telemetry is unknown, fail closed
 	if budget.UnknownTelemetry {
 		return false, fmt.Errorf("context telemetry unknown (R4 scope)")

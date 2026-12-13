@@ -355,19 +355,21 @@ func TestCompletedRequestTelemetryMissingExportedSessionID(t *testing.T) {
 
 func TestCompletedRequestTelemetryEmptyRequestedSessionID(t *testing.T) {
 	now := time.UnixMilli(1_800_000_000_000)
-	sessionID := "ses_valid"
 
-	export := completedRequestExport(sessionID,
-		completedAssistantMessage("msg_test", 10, 20, 3, 1, now),
-	)
+	// Use a fake runner with no commands registered — proves no export is attempted.
+	adapter := NewOpenCodeAdapter(NewController("test-package"))
+	runner := NewFakeCommandRunner()
+	adapter.SetCommandRunner(runner)
 
-	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
 	_, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), "", now, DefaultCompletedRequestMaxAge)
 	if err == nil {
 		t.Fatal("expected error for empty requested session ID")
 	}
-	if !strings.Contains(err.Error(), "requested session ID is empty") && !strings.Contains(err.Error(), "failed to export session") {
-		t.Errorf("expected empty requested session ID error or export failure, got: %v", err)
+	if !strings.Contains(err.Error(), "requested session ID is empty") {
+		t.Errorf("expected exact empty requested session ID error, got: %v", err)
+	}
+	if strings.Contains(err.Error(), "failed to export session") {
+		t.Errorf("empty session ID must be rejected before export, but got export error: %v", err)
 	}
 }
 

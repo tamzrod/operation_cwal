@@ -84,6 +84,11 @@ func (a *OpenCodeAdapter) GetCompletedRequestTelemetryAt(
 		return nil, fmt.Errorf("INVALID completed-request telemetry: max age must be positive, got %s", maxAge)
 	}
 
+	// MT01: Reject empty requested session ID before attempting export.
+	if sessionID == "" {
+		return nil, fmt.Errorf("INVALID completed-request telemetry: requested session ID is empty")
+	}
+
 	export, err := a.ExportSession(ctx, sessionID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to export session %s for completed-request telemetry: %w", sessionID, err)
@@ -95,9 +100,6 @@ func (a *OpenCodeAdapter) GetCompletedRequestTelemetryAt(
 	}
 
 	// MT01: Reject mismatched or missing session identity.
-	if sessionID == "" {
-		return nil, fmt.Errorf("INVALID completed-request telemetry: requested session ID is empty")
-	}
 	if export.Info.ID == "" {
 		return nil, fmt.Errorf("INVALID completed-request telemetry for session %s: exported session ID is empty", sessionID)
 	}

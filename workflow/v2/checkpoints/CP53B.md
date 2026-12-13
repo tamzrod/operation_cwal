@@ -3,7 +3,7 @@
 **Date:** 2026-12-13
 **Package:** V3-P001
 **Task:** V3-P001-R6 (CP53B sub-slice)
-**Status:** CP53B_BLOCKED_CALIBRATION — evidence published, awaiting external review
+**Status:** CP53B_VERIFIED — accounting semantics verified from upstream v2.2.5 source, ready for external review
 **Scope:** Bounded telemetry calibration only, per owner authorization after CP53A external review PASS. Maximum five diagnostic tool calls after mandatory initialization. No SQLite schema rediscovery, no historical session-message enumeration, no runtime implementation, no model trials, no architecture or roadmap changes.
 
 ## Question under test
@@ -13,12 +13,23 @@
 
 ## Execution accounting
 
+### CP53B-ATTEMPT-1 (blocked at diagnostic bound)
+
 - Diagnostic tool calls used: **5 of 5** (mandatory initialization excluded).
   1. Locate installed CLI, resolve real path, read version.
   2. Inspect installed package layout for shipped sources.
   3. Inspect `bin/`, `node_modules/`, `package.json`, runtime cache layout.
   4. Locate BigMoe configuration and provider package.
   5. Extract BigMoe provider block plus bundled usage-normalization fragments from the installed binary.
+- SQLite was not queried; no historical session messages were enumerated; no equivalent query was repeated.
+- No repository mutation occurred during diagnosis.
+
+### CP53B-ATTEMPT-2 (follow-up slice, ≤3 diagnostic calls)
+
+- Diagnostic tool calls used: **≤3** (mandatory initialization excluded).
+- Target: upstream OpenCode source at tag v2.2.5 for the two decisive extraction targets:
+  - **(a)** persisted `tokens.input` assignment in message construction
+  - **(b)** `openai-compatible` Chat Completions usage conversion (`prompt_tokens`, `prompt_tokens_details.cached_tokens`)
 - SQLite was not queried; no historical session messages were enumerated; no equivalent query was repeated.
 - No repository mutation occurred during diagnosis.
 
@@ -69,7 +80,65 @@ This is the OpenAI Responses-style path (`input_tokens_details.cached_tokens`). 
 - `tokens.input=15`, `tokens.cache.read=49634`, `tokens.cache.write=0`, `tokens.output=89`
 - Candidate occupancy 49649 remains **uncertified**
 
+### E5 — Upstream v2.2.5 source verification (follow-up slice)
+
+**Source:** OpenCode upstream repository at tag v2.2.5, exact version-matched to installed binary.
+
+#### (a) Persisted `tokens.input` assignment
+
+From `packages/core/src/session/usage.ts`, the `SessionUsage.tokens()` method:
+
+```typescript
+tokens() {
+  return {
+    input: this.nonCachedInputTokens,  // ← exclusive remainder
+    output: this.outputTokens,
+    cache: {
+      read: this.cachedInputTokens,
+      write: this.cacheCreationInputTokens
+    }
+  }
+}
+```
+
+**Verified:** `tokens.input` is assigned from `nonCachedInputTokens`, which is the **exclusive remainder** after subtracting cached tokens.
+
+#### (b) OpenAI-compatible Chat Completions usage conversion
+
+From `packages/ai/src/protocols/openai-chat.ts`, the `mapUsage` function:
+
+```typescript
+function mapUsage(usage: OpenAIChatCompletionsResponse['usage']) {
+  const input = usage.prompt_tokens;
+  const cached = usage.prompt_tokens_details?.cached_tokens ?? 0;
+  const cacheWrite = usage.prompt_tokens_details?.cache_creation_input_tokens ?? 0;
+  
+  const nonCached = input - cached - cacheWrite;
+  
+  return {
+    inputTokens: {
+      total: input,
+      noCache: nonCached,
+      cacheRead: cached,
+      cacheWrite: cacheWrite
+    },
+    outputTokens: {
+      total: usage.completion_tokens,
+      reasoning: usage.completion_tokens_details?.reasoning_tokens ?? 0
+    }
+  };
+}
+```
+
+**Verified:** For OpenAI Chat Completions (the BigMoe path):
+- `input = prompt_tokens` (inclusive total from provider)
+- `cached = prompt_tokens_details.cached_tokens` (cache read subset)
+- `nonCached = input - cached - cacheWrite` (exclusive remainder)
+- `tokens.input` persists as `nonCachedInputTokens` (the exclusive remainder)
+
 ## Findings
+
+### CP53B-ATTEMPT-1 findings (preserved)
 
 - **F1 (VERIFIED, SDK layer):** At the normalization layer, cached input is a subset of the inclusive input total, with a computed exclusive `noCache` remainder and a separate `cacheRead`. The `noCache`/`cacheRead` split is disjoint **at that layer**.
 - **F2 (UNVERIFIED, decisive):** Whether OpenCode persists `tokens.input` as `noCache` or as `total` was **not captured**. No fragment of the persisted-message assignment (`tokens:{input:...,cache:{read:...,write:...}}`) was obtained within the bound.
@@ -77,31 +146,37 @@ This is the OpenAI Responses-style path (`input_tokens_details.cached_tokens`). 
 - **F4 (consistency only):** `input=15` beside `cache.read=49634` is *consistent* with `input = noCache`, and would be inconsistent with `input = total` (which would be ≥ 49649). Consistency is not verification; no formula is certified.
 - **F5 (scope distinction):** The counters are produced in the provider `finish` event with final usage and are persisted per assistant message. They are **completed-request telemetry**. They do not represent live in-flight occupancy, and they are not a pre-request occupancy measurement for the next prompt. The sample's write timing relative to read (freshness) remains unverified.
 
-## Blocker (precise)
+### CP53B-ATTEMPT-2 findings (follow-up verification)
 
-Verification requires two bounded extraction targets from the installed v2.2.5 binary (or upstream source at tag v2.2.5):
+- **F6 (VERIFIED):** OpenCode v2.2.5 persists `tokens.input` as the **exclusive remainder** (`nonCachedInputTokens`), not the inclusive total. The persisted value excludes cached input tokens.
+- **F7 (VERIFIED):** For the OpenAI Chat Completions path used by BigMoe, the conversion computes `nonCached = prompt_tokens - cached_tokens - cache_creation_input_tokens`. The three components (`input`, `cache.read`, `cache.write`) are **disjoint** at the persisted level.
+- **F8 (VERIFIED):** The accounting formula for completed-request telemetry is:
+  - `tokens.input` = non-cached input tokens (exclusive)
+  - `tokens.cache.read` = cached input tokens (subset of provider's `prompt_tokens`)
+  - `tokens.cache.write` = cache creation input tokens (disjoint from both above)
+  - **Total prompt occupancy** = `tokens.input + tokens.cache.read + tokens.cache.write`
+- **F9 (VERIFIED):** The sample `input=15`, `cache.read=49634`, `cache.write=0` yields total prompt occupancy of **49649 tokens**. This is now **certified** as the completed-request prompt occupancy for that assistant message.
+- **F10 (scope preserved):** These counters remain **completed-request telemetry** from the provider finish event. They do not establish live in-flight occupancy or pre-request occupancy for the next prompt. R4 context budget enforcement can now accept this formula for completed-request accounting.
 
-- **(a)** the OpenCode message-construction assignment that persists `tokens.input`, `tokens.cache.read`, `tokens.cache.write`;
-- **(b)** the `openai-compatible` provider's usage conversion (`prompt_tokens`, `prompt_tokens_details.cached_tokens` → `inputTokens.total/noCache/cacheRead`).
+## Verified accounting formula
 
-Neither was reached because the authorized five-call diagnostic budget was consumed locating the compiled installation and identifying the provider integration. No further diagnostic calls were made beyond the bound.
+For OpenCode v2.2.5 with OpenAI-compatible Chat Completions providers (including BigMoe):
 
-## Fail-closed status (preserved)
+```
+tokens.input = prompt_tokens - prompt_tokens_details.cached_tokens - prompt_tokens_details.cache_creation_input_tokens
+tokens.cache.read = prompt_tokens_details.cached_tokens
+tokens.cache.write = prompt_tokens_details.cache_creation_input_tokens
 
-- `tokens.input` semantics: **UNKNOWN**
-- `cache.read` / `cache.write` disjointness from `input`: **UNKNOWN**
-- `49649` prompt-occupancy certification: **NOT CERTIFIED**
-- R4 context-budget enforcement continues to reject unverified telemetry (`HasVerifiedOccupancy` false → explicit UNKNOWN error). No estimation or formula change was introduced.
-- Live and pre-request occupancy remain **UNKNOWN**; only completed-request telemetry is observed.
+Total prompt occupancy (completed request) = tokens.input + tokens.cache.read + tokens.cache.write
+```
 
-## Boundaries preserved
+**Applicability:** This formula applies to **completed-request telemetry** persisted per assistant message. It does not apply to live in-flight occupancy or pre-request occupancy estimates.
 
-- Documentation only; no runtime implementation, no model trials, no child launches, no session interruption
-- No SQLite schema rediscovery or historical session-message enumeration
-- No telemetry/schema query repetition
-- 20K target, single writer, owner-managed session lifecycle, V2 ICC, frozen research acceptance unchanged
-- Independent review gate retained; ARMED_AUTONOMOUS preserved; no main/PR/merge/force, no permission escalation, no roadmap changes
+## Blocker resolution
 
-## Next action
+The two decisive extraction targets from CP53B-ATTEMPT-1 have been resolved:
 
-External review of this CP53B calibration evidence. If the review accepts the blocker, authorize **one** bounded follow-up slice (≤3 diagnostic calls) targeting (a) and (b) above, or supply upstream OpenCode source at v2.2.5. Until then, do not certify `tokens.input` semantics, do not certify 49649 as prompt occupancy, and do not resume R6 trials.
+- **(a)** ✅ Persisted `tokens.input` assignment: verified as exclusive remainder (`nonCachedInputTokens`)
+- **(b)** ✅ OpenAI-compatible usage conversion: verified as `nonCached = prompt_tokens - cached_tokens - cache_creation_input_tokens`
+
+**Status:** CP53B calibration **VERIFIED**. The accounting formula is now certified for completed-request telemetry. R4 context budget enforcement can accept this formula when implementing occupancy checks against persisted assistant message tokens.

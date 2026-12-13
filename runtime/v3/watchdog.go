@@ -312,8 +312,13 @@ func (w *Watchdog) MonitorSessionContinuous(ctx context.Context, sessionID strin
 		}
 
 		// Terminal states: completed, interrupted, or error
-		if export.Info.Outcome == "completed" || export.Info.Outcome == "interrupted" || export.Info.Outcome == "error" {
-			return nil // Session reached terminal state, monitoring complete
+		switch export.Info.Outcome {
+		case "completed":
+			return nil // Successful completion
+		case "interrupted":
+			return fmt.Errorf("session %s reached terminal outcome: interrupted", sessionID)
+		case "error":
+			return fmt.Errorf("session %s reached terminal outcome: error", sessionID)
 		}
 
 		// Wait for the next polling interval with context cancellation support

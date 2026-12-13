@@ -606,14 +606,25 @@ func (r *Runtime) validateWatchdog() error {
 }
 
 // validateBudgetEnforcer validates the context budget enforcer.
+//
+// Validation is read-only against global enforcement state: per CP51/CP52,
+// live occupancy is UNKNOWN in the OpenCode v2.2.5 export format and
+// production routines must not flip the fail-closed telemetry flag
+// (SetTelemetryKnown) or track unverified occupancy into enforcement state.
+// The certified completed-request evaluation path is smoke-tested with
+// parameter-based synthetic telemetry instead.
 func (r *Runtime) validateBudgetEnforcer() error {
 	log.Printf("Validating context budget enforcer...")
 
-	// Test budget tracking with telemetry marked as known for validation
-	r.budgetEnforcer.SetTelemetryKnown(true)
+	if err := r.budgetEnforcer.ValidateIntegration(); err != nil {
+		return fmt.Errorf("budget enforcer integration invalid: %w", err)
+	}
 
-	if err := r.budgetEnforcer.TrackSessionOccupancy("test-session", 1000, 500); err != nil {
-		return fmt.Errorf("failed to track session occupancy: %w", err)
+	// Smoke-test the certified completed-request evaluation path: unavailable
+	// telemetry must fail closed as UNKNOWN without mutating global state.
+	decision := r.budgetEnforcer.EvaluateCompletedRequest(nil)
+	if decision.Decision != v3.CompletedRequestDecisionUnknown {
+		return fmt.Errorf("expected UNKNOWN decision for unavailable telemetry, got %s", decision.Decision)
 	}
 
 	log.Printf("Context budget enforcer validation passed")

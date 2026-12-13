@@ -153,6 +153,13 @@ func (ac *AtomicCheckpoint) CreateAtomicCheckpoint(checkpointNumber int, taskID,
 }
 
 // PublishAtomicCheckpoint publishes the checkpoint atomically with remote SHA verification.
+//
+// Publication is not gated on live context occupancy: per CP51/CP52 that
+// occupancy is UNKNOWN in the OpenCode v2.2.5 export format, and a fail-closed
+// gate would block every publication. Budget enforcement happens at execution
+// time via the certified completed-request delayed-feedback gate (CP68).
+// Publication integrity is enforced here by single-writer acquisition and
+// remote SHA verification.
 func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointData) error {
 	ac.mu.Lock()
 	defer ac.mu.Unlock()
@@ -162,11 +169,6 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 		return fmt.Errorf("failed to acquire writer lock: %w", err)
 	}
 	defer ac.controller.ReleaseWriter("checkpoint-publisher")
-
-	// Verify context budget before publication
-	if err := ac.budgetEnforcer.CanExecute(); err != nil {
-		return fmt.Errorf("context budget check failed: %w", err)
-	}
 
 	// Create the commit with coherent state/task/handoff
 	commitMessage := ac.createCommitMessage(checkpointData)

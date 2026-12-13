@@ -80,30 +80,41 @@ func TestContextBudgetEnforcerSessionOccupancy(t *testing.T) {
 	if occupancy.TotalTokens != 1500 {
 		t.Errorf("Expected total tokens 1500, got %d", occupancy.TotalTokens)
 	}
+
+	// Caller-provided data must never be laundered as verified (CP70).
+	if occupancy.IsVerified {
+		t.Error("Expected tracked occupancy to be unverified; tracking does not verify caller data")
+	}
 }
 
 func TestContextBudgetEnforcerWarningThreshold(t *testing.T) {
 	enforcer := NewContextBudgetEnforcer()
 	enforcer.SetTelemetryKnown(true)
 
-	// Track occupancy below warning threshold
-	err := enforcer.TrackSessionOccupancy("session1", 10000, 5000) // 15K total
+	// Track occupancy above the warning threshold. Per CP70, unverified
+	// observations never enter enforcement state: IsWarning must stay false
+	// regardless of tracked values. Warning/trip enforcement is exclusively
+	// via the certified completed-request path (EvaluateCompletedRequest).
+	err := enforcer.TrackSessionOccupancy("session1", 12000, 5000) // 17K total
 	if err != nil {
 		t.Fatalf("Failed to track session occupancy: %v", err)
 	}
 
 	if enforcer.IsWarning() {
-		t.Error("Expected no warning below 16K threshold")
+		t.Error("Expected no warning from unverified tracked occupancy above threshold")
 	}
 
-	// Track occupancy above warning threshold
-	err = enforcer.TrackSessionOccupancy("session2", 12000, 5000) // 17K total
-	if err != nil {
-		t.Fatalf("Failed to track session occupancy: %v", err)
+	// The certified path remains the authoritative warning source.
+	telemetry := &CompletedRequestTelemetry{
+		SessionID:       "session1",
+		MessageID:       "msg-1",
+		PromptOccupancy: 17000,
+		Available:       true,
+		Fresh:           true,
 	}
-
-	if !enforcer.IsWarning() {
-		t.Error("Expected warning above 16K threshold")
+	decision := enforcer.EvaluateCompletedRequest(telemetry)
+	if decision.Decision != CompletedRequestDecisionWarning {
+		t.Errorf("Expected certified-path warning decision, got %s", decision.Decision)
 	}
 }
 
@@ -262,11 +273,50 @@ func TestContextBudgetEnforcerBudgetStatus(t *testing.T) {
 		t.Errorf("Expected warning tokens 16000, got %v", status["warning_tokens"])
 	}
 
-	if status["current_tokens"] != 8000 {
-		t.Errorf("Expected current tokens 8000, got %v", status["current_tokens"])
+	// Per CP70, unverified tracked observations never enter enforcement
+	// state: current_tokens stays 0 while the observation is recorded.
+	if status["current_tokens"] != 0 {
+		t.Errorf("Expected current tokens 0 after unverified tracking, got %v", status["current_tokens"])
 	}
 
 	if status["session_count"] != 1 {
 		t.Errorf("Expected session count 1, got %v", status["session_count"])
+	}
+}
+
+// TestTrackSessionOccupancyNeverEntersEnforcementState proves the CP70
+// correction: unverified caller-provided occupancy — even at or above target —
+// never blocks execution through the legacy CurrentTokens path. Enforcement is
+// exclusively via the certified completed-request delayed-feedback gate.
+func TestTrackSessionOccupancyNeverEntersEnforcementState(t *testing.T) {
+	enforcer := NewContextBudgetEnforcer()
+	enforcer.SetTelemetryKnown(true)
+
+	// Track occupancy far above the 20K target with unverified data.
+	err := enforcer.TrackSessionOccupancy("session1", 25000, 5000) // 30K total
+	if err != nil {
+		t.Fatalf("Failed to track session occupancy: %v", err)
+	}
+
+	// The legacy enforcement path must be unaffected by unverified data.
+	if err := enforcer.CanExecute(); err != nil {
+		t.Errorf("Unverified occupancy above target must not block execution, got: %v", err)
+	}
+	if enforcer.IsWarning() {
+		t.Error("Unverified occupancy above warning threshold must not trigger warning")
+	}
+
+	status := enforcer.GetBudgetStatus()
+	if status["current_tokens"] != 0 {
+		t.Errorf("Expected current tokens 0, got %v", status["current_tokens"])
+	}
+
+	// The observation is still recorded for diagnostics, explicitly unverified.
+	occupancy, err := enforcer.GetSessionOccupancy("session1")
+	if err != nil {
+		t.Fatalf("Failed to get session occupancy: %v", err)
+	}
+	if occupancy.IsVerified {
+		t.Error("Tracked occupancy must be recorded as unverified")
 	}
 }

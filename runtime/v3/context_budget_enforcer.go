@@ -55,6 +55,12 @@ func NewRetryManager(maxRetries int, delays []time.Duration) *RetryManager {
 }
 
 // SetTelemetryKnown marks telemetry as known and enables enforcement.
+//
+// Caution: per CP51/CP52, per-request live occupancy is UNKNOWN in the OpenCode
+// v2.2.5 export format and can never be verified; only completed-request
+// delayed feedback is certified. Production routines must not flip this flag —
+// it exists for tests and diagnostics that explicitly take responsibility for
+// the known-telemetry mode.
 func (cbe *ContextBudgetEnforcer) SetTelemetryKnown(known bool) {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
@@ -73,7 +79,18 @@ func (cbe *ContextBudgetEnforcer) SetBudgetTargets(targetTokens, warningTokens i
 	cbe.budget.WarningTokens = warningTokens
 }
 
-// TrackSessionOccupancy tracks token occupancy for a session.
+// TrackSessionOccupancy records a caller-provided token occupancy observation
+// for a session as UNVERIFIED diagnostic data.
+//
+// Per CP51/CP52, per-request live occupancy is UNKNOWN in the OpenCode v2.2.5
+// export format; only completed-request delayed feedback (input + cache.read +
+// cache.write from the latest completed assistant message) is certified. This
+// method therefore never marks caller data as verified and never updates
+// budget.CurrentTokens: unverified observations must not enter enforcement
+// state. Enforcement is exclusively via the certified completed-request path
+// (EvaluateCompletedRequest / CheckCompletedRequestBudget). Note also that
+// completion tokens are not part of prompt occupancy; the recorded total is a
+// diagnostic sum, not an enforceable quantity.
 func (cbe *ContextBudgetEnforcer) TrackSessionOccupancy(sessionID string, promptTokens, completionTokens int) error {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
@@ -97,15 +114,13 @@ func (cbe *ContextBudgetEnforcer) TrackSessionOccupancy(sessionID string, prompt
 		CompletionTokens: completionTokens,
 		TotalTokens:      totalTokens,
 		LastUpdated:      time.Now(),
-		IsVerified:       true, // Mark as verified since we're tracking it
+		IsVerified:       false, // Caller-provided data is never verified by tracking it
 	}
 
 	cbe.sessionOccupancy[sessionID] = occupancy
 
-	// Update the main budget with the highest session occupancy
-	if totalTokens > cbe.budget.CurrentTokens {
-		cbe.budget.CurrentTokens = totalTokens
-	}
+	// Unverified observations are recorded for diagnostics only; they never
+	// update budget.CurrentTokens or affect CanExecute/IsWarning enforcement.
 
 	return nil
 }

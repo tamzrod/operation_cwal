@@ -262,6 +262,34 @@ func TestContextBudgetInterface(t *testing.T) {
 	}
 }
 
+// TestExecuteMicrotaskNotBudgetGatedOnUnknownLiveOccupancy proves the CP70
+// correction: the controller state machine transitions to EXECUTE_MICROTASK on
+// authority and validity alone. Per CP51/CP52 live occupancy is UNKNOWN in the
+// OpenCode v2.2.5 export format, so a fail-closed live-occupancy gate here
+// would block every execution; budget enforcement belongs to the execution
+// path's certified completed-request delayed-feedback gate (CP68). No telemetry
+// flip or unverified tracking is performed in this test.
+func TestExecuteMicrotaskNotBudgetGatedOnUnknownLiveOccupancy(t *testing.T) {
+	controller := NewController("test-package")
+	controller.SetAuthority(AuthorityArmedAutonomous)
+
+	if err := controller.LoadCurrent("test-task"); err != nil {
+		t.Fatalf("failed to load current task: %v", err)
+	}
+	if err := controller.CheckAuthority(AuthorityArmedAutonomous); err != nil {
+		t.Fatalf("failed to check authority: %v", err)
+	}
+
+	// The enforcer's telemetry is still unknown (never flipped); the state
+	// machine must not gate on it.
+	if err := controller.ExecuteMicrotask(); err != nil {
+		t.Errorf("ExecuteMicrotask must not be gated on unknown live occupancy, got: %v", err)
+	}
+	if controller.State().State != StateExecuteMicrotask {
+		t.Errorf("expected state EXECUTE_MICROTASK, got %s", controller.State().State)
+	}
+}
+
 func TestStateStringRepresentation(t *testing.T) {
 	tests := []struct {
 		state    State

@@ -73,13 +73,16 @@ func (c *Controller) CheckAuthority(auth Authority) error {
 }
 
 // ExecuteMicrotask transitions to EXECUTE_MICROTASK state.
-// Returns an error if context budget is exceeded or telemetry unknown (fail closed).
+//
+// The controller is a deterministic state machine: this transition validates
+// authority and state validity only. Context budget enforcement is NOT gated
+// here, because per-request live occupancy is UNKNOWN in the OpenCode v2.2.5
+// export format (CP51/CP52) and the controller has no verified signal; a
+// fail-closed live-occupancy gate would block every execution and contradict
+// the CP68 design. Budget enforcement belongs to the execution path via the
+// certified completed-request delayed-feedback gate (CheckCompletedRequestBudget
+// + EvaluateCompletedRequest), which runs immediately after this transition.
 func (c *Controller) ExecuteMicrotask() error {
-	// Check context budget before execution
-	if err := c.budget.CanExecute(); err != nil {
-		return fmt.Errorf("cannot execute microtask: %w", err)
-	}
-
 	return c.state.Transition(StateExecuteMicrotask)
 }
 

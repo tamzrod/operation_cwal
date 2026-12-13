@@ -1,6 +1,7 @@
 package v3
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ type Watchdog struct {
 	cycleDetector  *CycleDetector
 	noProgressDet  *NoProgressDetector
 	interrupter    *Interrupter
+	seenEventIDs   map[string]bool // Deduplication by stable event ID
 }
 
 // CommandRecord represents a recorded command for cycle detection.
@@ -45,11 +47,12 @@ type Interrupter struct {
 // NewWatchdog creates a new watchdog with the given controller and adapter.
 func NewWatchdog(controller *Controller, adapter *OpenCodeAdapter) *Watchdog {
 	return &Watchdog{
-		controller: controller,
-		adapter:    adapter,
+		controller:    controller,
+		adapter:       adapter,
 		cycleDetector: NewCycleDetector(100), // Keep last 100 commands
 		noProgressDet: NewNoProgressDetector(30 * time.Second), // 30 second threshold
 		interrupter:   NewInterrupter(adapter),
+		seenEventIDs:  make(map[string]bool),
 	}
 }
 
@@ -205,10 +208,13 @@ func (i *Interrupter) InterruptSession(sessionID string) error {
 // MonitorSession monitors a session for loops and no-progress conditions.
 func (w *Watchdog) MonitorSession(sessionID string) error {
 	// Get session export for monitoring
-	_, err := w.adapter.ExportSession(sessionID)
+	export, err := w.adapter.ExportSession(sessionID)
 	if err != nil {
 		return fmt.Errorf("failed to export session %s: %w", sessionID, err)
 	}
+
+	// Extract completed tool events and feed new events into cycle detector
+	w.ingestEvents(export.Messages)
 
 	// Check for no-progress condition
 	if w.noProgressDet.CheckNoProgress() {
@@ -237,6 +243,172 @@ func (w *Watchdog) MonitorSession(sessionID string) error {
 	// If we get here, no issues detected
 	w.noProgressDet.RecordProgress()
 	return nil
+}
+
+// ingestEvents extracts completed tool events from messages and feeds new events into the cycle detector.
+func (w *Watchdog) ingestEvents(messages []Message) {
+	for _, msg := range messages {
+		// Only process assistant messages with content
+		if msg.Type != "assistant" || len(msg.Content) == 0 {
+			continue
+		}
+
+		// Parse message content to extract tool events
+		var contentMap map[string]interface{}
+		if err := json.Unmarshal(msg.Content, &contentMap); err != nil {
+			continue // Skip malformed messages
+		}
+
+		// Look for tool invocations in the content
+		tools, ok := contentMap["tools"].([]interface{})
+		if !ok {
+			continue
+		}
+
+		for _, toolInterface := range tools {
+			toolMap, ok := toolInterface.(map[string]interface{})
+			if !ok {
+				continue
+			}
+
+			// Extract stable event ID (use message ID + tool index as fallback)
+			eventID, ok := toolMap["id"].(string)
+			if !ok || eventID == "" {
+				// Generate deterministic ID from message ID and tool name
+				toolName, _ := toolMap["name"].(string)
+				if toolName == "" {
+					continue // Skip tools without names
+				}
+				eventID = fmt.Sprintf("%s-%s", msg.ID, toolName)
+			}
+
+			// Deduplicate by stable event ID
+			if w.seenEventIDs[eventID] {
+				continue // Already processed this event
+			}
+			w.seenEventIDs[eventID] = true
+
+			// Extract tool information for cycle detection
+			toolName, ok := toolMap["name"].(string)
+			if !ok || toolName == "" {
+				continue
+			}
+
+			// Check if this is a completed tool (has output or status)
+			_, hasStatus := toolMap["status"].(string)
+			hasOutput := toolMap["output"] != nil
+			
+			if !hasStatus && !hasOutput {
+				continue // Skip incomplete tools
+			}
+
+			// Extract input parameters
+			input, ok := toolMap["input"].(map[string]interface{})
+			if !ok {
+				input = make(map[string]interface{})
+			}
+
+			// Determine if this is a read-only operation
+			isReadOnly := w.isReadOnlyTool(toolName, input)
+
+			// Create command record for cycle detection
+			record := CommandRecord{
+				Timestamp:  time.Unix(msg.Time.Created/1000, 0), // Convert milliseconds to seconds
+				Name:       toolName,
+				Input:      input,
+				Output:     fmt.Sprintf("%v", toolMap["output"]),
+				IsReadOnly: isReadOnly,
+			}
+
+			// Feed into cycle detector
+			w.cycleDetector.RecordCommand(record)
+		}
+	}
+}
+
+// isReadOnlyTool determines if a tool invocation is read-only based on its name and input.
+func (w *Watchdog) isReadOnlyTool(toolName string, input map[string]interface{}) bool {
+	// Common read-only tools
+	readOnlyTools := map[string]bool{
+		"read":    true,
+		"glob":    true,
+		"grep":    true,
+		"list":    true,
+		"status":  true,
+		"view":    true,
+		"cat":     true,
+		"head":    true,
+		"tail":    true,
+		"wc":      true,
+		"find":    true,
+		"locate":  true,
+		"which":   true,
+		"type":    true,
+		"file":    true,
+		"stat":    true,
+		"du":      true,
+		"df":      true,
+		"free":    true,
+		"uptime":  true,
+		"ps":      true,
+		"top":     true,
+		"netstat": true,
+		"ss":      true,
+		"lsof":    true,
+		"env":     true,
+		"printenv": true,
+		"echo":    true,
+		"pwd":     true,
+		"hostname": true,
+		"uname":   true,
+		"date":    true,
+		"cal":     true,
+		"whoami":  true,
+		"id":      true,
+		"groups":  true,
+	}
+
+	if readOnlyTools[toolName] {
+		return true
+	}
+
+	// Check for git read-only commands
+	if toolName == "shell" || toolName == "bash" {
+		command, ok := input["command"].(string)
+		if !ok {
+			return false
+		}
+		
+		gitReadOnlyCommands := []string{
+			"git status",
+			"git log",
+			"git diff",
+			"git show",
+			"git branch",
+			"git tag",
+			"git remote",
+			"git config --list",
+			"git rev-parse",
+			"git ls-files",
+			"git ls-tree",
+			"git cat-file",
+			"git blame",
+			"git shortlog",
+			"git describe",
+			"git name-rev",
+			"git reflog",
+			"git bisect",
+			"git grep",
+		}
+		
+		for _, readOnlyCmd := range gitReadOnlyCommands {
+			if strings.HasPrefix(command, readOnlyCmd) {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // RecordCommandForMonitoring records a command for monitoring.

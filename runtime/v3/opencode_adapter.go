@@ -224,8 +224,21 @@ func (a *OpenCodeAdapter) ListSessions() ([]string, error) {
 
 // ExportSession exports a session by ID.
 func (a *OpenCodeAdapter) ExportSession(sessionID string) (*SessionExport, error) {
-	cmd := exec.Command("opencode", "session", "export", sessionID)
-	output, err := cmd.Output()
+	// Use the injected command runner if available (for testing)
+	var output []byte
+	var err error
+	
+	if a.commandRunner != nil {
+		cmdStr := fmt.Sprintf("opencode session export %s", sessionID)
+		outputStr, cmdErr := a.commandRunner.Run(cmdStr)
+		output = []byte(outputStr)
+		err = cmdErr
+	} else {
+		// Use real command execution
+		cmd := exec.Command("opencode", "session", "export", sessionID)
+		output, err = cmd.Output()
+	}
+	
 	if err != nil {
 		return nil, fmt.Errorf("failed to export session %s: %w", sessionID, err)
 	}

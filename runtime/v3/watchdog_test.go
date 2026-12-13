@@ -1,6 +1,7 @@
 package v3
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -401,5 +402,363 @@ func TestInterrupterWithFakeRunner(t *testing.T) {
 		}
 		
 		t.Logf("Session still active correctly reported as failure: %v", err)
+	})
+}
+
+// TestWatchdogEventIngestion tests the session event ingestion into MonitorSession.
+func TestWatchdogEventIngestion(t *testing.T) {
+	controller := NewController("test-package")
+	adapter := NewOpenCodeAdapter(controller)
+	watchdog := NewWatchdog(controller, adapter)
+
+	// Create a fake command runner for deterministic testing
+	fakeRunner := NewFakeCommandRunner()
+	adapter.SetCommandRunner(fakeRunner)
+
+	testSessionID := "test-event-session"
+
+	// Test 1: Event ingestion with completed tool events
+	t.Run("CompletedToolEventsIngested", func(t *testing.T) {
+		// Create session export with completed tool events
+		sessionExport := SessionExport{
+			Info: SessionInfo{
+				ID: testSessionID,
+			},
+			Messages: []Message{
+				{
+					ID:   "msg-1",
+					Type: "assistant",
+					Time: MessageTime{Created: time.Now().UnixMilli()},
+					Content: json.RawMessage(`{
+						"tools": [
+							{
+								"id": "tool-1",
+								"name": "read",
+								"input": {"path": "file1.go"},
+								"status": "completed",
+								"output": "file content"
+							}
+						]
+					}`),
+				},
+			},
+		}
+
+		// Configure fake runner to return the session export
+		exportCmd := fmt.Sprintf("opencode session export %s", testSessionID)
+		exportJSON, _ := json.Marshal(sessionExport)
+		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
+
+		// Monitor the session
+		err := watchdog.MonitorSession(testSessionID)
+		
+		// Should not error (no cycle detected yet)
+		if err != nil {
+			t.Errorf("Expected no error for single event, got: %v", err)
+		}
+
+		// Verify event was recorded in cycle detector
+		if len(watchdog.cycleDetector.history) == 0 {
+			t.Error("Expected tool event to be recorded in cycle detector")
+		}
+
+		// Verify deduplication map contains the event ID
+		if !watchdog.seenEventIDs["tool-1"] {
+			t.Error("Expected event ID 'tool-1' to be marked as seen")
+		}
+	})
+
+	// Test 2: Deduplication prevents reprocessing same events
+	t.Run("DeduplicationPreventsReprocessing", func(t *testing.T) {
+		// Reset watchdog state
+		watchdog.seenEventIDs = make(map[string]bool)
+		watchdog.cycleDetector = NewCycleDetector(100)
+
+		fakeRunner := NewFakeCommandRunner()
+		adapter.SetCommandRunner(fakeRunner)
+
+		// Create session export with same event twice
+		sessionExport := SessionExport{
+			Info: SessionInfo{ID: testSessionID},
+			Messages: []Message{
+				{
+					ID:   "msg-1",
+					Type: "assistant",
+					Time: MessageTime{Created: time.Now().UnixMilli()},
+					Content: json.RawMessage(`{
+						"tools": [
+							{
+								"id": "tool-dup",
+								"name": "read",
+								"input": {"path": "file1.go"},
+								"status": "completed",
+								"output": "content"
+							}
+						]
+					}`),
+				},
+			},
+		}
+
+		exportCmd := fmt.Sprintf("opencode session export %s", testSessionID)
+		exportJSON, _ := json.Marshal(sessionExport)
+		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
+
+		// Monitor twice - should only record once due to deduplication
+		err1 := watchdog.MonitorSession(testSessionID)
+		historyLen1 := len(watchdog.cycleDetector.history)
+
+		err2 := watchdog.MonitorSession(testSessionID)
+		historyLen2 := len(watchdog.cycleDetector.history)
+
+		if err1 != nil || err2 != nil {
+			t.Errorf("Expected no errors, got: %v and %v", err1, err2)
+		}
+
+		if historyLen1 != 1 {
+			t.Errorf("Expected 1 event after first monitor, got %d", historyLen1)
+		}
+
+		if historyLen2 != 1 {
+			t.Errorf("Expected still 1 event after second monitor (deduplication), got %d", historyLen2)
+		}
+	})
+
+	// Test 3: Incomplete tools are not ingested
+	t.Run("IncompleteToolsNotIngested", func(t *testing.T) {
+		watchdog.seenEventIDs = make(map[string]bool)
+		watchdog.cycleDetector = NewCycleDetector(100)
+
+		fakeRunner := NewFakeCommandRunner()
+		adapter.SetCommandRunner(fakeRunner)
+
+		// Create session export with incomplete tool (no status or output)
+		sessionExport := SessionExport{
+			Info: SessionInfo{ID: testSessionID},
+			Messages: []Message{
+				{
+					ID:   "msg-1",
+					Type: "assistant",
+					Time: MessageTime{Created: time.Now().UnixMilli()},
+					Content: json.RawMessage(`{
+						"tools": [
+							{
+								"id": "tool-incomplete",
+								"name": "read",
+								"input": {"path": "file1.go"}
+							}
+						]
+					}`),
+				},
+			},
+		}
+
+		exportCmd := fmt.Sprintf("opencode session export %s", testSessionID)
+		exportJSON, _ := json.Marshal(sessionExport)
+		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
+
+		err := watchdog.MonitorSession(testSessionID)
+
+		if err != nil {
+			t.Errorf("Expected no error for incomplete tool, got: %v", err)
+		}
+
+		// Verify incomplete tool was not recorded
+		if len(watchdog.cycleDetector.history) != 0 {
+			t.Error("Expected incomplete tool to not be recorded")
+		}
+	})
+
+	// Test 4: Read-only tool detection
+	t.Run("ReadOnlyToolDetection", func(t *testing.T) {
+		watchdog.seenEventIDs = make(map[string]bool)
+		watchdog.cycleDetector = NewCycleDetector(100)
+
+		fakeRunner := NewFakeCommandRunner()
+		adapter.SetCommandRunner(fakeRunner)
+
+		// Create session export with read-only and write tools
+		sessionExport := SessionExport{
+			Info: SessionInfo{ID: testSessionID},
+			Messages: []Message{
+				{
+					ID:   "msg-1",
+					Type: "assistant",
+					Time: MessageTime{Created: time.Now().UnixMilli()},
+					Content: json.RawMessage(`{
+						"tools": [
+							{
+								"id": "tool-read",
+								"name": "read",
+								"input": {"path": "file1.go"},
+								"status": "completed",
+								"output": "content"
+							},
+							{
+								"id": "tool-write",
+								"name": "write",
+								"input": {"path": "file2.go", "content": "new content"},
+								"status": "completed",
+								"output": "success"
+							}
+						]
+					}`),
+				},
+			},
+		}
+
+		exportCmd := fmt.Sprintf("opencode session export %s", testSessionID)
+		exportJSON, _ := json.Marshal(sessionExport)
+		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
+
+		err := watchdog.MonitorSession(testSessionID)
+
+		if err != nil {
+			t.Errorf("Expected no error, got: %v", err)
+		}
+
+		// Verify both tools were recorded
+		if len(watchdog.cycleDetector.history) != 2 {
+			t.Errorf("Expected 2 events recorded, got %d", len(watchdog.cycleDetector.history))
+		}
+
+		// Verify read-only detection
+		readOnlyCount := 0
+		for _, record := range watchdog.cycleDetector.history {
+			if record.IsReadOnly {
+				readOnlyCount++
+			}
+		}
+
+		if readOnlyCount != 1 {
+			t.Errorf("Expected 1 read-only tool, got %d", readOnlyCount)
+		}
+	})
+
+	// Test 5: Cycle detection through event ingestion
+	t.Run("CycleDetectionThroughEvents", func(t *testing.T) {
+		watchdog.seenEventIDs = make(map[string]bool)
+		watchdog.cycleDetector = NewCycleDetector(100)
+
+		fakeRunner := NewFakeCommandRunner()
+		adapter.SetCommandRunner(fakeRunner)
+
+		// Create session export with repeated identical tool calls
+		sessionExport := SessionExport{
+			Info: SessionInfo{ID: testSessionID},
+			Messages: []Message{
+				{
+					ID:   "msg-1",
+					Type: "assistant",
+					Time: MessageTime{Created: time.Now().UnixMilli()},
+					Content: json.RawMessage(`{
+						"tools": [
+							{
+								"id": "tool-repeat-1",
+								"name": "read",
+								"input": {"path": "same.go"},
+								"status": "completed",
+								"output": "content"
+							},
+							{
+								"id": "tool-repeat-2",
+								"name": "read",
+								"input": {"path": "same.go"},
+								"status": "completed",
+								"output": "content"
+							},
+							{
+								"id": "tool-repeat-3",
+								"name": "read",
+								"input": {"path": "same.go"},
+								"status": "completed",
+								"output": "content"
+							}
+						]
+					}`),
+				},
+			},
+		}
+
+		exportCmd := fmt.Sprintf("opencode session export %s", testSessionID)
+		exportJSON, _ := json.Marshal(sessionExport)
+		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
+
+		err := watchdog.MonitorSession(testSessionID)
+
+		// Should detect exact cycle (3 identical reads)
+		if err == nil {
+			t.Error("Expected cycle detection error for repeated identical tool calls")
+		} else if !strings.Contains(err.Error(), "exact command cycle") {
+			t.Errorf("Expected exact cycle error, got: %v", err)
+		}
+	})
+
+	// Test 6: Multiple messages with different events
+	t.Run("MultipleMessagesIngested", func(t *testing.T) {
+		watchdog.seenEventIDs = make(map[string]bool)
+		watchdog.cycleDetector = NewCycleDetector(100)
+
+		fakeRunner := NewFakeCommandRunner()
+		adapter.SetCommandRunner(fakeRunner)
+
+		// Create session export with multiple messages
+		sessionExport := SessionExport{
+			Info: SessionInfo{ID: testSessionID},
+			Messages: []Message{
+				{
+					ID:   "msg-1",
+					Type: "assistant",
+					Time: MessageTime{Created: time.Now().UnixMilli()},
+					Content: json.RawMessage(`{
+						"tools": [
+							{
+								"id": "tool-msg1",
+								"name": "read",
+								"input": {"path": "file1.go"},
+								"status": "completed",
+								"output": "content1"
+							}
+						]
+					}`),
+				},
+				{
+					ID:   "msg-2",
+					Type: "assistant",
+					Time: MessageTime{Created: time.Now().UnixMilli()},
+					Content: json.RawMessage(`{
+						"tools": [
+							{
+								"id": "tool-msg2",
+								"name": "glob",
+								"input": {"pattern": "*.go"},
+								"status": "completed",
+								"output": "file1.go, file2.go"
+							}
+						]
+					}`),
+				},
+			},
+		}
+
+		exportCmd := fmt.Sprintf("opencode session export %s", testSessionID)
+		exportJSON, _ := json.Marshal(sessionExport)
+		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
+
+		err := watchdog.MonitorSession(testSessionID)
+
+		if err != nil {
+			t.Errorf("Expected no error for different events, got: %v", err)
+		}
+
+		// Verify both events were recorded
+		if len(watchdog.cycleDetector.history) != 2 {
+			t.Errorf("Expected 2 events from multiple messages, got %d", len(watchdog.cycleDetector.history))
+		}
+
+		// Verify both event IDs are marked as seen
+		if !watchdog.seenEventIDs["tool-msg1"] || !watchdog.seenEventIDs["tool-msg2"] {
+			t.Error("Expected both event IDs to be marked as seen")
+		}
 	})
 }

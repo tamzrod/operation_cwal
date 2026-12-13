@@ -278,31 +278,28 @@ func (a *OpenCodeAdapter) ExportSession(ctx context.Context, sessionID string) (
 // GetSessionContextOccupancy returns the actual context occupancy for a session.
 // 
 // IMPORTANT: Per-request prompt occupancy is NOT available in OpenCode export format.
-// This method returns a conservative estimate based on cumulative cache read tokens,
-// which represents an upper bound approximation of context size, not verified occupancy.
+// This method now enforces fail-closed behavior: when verified occupancy is unavailable,
+// it returns an explicit UNKNOWN error and rejects execution rather than using conservative estimates.
 // 
 // Returns:
-//   - Conservative estimate (cumulative cache read tokens) if available
-//   - Error if session export fails or no telemetry available
+//   - Verified context occupancy if HasVerifiedOccupancy is true (currently never happens)
+//   - Error with explicit UNKNOWN status if verified occupancy is unavailable
 //
-// For verified per-request occupancy, see GetContextOccupancyTelemetry() which explicitly
-// marks PerRequestPromptOccupancy as unavailable.
+// For telemetry details, see GetContextOccupancyTelemetry() which explicitly marks
+// PerRequestPromptOccupancy as unavailable in the current export format.
 func (a *OpenCodeAdapter) GetSessionContextOccupancy(ctx context.Context, sessionID string) (int, error) {
 	telemetry, err := a.GetContextOccupancyTelemetry(ctx, sessionID)
 	if err != nil {
 		return 0, err
 	}
 
-	// Use conservative estimate from cache read tokens
-	// This is NOT verified per-request occupancy but represents maximum possible context size
-	estimate := EstimateContextOccupancyFromCacheReads(telemetry)
-	
-	// If no cache read data available, we cannot provide any estimate
-	if estimate == 0 {
-		return 0, fmt.Errorf("no context occupancy telemetry available for session %s (per-request occupancy not available in export format)", sessionID)
+	// Enforce fail-closed behavior: reject execution when verified occupancy is unavailable
+	if !telemetry.HasVerifiedOccupancy {
+		return 0, fmt.Errorf("UNKNOWN: verified context occupancy not available for session %s (per-request occupancy not available in export format; conservative estimation removed from budget enforcement)", sessionID)
 	}
 
-	return estimate, nil
+	// Only return occupancy if verified (currently unreachable code path)
+	return telemetry.PerRequestPromptOccupancy, nil
 }
 
 // IsSessionQuiescent checks if a session is quiescent (idle and stable).

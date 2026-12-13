@@ -94,7 +94,7 @@ func TestContextOccupancyVerificationStatus(t *testing.T) {
 }
 
 // TestBudgetEnforcementDecision verifies that budget enforcement decision logic
-// correctly categorizes telemetry availability.
+// correctly categorizes telemetry availability and enforces fail-closed behavior.
 func TestBudgetEnforcementDecision(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
@@ -116,15 +116,10 @@ func TestBudgetEnforcementDecision(t *testing.T) {
 
 	decision := GetBudgetEnforcementDecision(telemetry)
 
-	// With cache read data available, should be conservative_estimate
-	if telemetry.CumulativeCacheRead > 0 {
-		if decision != "conservative_estimate" {
-			t.Errorf("Expected 'conservative_estimate' with cache read data, got '%s'", decision)
-		}
-	} else {
-		// Without cache read data, should be unknown
+	// With HasVerifiedOccupancy=false, should always be "unknown" (fail-closed enforcement)
+	if !telemetry.HasVerifiedOccupancy {
 		if decision != "unknown" {
-			t.Errorf("Expected 'unknown' without cache read data, got '%s'", decision)
+			t.Errorf("Expected 'unknown' when HasVerifiedOccupancy is false, got '%s'", decision)
 		}
 	}
 
@@ -196,48 +191,53 @@ func TestConservativeEstimateFromCacheReads(t *testing.T) {
 	}
 }
 
-// TestGetSessionContextOccupancyUsesConservativeEstimate verifies that
-// GetSessionContextOccupancy now uses conservative estimation from cache reads
-// instead of attempting to parse non-existent per-message token data.
-func TestGetSessionContextOccupancyUsesConservativeEstimate(t *testing.T) {
+// TestGetSessionContextOccupancyRejectsWithoutVerifiedOccupancy verifies that
+// GetSessionContextOccupancy now enforces fail-closed behavior and rejects execution
+// when verified occupancy is unavailable, rather than using conservative estimates.
+func TestGetSessionContextOccupancyRejectsWithoutVerifiedOccupancy(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
 
 	sessions, err := adapter.ListSessions()
 	if err != nil || len(sessions) == 0 {
-		t.Skip("No sessions available for occupancy estimate test")
+		t.Skip("No sessions available for occupancy rejection test")
 	}
 
 	sessionID := sessions[0]
 	ctx := context.Background()
 
-	// Get telemetry to know what cache read value to expect
+	// Get telemetry to verify HasVerifiedOccupancy status
 	telemetry, err := adapter.GetContextOccupancyTelemetry(ctx, sessionID)
 	if err != nil {
 		// Session export may fail intermittently due to concurrent session activity
 		t.Logf("Session export failed (expected with concurrent activity): %v", err)
-		t.Skip("Skipping occupancy estimate test due to session export failure")
+		t.Skip("Skipping occupancy rejection test due to session export failure")
 	}
 
-	// Get occupancy estimate
+	// Get occupancy - should fail with explicit UNKNOWN when HasVerifiedOccupancy is false
 	occupancy, err := adapter.GetSessionContextOccupancy(ctx, sessionID)
-	if err != nil {
-		// If no cache read data, this should fail with explicit error
-		if telemetry.CumulativeCacheRead == 0 {
-			t.Logf("Correctly failed with no cache read data: %v", err)
-			return
+	
+	if !telemetry.HasVerifiedOccupancy {
+		// When verified occupancy is unavailable, must reject with explicit UNKNOWN error
+		if err == nil {
+			t.Error("Expected error when HasVerifiedOccupancy is false, but got success")
+		} else {
+			// Verify error message contains explicit UNKNOWN status
+			errStr := err.Error()
+			if len(errStr) < 7 || errStr[:7] != "UNKNOWN" {
+				t.Errorf("Expected error to start with 'UNKNOWN', got: %v", err)
+			}
+			t.Logf("Correctly rejected execution with UNKNOWN status: %v", err)
 		}
-		t.Fatalf("Unexpected error with cache read data available: %v", err)
+	} else {
+		// If verified occupancy were available (currently never happens), should succeed
+		if err != nil {
+			t.Errorf("Unexpected error with verified occupancy: %v", err)
+		}
+		if occupancy != telemetry.PerRequestPromptOccupancy {
+			t.Errorf("Expected occupancy %d, got %d", telemetry.PerRequestPromptOccupancy, occupancy)
+		}
 	}
-
-	// Verify occupancy matches conservative estimate from cache reads
-	expectedEstimate := EstimateContextOccupancyFromCacheReads(telemetry)
-	if occupancy != expectedEstimate {
-		t.Errorf("Expected occupancy %d (conservative estimate), got %d", expectedEstimate, occupancy)
-	}
-
-	t.Logf("Session %s context occupancy: %d tokens (conservative estimate from cache reads)", sessionID, occupancy)
-	t.Logf("  Note: This is NOT verified per-request occupancy, but an upper bound approximation")
 }
 
 // TestContextOccupancyTelemetryNegativeTests verifies that telemetry extraction

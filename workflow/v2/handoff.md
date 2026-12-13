@@ -1,78 +1,77 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 51
+Checkpoint: 52
 Date: 2026-12-13
 
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6
-Status: CP51_COMPLETE
+Status: CP52_COMPLETE
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
-CP50 baseline: 8cc85ea (CP50 MonitorSessionContinuous terminal outcome propagation correction published)
-Owner authorized external progress review and rearm. CP50 prior handoff preserved in Git.
+CP51 baseline: d4decfb (CP51 context occupancy telemetry correction published)
+Owner authorized external progress review and rearm. CP51 prior handoff preserved in Git.
 
-## CP51 Context occupancy telemetry correction — COMPLETE
+## CP52 Bounded correction — COMPLETE
 
-Corrected R4 context budget enforcement to acknowledge that per-request prompt occupancy is NOT available in OpenCode export format. Previous implementation attempted to parse non-existent per-message token data from assistant message content, which was incorrect.
+Removed cumulative cache-read estimation from context budget enforcement per CP51 external source review. When HasVerifiedOccupancy is false, the system now returns explicit UNKNOWN status and rejects execution rather than using conservative estimates.
 
 ### Defect:
 ```go
-// BEFORE (incorrect): Attempted to parse per-message token data that doesn't exist
-for _, msg := range export.Messages {
-    if msg.Type == "assistant" && len(msg.Content) > 0 {
-        var contentMap map[string]interface{}
-        if err := json.Unmarshal(msg.Content, &contentMap); err == nil {
-            if tokens, ok := contentMap["tokens"].(map[string]interface{}); ok {
-                // This data structure does NOT exist in OpenCode export format
-                if input, ok := tokens["input"].(float64); ok && int(input) > maxInputTokens {
-                    maxInputTokens = int(input)
-                }
-            }
-        }
+// BEFORE (incorrect): Used conservative cache read estimation for budget enforcement
+func (a *OpenCodeAdapter) GetSessionContextOccupancy(ctx context.Context, sessionID string) (int, error) {
+    telemetry, err := a.GetContextOccupancyTelemetry(ctx, sessionID)
+    if err != nil {
+        return 0, err
     }
+
+    // Use conservative estimate from cache read tokens
+    estimate := EstimateContextOccupancyFromCacheReads(telemetry)
+    
+    if estimate == 0 {
+        return 0, fmt.Errorf("no context occupancy telemetry available for session %s", sessionID)
+    }
+
+    return estimate, nil  // Returned unverified estimate as if it were actual occupancy
 }
 ```
 
 ### Correction:
 ```go
-// AFTER (correct): Extract cumulative metrics and explicitly mark per-request occupancy as unknown
-func (a *OpenCodeAdapter) GetContextOccupancyTelemetry(ctx context.Context, sessionID string) (*ContextOccupancyTelemetry, error) {
-    export, err := a.ExportSession(ctx, sessionID)
+// AFTER (correct): Enforce fail-closed behavior when verified occupancy unavailable
+func (a *OpenCodeAdapter) GetSessionContextOccupancy(ctx context.Context, sessionID string) (int, error) {
+    telemetry, err := a.GetContextOccupancyTelemetry(ctx, sessionID)
     if err != nil {
-        return nil, fmt.Errorf("failed to export session %s: %w", sessionID, err)
+        return 0, err
     }
 
-    telemetry := &ContextOccupancyTelemetry{
-        CumulativeInputTokens:  export.Info.Tokens.Input,
-        CumulativeOutputTokens: export.Info.Tokens.Output,
-        CumulativeCacheRead:    export.Info.Tokens.Cache.Read,
-        CumulativeCacheWrite:   export.Info.Tokens.Cache.Write,
-        
-        // Explicitly mark unavailable metrics as unknown
-        PerRequestPromptOccupancy: 0, // UNKNOWN - not available in export format
-        PeakContextSize:           0, // UNKNOWN - not available in export format
-        
-        HasVerifiedOccupancy: false, // Per-request occupancy is NOT available
+    // Enforce fail-closed behavior: reject execution when verified occupancy is unavailable
+    if !telemetry.HasVerifiedOccupancy {
+        return 0, fmt.Errorf("UNKNOWN: verified context occupancy not available for session %s (per-request occupancy not available in export format; conservative estimation removed from budget enforcement)", sessionID)
     }
 
-    return telemetry, nil
+    // Only return occupancy if verified (currently unreachable code path)
+    return telemetry.PerRequestPromptOccupancy, nil
 }
 ```
 
-### Key Findings:
-- **Available telemetry:** Cumulative input/output/cache tokens from `info.tokens`
-- **Unavailable telemetry:** Per-request prompt occupancy (requires per-message token breakdown)
-- **Conservative estimate:** Uses cumulative cache read tokens as upper bound approximation
-- **Budget enforcement decision:** 'conservative_estimate' when cache data available, 'unknown' otherwise
+### Key Changes:
+- **Removed:** Conservative cache read estimation from budget enforcement decisions
+- **Added:** Explicit UNKNOWN error when HasVerifiedOccupancy is false
+- **Enforced:** Fail-closed behavior - reject execution without verified occupancy
+- **Preserved:** EstimateContextOccupancyFromCacheReads function (marked deprecated, excluded from enforcement)
+- **Updated:** GetBudgetEnforcementDecision returns "unknown" for all unverified telemetry
 
 ### Test Results:
 - All context occupancy telemetry tests pass (6/6 tests)
-- Full race-enabled suite passes (5.489s)
+- Full race-enabled suite passes (5.498s)
 - No race conditions detected
-- Tests verify explicit unknown marking for unavailable metrics
+- Tests verify explicit UNKNOWN rejection when verified occupancy unavailable
+
+### Unresolved Telemetry Discovery:
+Per-request prompt occupancy remains unavailable in OpenCode export format. This is recorded as an unresolved limitation requiring future telemetry interface discovery outside this bounded slice.
 
 ### Scope Boundaries Maintained:
 - 20K target and 16K warning threshold preserved
-- Explicit handling of unknown telemetry maintained
+- Explicit UNKNOWN handling enforced for unverified telemetry
 - Existing watchdog interruption and lifecycle protections preserved
 - Single writer and owner-managed sessions preserved
 - Independent review gate retained
@@ -82,8 +81,8 @@ func (a *OpenCodeAdapter) GetContextOccupancyTelemetry(ctx context.Context, sess
 - No permission escalation or main/PR/merge/force operations
 
 ## Next exact action
-Ready for external review of CP51 context occupancy telemetry correction. The implementation now correctly acknowledges that per-request prompt occupancy is NOT available in OpenCode export format and uses conservative cache read estimation for budget enforcement. Independent gate remains binding; no trial execution authorized until external re-review approval.
+Ready for external review of CP52 bounded correction. The implementation now enforces fail-closed behavior: when verified per-request occupancy is unavailable, execution is rejected with explicit UNKNOWN status rather than using conservative cache read estimates. Independent gate remains binding; no trial execution authorized until external re-review approval.
 
-Read only the R6 task record and relevant implementation files. CP51 is a completed bounded correction slice, not a claim of full R6 acceptance or trial readiness. Resume with operation cwal alone for next bounded work action under owner authorization.
+Read only the R6 task record and relevant implementation files. CP52 is a completed bounded correction slice, not a claim of full R6 acceptance or trial readiness. Resume with operation cwal alone for next bounded work action under owner authorization.
 
 Preserve 20K target, one writer, owner-managed session lifecycle, V2 ICC, frozen research acceptance, and independent review gate. No live trial, live interrupt, child launch, permission escalation, main/PR/merge/force operations. No changes to the roadmap.

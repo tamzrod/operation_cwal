@@ -51,6 +51,8 @@ func (a *OpenCodeAdapter) GetContextOccupancyTelemetry(ctx context.Context, sess
 // the maximum possible context size if all cached content were loaded simultaneously.
 // 
 // WARNING: This is an approximation, not actual occupancy. Use only for conservative budget enforcement.
+// DEPRECATED: This function should not be used for budget enforcement decisions.
+// When HasVerifiedOccupancy is false, budget enforcement must fail closed with UNKNOWN status.
 func EstimateContextOccupancyFromCacheReads(telemetry *ContextOccupancyTelemetry) int {
 	if telemetry == nil {
 		return 0 // Cannot estimate without telemetry
@@ -75,8 +77,10 @@ func IsContextOccupancyVerified(telemetry *ContextOccupancyTelemetry) bool {
 // GetBudgetEnforcementDecision determines whether budget enforcement can proceed with available telemetry.
 // Returns:
 //   - "verified": Verified per-request occupancy available (currently never happens)
-//   - "conservative_estimate": Using cache read approximation (available but not verified)
-//   - "unknown": No reliable telemetry available, must fail closed
+//   - "unknown": No verified telemetry available, must fail closed and reject execution
+//
+// IMPORTANT: Conservative cache read estimation has been removed from budget enforcement.
+// When HasVerifiedOccupancy is false, this function returns "unknown" to enforce fail-closed behavior.
 func GetBudgetEnforcementDecision(telemetry *ContextOccupancyTelemetry) string {
 	if telemetry == nil {
 		return "unknown"
@@ -86,10 +90,7 @@ func GetBudgetEnforcementDecision(telemetry *ContextOccupancyTelemetry) string {
 		return "verified"
 	}
 	
-	// Check if we have cache read data for conservative estimation
-	if telemetry.CumulativeCacheRead > 0 {
-		return "conservative_estimate"
-	}
-	
+	// Conservative cache read estimation removed from budget enforcement.
+	// Without verified per-request occupancy, we must fail closed.
 	return "unknown"
 }

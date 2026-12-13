@@ -342,21 +342,24 @@ func (r *Runtime) executeMicrotask() error {
 		return fmt.Errorf("session %s is not registered as managed", sessionID)
 	}
 
-	// Check completed-request delayed feedback for the actual managed session.
-	// This is the only verified budget signal in the OpenCode v2.2.5 export
-	// format: per-request live occupancy does not exist, so the pre-execution
-	// gate consumes the most recent completed assistant request. Stale/missing
-	// telemetry is explicitly non-enforceable and does not block execution;
-	// only fresh telemetry that trips budget prevents proceeding. The
-	// subsequent EvaluateCompletedRequest switch below remains the authoritative
-	// warning/trip handling.
-	budgetCtx, budgetCancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer budgetCancel()
+	// Extract completed-request telemetry once for both budget gate and delayed-feedback evaluation.
+	// This is the only verified budget signal in the OpenCode v2.2.5 export format:
+	// per-request live occupancy does not exist, so we consume the most recent completed
+	// assistant request. Stale/missing telemetry is explicitly non-enforceable and does not
+	// block execution; only fresh telemetry that trips budget prevents proceeding.
+	telemetryCtx, telemetryCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer telemetryCancel()
 
-	budgetResult, err := r.adapter.CheckCompletedRequestBudget(budgetCtx, sessionID)
+	telemetry, err := r.adapter.GetCompletedRequestTelemetry(telemetryCtx, sessionID)
 	if err != nil {
-		return fmt.Errorf("failed to check completed-request budget for session %s: %w", sessionID, err)
+		// Telemetry extraction failed - log but don't block execution.
+		// This is expected when no completed assistant messages exist yet.
+		log.Printf("WARNING: completed-request telemetry unavailable for session %s: %v", sessionID, err)
+		telemetry = nil
 	}
+
+	// Budget gate check using the extracted telemetry.
+	budgetResult := r.adapter.EvaluateCompletedRequestBudget(telemetry, sessionID)
 
 	if !budgetResult.WithinBudget {
 		return fmt.Errorf("completed-request budget exceeded for session %s: %s", sessionID, budgetResult.Reason)
@@ -367,20 +370,8 @@ func (r *Runtime) executeMicrotask() error {
 		log.Printf("Completed-request budget gate passed for session %s: %s", sessionID, budgetResult.Reason)
 	}
 
-	// Check completed-request telemetry for delayed feedback on context budget.
-	// This provides enforceable budget decisions based on the most recent completed
-	// assistant request, which is the only verified telemetry available in OpenCode
-	// export format. Stale/missing/invalid telemetry remains non-enforceable and does
-	// not block execution; only fresh telemetry that trips budget prevents proceeding.
-	telemetryCtx, telemetryCancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer telemetryCancel()
-
-	telemetry, err := r.adapter.GetCompletedRequestTelemetry(telemetryCtx, sessionID)
-	if err != nil {
-		// Telemetry extraction failed - log but don't block execution.
-		// This is expected when no completed assistant messages exist yet.
-		log.Printf("WARNING: completed-request telemetry unavailable for session %s: %v", sessionID, err)
-	} else {
+	// Delayed-feedback evaluation using the same telemetry instance.
+	if telemetry != nil {
 		decision := r.budgetEnforcer.EvaluateCompletedRequest(telemetry)
 
 		switch decision.Decision {

@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 71
+Checkpoint: 72
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-SESSION-EXPORT-SHAPE-VERIFICATION
+CURRENT: V3-P001-R6-TELEMETRY-CONSOLIDATION
 Status: COMPLETE
 Baseline: 46136c3 (CP70)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP72 telemetry extraction consolidation complete. Eliminated redundant completed-request telemetry extraction in `runtime/v3/cmd/cwal-runtime/main.go` execution path. Previously, `CheckCompletedRequestBudget` (line 356) internally called `GetCompletedRequestTelemetry`, then line 378 called it again explicitly for delayed-feedback evaluation, creating duplicate API calls and potential inconsistency if session state changed between calls. Refactored to extract telemetry once at the start of the budget/feedback section and use the same instance for both the budget gate check (via new `EvaluateCompletedRequestBudget` method that accepts pre-extracted telemetry) and delayed-feedback evaluation. Added `EvaluateCompletedRequestBudget` to `OpenCodeAdapter` with identical semantics to `CheckCompletedRequestBudget` but operating on provided telemetry instead of extracting it. All existing tests pass without modification (race-enabled suite 5.942s + 1.015s). No changes to telemetry extraction logic, budget evaluation, or adapter contracts. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP71 session export shape verification complete. Verified the runtime's `SessionExport`, `SessionInfo`, and `Message` structs in `runtime/v3/opencode_adapter.go` against the pinned upstream OpenCode v2.2.5 schema files at `/tmp/opencode/cp54a/upstream/packages/schema/src/` (commit 9bbb8ce18c80f099e0e448775f59d965ead40a21, tag v2.2.5). All consumed fields match the wire format: envelope structure `{info, messages}` correct, session info fields (id, projectID, cost, tokens, outcome, time, title, location) correct with proper types and JSON tags, token counters (input, output, reasoning, cache.read, cache.write) match `TokenUsage.Info`, timing data (created, updated, busy, idle) match epoch-millisecond schema, location context (directory) matches `Location.PublicRef` wire format, message structure (id, type, time.created/streamed/completed, content as json.RawMessage, tokens with pointer semantics) matches `SessionMessage.Assistant`. Only anomaly is unused `Text` field in `Message` struct (dead field, never populated by JSON unmarshaler), which causes no defect because the runtime correctly extracts assistant text from the `Content` array via CP69's watchdog event ingestion logic. No corrective action required; session export integration boundary verified sound. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 

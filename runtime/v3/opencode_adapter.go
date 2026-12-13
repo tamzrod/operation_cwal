@@ -453,6 +453,62 @@ func (a *OpenCodeAdapter) CheckCompletedRequestBudget(ctx context.Context, sessi
 	return result, nil
 }
 
+// EvaluateCompletedRequestBudget evaluates pre-extracted completed-request telemetry
+// against the controller budget. This avoids redundant telemetry extraction when the
+// caller already has the telemetry instance (e.g., for both budget gate and delayed-feedback
+// evaluation in the same execution flow).
+//
+// Semantics match CheckCompletedRequestBudget but operate on provided telemetry:
+//   - Fresh telemetry at/above target: WithinBudget=false (fail closed).
+//   - Fresh telemetry below target: WithinBudget=true, Enforceable=true.
+//   - Stale or missing telemetry: WithinBudget=true, Enforceable=false with an
+//     explicit reason; unavailable delayed feedback must not block execution.
+func (a *OpenCodeAdapter) EvaluateCompletedRequestBudget(telemetry *CompletedRequestTelemetry, sessionID string) *CompletedRequestBudgetResult {
+	budget := a.controller.Budget()
+
+	result := &CompletedRequestBudgetResult{WithinBudget: true}
+
+	if telemetry == nil || !telemetry.Available {
+		reason := "completed-request telemetry unavailable"
+		if telemetry != nil && telemetry.Reason != "" {
+			reason = telemetry.Reason
+		}
+		result.Reason = fmt.Sprintf("not enforceable: %s", reason)
+		return result
+	}
+
+	if !telemetry.Fresh {
+		reason := telemetry.Reason
+		if reason == "" {
+			reason = "completed-request telemetry is stale"
+		}
+		result.Reason = fmt.Sprintf("not enforceable: %s", reason)
+		return result
+	}
+
+	result.Enforceable = true
+	result.Occupancy = telemetry.PromptOccupancy
+	result.MessageID = telemetry.MessageID
+	result.Age = telemetry.Age
+
+	if budget != nil && telemetry.PromptOccupancy >= budget.TargetTokens {
+		result.WithinBudget = false
+		result.Reason = fmt.Sprintf("completed-request occupancy %d >= target %d (message %s, age %s)",
+			telemetry.PromptOccupancy, budget.TargetTokens, telemetry.MessageID, telemetry.Age)
+		return result
+	}
+
+	result.WithinBudget = true
+	if budget != nil && telemetry.PromptOccupancy >= budget.WarningTokens {
+		result.Reason = fmt.Sprintf("completed-request occupancy %d >= warning %d (message %s, age %s)",
+			telemetry.PromptOccupancy, budget.WarningTokens, telemetry.MessageID, telemetry.Age)
+	} else {
+		result.Reason = fmt.Sprintf("completed-request occupancy %d within budget (message %s, age %s)",
+			telemetry.PromptOccupancy, telemetry.MessageID, telemetry.Age)
+	}
+	return result
+}
+
 // CheckContextBudget checks if a session's token usage is within budget.
 // Returns true if within budget, false if exceeded or unknown.
 //

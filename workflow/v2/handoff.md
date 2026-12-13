@@ -1,30 +1,43 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 46
+Checkpoint: 47
 Date: 2026-12-13
 
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6
-Status: CP46_COMPLETE
+Status: CP47_COMPLETE
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
-CP46 baseline: e7e7a2f (CP46 corrections published)
-Owner authorized external progress review and rearm. CP45 prior handoff preserved in Git.
+CP47 baseline: pending publication
+Owner authorized external progress review and rearm. CP46 prior handoff preserved in Git.
 
-## CP46 external source review corrections — COMPLETE
+## CP47 detection-to-interrupt wiring — COMPLETE
 
-External review of CP45 identified four defects requiring bounded correction. All four defects have been corrected and verified:
+Detection-to-interrupt wiring complete. Confirmed loop detection now connects to existing managed-session Interrupter with full interruption acknowledgement validation and authoritative inactive-session verification.
 
-### Corrections Implemented:
-1. **Cancellation state reset on new lifecycle**: SetCancelFunc now resets the cancelled flag to false when registering a new monitoring run, preventing stale cancellation state from affecting subsequent lifecycles.
-2. **Explicit unresolved lifecycle failure**: Failed goroutine join in executeMicrotask() timeout path now returns an explicit error preventing further execution or session reuse, rather than logging a warning and continuing.
-3. **Production function testing**: Tests exercise the actual production MonitorSessionContinuous function rather than duplicating its implementation inside test code.
-4. **Cancellation without manual unblocking**: TestCancellationWhileExportBlocked and TestProductionTimeoutPathWithBlockedExport now cancel while export is still blocked, then unblock for cleanup only, properly testing cancellation of a genuinely blocked operation.
+### Implementation:
+1. **MonitorSessionWithInterruption()**: New function that performs continuous monitoring and automatically interrupts the session when a confirmed loop is detected, integrating the previously deferred detection-to-interrupt wiring.
+2. **InterruptOnLoopDetection()**: Connects confirmed loop detection to the existing managed-session Interrupter, requiring interruption acknowledgement and authoritative inactive-session verification through existing adapter mechanisms.
+3. **isLoopDetectionError()**: Distinguishes confirmed loop conditions (exact cycle, 10-command cycle, normalized repetition, no-progress) from cancellation, deadline, or other monitoring errors to prevent inappropriate interruptions.
+
+### Test Coverage:
+- **TestLoopDetectionToInterruptIntegration** (5/5 subtests passing):
+  - Confirmed loop triggers successful interruption with acknowledgement validation
+  - Productive repeated work does NOT trigger interruption (negative control)
+  - Unmanaged session loop detection is rejected (negative control)
+  - Failed interruption is reported as failure (negative control)
+  - Cancellation does NOT trigger interruption (negative control)
+- **TestInterruptOnLoopDetectionDirectly** (5/5 subtests passing):
+  - Exact cycle error triggers interruption
+  - No-progress error triggers interruption
+  - Cancellation error does not trigger interruption (negative control)
+  - Deadline error does not trigger interruption (negative control)
+  - Nil error does not trigger interruption (negative control)
 
 ### Test Results:
-- All focused tests pass with race detection (TestCancellationWhileExportBlocked, TestProductionTimeoutPathWithBlockedExport)
-- Full runtime test suite passes with race detection (4.629s)
-- No race conditions detected in continuous monitoring scenarios
-- Existing interval bounds and terminal state detection behavior preserved
+- All focused tests pass with race detection
+- Full runtime test suite passes with race detection (4.764s)
+- No race conditions detected in detection-to-interrupt integration scenarios
+- Existing cancellation lifecycle, interval bounds, and terminal state detection behavior preserved
 
 ### Scope Boundaries Maintained:
 - No actual session interruption or model trials executed
@@ -32,10 +45,11 @@ External review of CP45 identified four defects requiring bounded correction. Al
 - 20K target, one writer, owner-managed session lifecycle preserved
 - V2 ICC and frozen research acceptance criteria unchanged
 - No permission escalation or main/PR/merge/force operations
+- Production timeout test limitations recorded without claiming resolution
 
 ## Next exact action
-Ready for external review of CP46 external source review corrections implementation. The corrections address all defects identified in CP45 external review: cancellation state reset on new lifecycle, explicit unresolved lifecycle failure on failed join, production function testing, and cancellation without manual unblocking. Independent gate remains binding; no trial execution authorized until external re-review approval.
+Ready for external review of CP47 detection-to-interrupt wiring implementation. The integration connects confirmed loop detection to the existing managed-session Interrupter with interruption acknowledgement and authoritative inactive-session verification. Deterministic fake-runner tests exercise the production integration path with comprehensive negative controls. Independent gate remains binding; no trial execution authorized until external re-review approval.
 
-Read only the R6 task record and relevant implementation files. CP46 is a completed bounded correction slice, not a claim of full R6 acceptance or trial readiness. Resume with operation cwal alone for next bounded work action under owner authorization.
+Read only the R6 task record and relevant implementation files. CP47 is a completed bounded correction slice, not a claim of full R6 acceptance or trial readiness. Resume with operation cwal alone for next bounded work action under owner authorization.
 
 Preserve 20K target, one writer, owner-managed session lifecycle, V2 ICC, frozen research acceptance, and independent review gate. No live trial, live interrupt, child launch, permission escalation, main/PR/merge/force operations. No changes to the roadmap. 

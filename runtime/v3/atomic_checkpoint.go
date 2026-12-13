@@ -13,27 +13,27 @@ import (
 
 // AtomicCheckpoint provides atomic checkpoint and publication capabilities.
 type AtomicCheckpoint struct {
-	mu                  sync.Mutex
-	controller          *Controller
-	adapter             *OpenCodeAdapter
-	budgetEnforcer      *ContextBudgetEnforcer
-	watchdog            *Watchdog
-	progressDeduper     *ProgressDeduplicator
-	crashRecovery       *CrashRecovery
-	lastPublishedSHA    string
+	mu                   sync.Mutex
+	controller           *Controller
+	adapter              *OpenCodeAdapter
+	budgetEnforcer       *ContextBudgetEnforcer
+	watchdog             *Watchdog
+	progressDeduper      *ProgressDeduplicator
+	crashRecovery        *CrashRecovery
+	lastPublishedSHA     string
 	publishedCheckpoints map[int]string // checkpoint number -> SHA
 }
 
 // CheckpointData represents the coherent state/task/handoff data for a checkpoint.
 type CheckpointData struct {
-	CheckpointNumber int                 `json:"checkpoint_number"`
-	Timestamp        time.Time           `json:"timestamp"`
-	State            *PackageState       `json:"state"`
-	Task             *TaskInfo           `json:"task"`
-	Handoff          *HandoffInfo        `json:"handoff"`
-	GitSHA           string              `json:"git_sha"`
-	RemoteSHA        string              `json:"remote_sha"`
-	Files            []string            `json:"files"`
+	CheckpointNumber int                    `json:"checkpoint_number"`
+	Timestamp        time.Time              `json:"timestamp"`
+	State            *PackageState          `json:"state"`
+	Task             *TaskInfo              `json:"task"`
+	Handoff          *HandoffInfo           `json:"handoff"`
+	GitSHA           string                 `json:"git_sha"`
+	RemoteSHA        string                 `json:"remote_sha"`
+	Files            []string               `json:"files"`
 	Metadata         map[string]interface{} `json:"metadata"`
 }
 
@@ -61,29 +61,29 @@ type ProgressDeduplicator struct {
 
 // CrashRecovery handles crash and replay scenarios.
 type CrashRecovery struct {
-	mu              sync.Mutex
-	recoveryLog     []RecoveryEntry
+	mu                  sync.Mutex
+	recoveryLog         []RecoveryEntry
 	maxRecoveryAttempts int
 }
 
 // RecoveryEntry represents a single recovery attempt.
 type RecoveryEntry struct {
-	Timestamp   time.Time `json:"timestamp"`
-	Checkpoint  int       `json:"checkpoint"`
-	Action      string    `json:"action"`
-	Success     bool      `json:"success"`
-	Error       string    `json:"error,omitempty"`
+	Timestamp  time.Time `json:"timestamp"`
+	Checkpoint int       `json:"checkpoint"`
+	Action     string    `json:"action"`
+	Success    bool      `json:"success"`
+	Error      string    `json:"error,omitempty"`
 }
 
 // NewAtomicCheckpoint creates a new atomic checkpoint manager.
 func NewAtomicCheckpoint(controller *Controller, adapter *OpenCodeAdapter, budgetEnforcer *ContextBudgetEnforcer, watchdog *Watchdog) *AtomicCheckpoint {
 	return &AtomicCheckpoint{
-		controller:          controller,
-		adapter:             adapter,
-		budgetEnforcer:      budgetEnforcer,
-		watchdog:            watchdog,
-		progressDeduper:     NewProgressDeduplicator(),
-		crashRecovery:       NewCrashRecovery(3),
+		controller:           controller,
+		adapter:              adapter,
+		budgetEnforcer:       budgetEnforcer,
+		watchdog:             watchdog,
+		progressDeduper:      NewProgressDeduplicator(),
+		crashRecovery:        NewCrashRecovery(3),
 		publishedCheckpoints: make(map[int]string),
 	}
 }
@@ -170,7 +170,7 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 
 	// Create the commit with coherent state/task/handoff
 	commitMessage := ac.createCommitMessage(checkpointData)
-	
+
 	// Stage all relevant files
 	if err := ac.stageCheckpointFiles(); err != nil {
 		return fmt.Errorf("failed to stage checkpoint files: %w", err)
@@ -253,7 +253,7 @@ func (ac *AtomicCheckpoint) RecoverFromCrash() error {
 
 	// Attempt to recover by checking git state
 	err := ac.attemptGitRecovery()
-	
+
 	recoveryEntry.Success = err == nil
 	if err != nil {
 		recoveryEntry.Error = err.Error()
@@ -268,7 +268,7 @@ func (ac *AtomicCheckpoint) RecoverFromCrash() error {
 func (ac *AtomicCheckpoint) GetRecoveryLog() []RecoveryEntry {
 	ac.mu.Lock()
 	defer ac.mu.Unlock()
-	
+
 	logCopy := make([]RecoveryEntry, len(ac.crashRecovery.recoveryLog))
 	copy(logCopy, ac.crashRecovery.recoveryLog)
 	return logCopy
@@ -278,7 +278,7 @@ func (ac *AtomicCheckpoint) GetRecoveryLog() []RecoveryEntry {
 func (ac *AtomicCheckpoint) IsDuplicate(checkpointNumber int) bool {
 	ac.mu.Lock()
 	defer ac.mu.Unlock()
-	
+
 	_, exists := ac.publishedCheckpoints[checkpointNumber]
 	return exists
 }
@@ -287,7 +287,7 @@ func (ac *AtomicCheckpoint) IsDuplicate(checkpointNumber int) bool {
 func (ac *AtomicCheckpoint) GetPublishedCheckpoints() map[int]string {
 	ac.mu.Lock()
 	defer ac.mu.Unlock()
-	
+
 	copyMap := make(map[int]string)
 	for k, v := range ac.publishedCheckpoints {
 		copyMap[k] = v
@@ -311,7 +311,7 @@ func (ac *AtomicCheckpoint) calculateCheckpointHashFromData(data *CheckpointData
 		hash := sha256.Sum256([]byte(fallback))
 		return hex.EncodeToString(hash[:])
 	}
-	
+
 	hash := sha256.Sum256(jsonData)
 	return hex.EncodeToString(hash[:])
 }
@@ -417,27 +417,27 @@ func (ac *AtomicCheckpoint) attemptGitRecovery() error {
 func (pd *ProgressDeduplicator) IsDuplicate(hash string) bool {
 	pd.mu.Lock()
 	defer pd.mu.Unlock()
-	
+
 	return pd.publishedHashes[hash]
 }
 
 func (pd *ProgressDeduplicator) MarkPublished(hash string) {
 	pd.mu.Lock()
 	defer pd.mu.Unlock()
-	
+
 	pd.publishedHashes[hash] = true
 }
 
 func (pd *ProgressDeduplicator) GetLastCheckpoint() int {
 	pd.mu.Lock()
 	defer pd.mu.Unlock()
-	
+
 	return pd.lastCheckpoint
 }
 
 func (pd *ProgressDeduplicator) SetLastCheckpoint(checkpoint int) {
 	pd.mu.Lock()
 	defer pd.mu.Unlock()
-	
+
 	pd.lastCheckpoint = checkpoint
 }

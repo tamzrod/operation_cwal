@@ -67,7 +67,7 @@ func TestOpenCodeAdapterManagedSessions(t *testing.T) {
 
 	// Test managed session functionality
 	testSessionID := "test-managed-session"
-	
+
 	// Initially should not be managed
 	if adapter.IsManagedSession(testSessionID) {
 		t.Error("Expected session to not be initially managed")
@@ -75,7 +75,7 @@ func TestOpenCodeAdapterManagedSessions(t *testing.T) {
 
 	// Add as managed
 	adapter.AddManagedSession(testSessionID)
-	
+
 	// Should now be managed
 	if !adapter.IsManagedSession(testSessionID) {
 		t.Error("Expected session to be managed after adding")
@@ -83,7 +83,7 @@ func TestOpenCodeAdapterManagedSessions(t *testing.T) {
 
 	// Remove from managed
 	adapter.RemoveManagedSession(testSessionID)
-	
+
 	// Should no longer be managed
 	if adapter.IsManagedSession(testSessionID) {
 		t.Error("Expected session to not be managed after removing")
@@ -97,7 +97,7 @@ func TestOpenCodeAdapterInterruptRestriction(t *testing.T) {
 	// Test interrupt restriction - should fail for unmanaged sessions
 	unmanagedSessionID := "unmanaged-session"
 	ctx := context.Background()
-	
+
 	err := adapter.InterruptSession(ctx, unmanagedSessionID)
 	if err == nil {
 		t.Error("Expected error when trying to interrupt unmanaged session")
@@ -107,7 +107,7 @@ func TestOpenCodeAdapterInterruptRestriction(t *testing.T) {
 
 	// Add as managed and test (this will likely fail due to API, but should not fail due to restriction)
 	adapter.AddManagedSession(unmanagedSessionID)
-	
+
 	err = adapter.InterruptSession(ctx, unmanagedSessionID)
 	// We expect this to fail due to API issues in test environment, but not due to restriction
 	if err != nil && err.Error() == "session unmanaged-session is not explicitly managed, cannot interrupt" {
@@ -184,7 +184,7 @@ func TestOpenCodeAdapterNegativeTests(t *testing.T) {
 
 	// Test that unimplemented functionality fails explicitly
 	ctx := context.Background()
-	
+
 	// 1. Test interrupting non-existent session
 	err := adapter.InterruptSession(ctx, "non-existent-session")
 	if err == nil {

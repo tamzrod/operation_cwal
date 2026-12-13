@@ -223,7 +223,7 @@ func TestRuntimeConfigDefaults(t *testing.T) {
 // TestStateFilePath tests state file path construction.
 func TestStateFilePath(t *testing.T) {
 	expectedPath := filepath.Join("workflow", "v2", "state.md")
-	
+
 	// Verify path construction
 	if expectedPath != "workflow/v2/state.md" {
 		t.Errorf("Path construction failed: got %s", expectedPath)

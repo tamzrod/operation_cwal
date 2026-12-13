@@ -9,15 +9,15 @@ import (
 // This documents the precise limitation: per-request prompt occupancy is NOT available in OpenCode export format.
 type ContextOccupancyTelemetry struct {
 	// Available telemetry from session export:
-	CumulativeInputTokens    int // info.tokens.input - cumulative uncached input tokens for entire session
-	CumulativeOutputTokens   int // info.tokens.output - cumulative output tokens for entire session
-	CumulativeCacheRead      int // info.tokens.cache.read - cumulative cache read tokens across all requests
-	CumulativeCacheWrite     int // info.tokens.cache.write - cumulative cache write tokens
-	
+	CumulativeInputTokens  int // info.tokens.input - cumulative uncached input tokens for entire session
+	CumulativeOutputTokens int // info.tokens.output - cumulative output tokens for entire session
+	CumulativeCacheRead    int // info.tokens.cache.read - cumulative cache read tokens across all requests
+	CumulativeCacheWrite   int // info.tokens.cache.write - cumulative cache write tokens
+
 	// UNAVAILABLE telemetry (explicitly marked as unknown):
 	PerRequestPromptOccupancy int // NOT AVAILABLE in current export format
 	PeakContextSize           int // NOT AVAILABLE - would require per-message token breakdown
-	
+
 	// Telemetry availability status:
 	HasVerifiedOccupancy bool // false - per-request occupancy is unavailable
 }
@@ -35,11 +35,11 @@ func (a *OpenCodeAdapter) GetContextOccupancyTelemetry(ctx context.Context, sess
 		CumulativeOutputTokens: export.Info.Tokens.Output,
 		CumulativeCacheRead:    export.Info.Tokens.Cache.Read,
 		CumulativeCacheWrite:   export.Info.Tokens.Cache.Write,
-		
+
 		// Explicitly mark unavailable metrics as unknown (0 with HasVerifiedOccupancy=false)
 		PerRequestPromptOccupancy: 0, // UNKNOWN - not available in export format
 		PeakContextSize:           0, // UNKNOWN - not available in export format
-		
+
 		HasVerifiedOccupancy: false, // Per-request occupancy is NOT available
 	}
 
@@ -49,7 +49,7 @@ func (a *OpenCodeAdapter) GetContextOccupancyTelemetry(ctx context.Context, sess
 // EstimateContextOccupancyFromCacheReads provides a conservative estimate of context occupancy
 // based on cumulative cache read tokens. This is NOT verified per-request occupancy but represents
 // the maximum possible context size if all cached content were loaded simultaneously.
-// 
+//
 // WARNING: This is an approximation, not actual occupancy. Use only for conservative budget enforcement.
 // DEPRECATED: This function should not be used for budget enforcement decisions.
 // When HasVerifiedOccupancy is false, budget enforcement must fail closed with UNKNOWN status.
@@ -57,7 +57,7 @@ func EstimateContextOccupancyFromCacheReads(telemetry *ContextOccupancyTelemetry
 	if telemetry == nil {
 		return 0 // Cannot estimate without telemetry
 	}
-	
+
 	// Conservative estimate: cache read tokens represent the largest context window observed
 	// This is an upper bound approximation, not actual per-request occupancy
 	// Note: We use cache read data even when HasVerifiedOccupancy is false, because
@@ -85,11 +85,11 @@ func GetBudgetEnforcementDecision(telemetry *ContextOccupancyTelemetry) string {
 	if telemetry == nil {
 		return "unknown"
 	}
-	
+
 	if telemetry.HasVerifiedOccupancy {
 		return "verified"
 	}
-	
+
 	// Conservative cache read estimation removed from budget enforcement.
 	// Without verified per-request occupancy, we must fail closed.
 	return "unknown"

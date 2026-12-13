@@ -145,10 +145,10 @@ func TestBudgetEnforcementDecision(t *testing.T) {
 // correctly uses cache read tokens as an upper bound approximation.
 func TestConservativeEstimateFromCacheReads(t *testing.T) {
 	tests := []struct {
-		name          string
-		cacheRead     int
-		hasVerified   bool
-		expectedEst   int
+		name        string
+		cacheRead   int
+		hasVerified bool
+		expectedEst int
 	}{
 		{
 			name:        "cache read available",
@@ -216,7 +216,7 @@ func TestGetSessionContextOccupancyRejectsWithoutVerifiedOccupancy(t *testing.T)
 
 	// Get occupancy - should fail with explicit UNKNOWN when HasVerifiedOccupancy is false
 	occupancy, err := adapter.GetSessionContextOccupancy(ctx, sessionID)
-	
+
 	if !telemetry.HasVerifiedOccupancy {
 		// When verified occupancy is unavailable, must reject with explicit UNKNOWN error
 		if err == nil {

@@ -146,7 +146,7 @@ func TestContextBudgetEnforcerSafeReset(t *testing.T) {
 }
 
 func TestRetryManagerBasicFunctionality(t *testing.T) {
-	rm := NewRetryManager(3, []time.Duration{1*time.Second, 2*time.Second, 5*time.Second})
+	rm := NewRetryManager(3, []time.Duration{1 * time.Second, 2 * time.Second, 5 * time.Second})
 
 	operationID := "test-operation"
 
@@ -176,19 +176,19 @@ func TestRetryManagerBasicFunctionality(t *testing.T) {
 }
 
 func TestRetryManagerDelays(t *testing.T) {
-	rm := NewRetryManager(3, []time.Duration{1*time.Second, 2*time.Second, 5*time.Second})
+	rm := NewRetryManager(3, []time.Duration{1 * time.Second, 2 * time.Second, 5 * time.Second})
 
 	operationID := "test-operation"
 
 	// Check delays for each retry
-	expectedDelays := []time.Duration{1*time.Second, 2*time.Second, 5*time.Second}
-	
+	expectedDelays := []time.Duration{1 * time.Second, 2 * time.Second, 5 * time.Second}
+
 	for i, expectedDelay := range expectedDelays {
 		actualDelay := rm.GetRetryDelay(operationID)
 		if actualDelay != expectedDelay {
 			t.Errorf("Expected delay %v for retry %d, got %v", expectedDelay, i, actualDelay)
 		}
-		
+
 		err := rm.RecordRetry(operationID)
 		if err != nil {
 			t.Errorf("Failed to record retry %d: %v", i, err)
@@ -197,7 +197,7 @@ func TestRetryManagerDelays(t *testing.T) {
 }
 
 func TestRetryManagerReset(t *testing.T) {
-	rm := NewRetryManager(2, []time.Duration{1*time.Second, 2*time.Second})
+	rm := NewRetryManager(2, []time.Duration{1 * time.Second, 2 * time.Second})
 
 	operationID := "test-operation"
 
@@ -242,8 +242,8 @@ func TestContextBudgetEnforcerBudgetStatus(t *testing.T) {
 
 	// Check that status contains expected fields
 	expectedFields := []string{
-		"target_tokens", "warning_tokens", "current_tokens", 
-		"remaining_tokens", "utilization", "is_warning", 
+		"target_tokens", "warning_tokens", "current_tokens",
+		"remaining_tokens", "utilization", "is_warning",
 		"unknown_telemetry", "session_count",
 	}
 

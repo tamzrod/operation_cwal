@@ -10,7 +10,7 @@ import (
 func TestBudgetEnforcerThresholdSynchronization(t *testing.T) {
 	t.Run("default_thresholds_are_20k_target_16k_warning", func(t *testing.T) {
 		enforcer := NewContextBudgetEnforcer()
-		
+
 		// Create telemetry with occupancy at default warning threshold (16K)
 		inputTokens := 15000
 		cacheRead := 800
@@ -28,9 +28,9 @@ func TestBudgetEnforcerThresholdSynchronization(t *testing.T) {
 			Available:        true,
 			Scope:            CompletedRequestScope,
 		}
-		
+
 		decision := enforcer.EvaluateCompletedRequest(telemetry)
-		
+
 		// Should trigger warning at default 16K threshold
 		if decision.Decision != CompletedRequestDecisionWarning {
 			t.Errorf("expected warning with default thresholds, got %s", decision.Decision)
@@ -39,12 +39,12 @@ func TestBudgetEnforcerThresholdSynchronization(t *testing.T) {
 
 	t.Run("custom_thresholds_affect_evaluation", func(t *testing.T) {
 		enforcer := NewContextBudgetEnforcer()
-		
+
 		// Set custom thresholds: 10K target, 8K warning
 		customTarget := 10000
 		customWarning := 8000
 		enforcer.SetBudgetTargets(customTarget, customWarning)
-		
+
 		// Create telemetry with occupancy at custom warning threshold (8K)
 		inputTokens := 7000
 		cacheRead := 800
@@ -62,20 +62,20 @@ func TestBudgetEnforcerThresholdSynchronization(t *testing.T) {
 			Available:        true,
 			Scope:            CompletedRequestScope,
 		}
-		
+
 		decision := enforcer.EvaluateCompletedRequest(telemetry)
-		
+
 		// Should trigger warning at custom 8K threshold (not default 16K)
 		if decision.Decision != CompletedRequestDecisionWarning {
 			t.Errorf("expected warning with custom 8K threshold, got %s", decision.Decision)
 		}
-		
+
 		// Verify the thresholds were actually set
 		enforcer.mu.Lock()
 		target := enforcer.budget.TargetTokens
 		warning := enforcer.budget.WarningTokens
 		enforcer.mu.Unlock()
-		
+
 		if target != customTarget {
 			t.Errorf("expected target %d, got %d", customTarget, target)
 		}
@@ -86,12 +86,12 @@ func TestBudgetEnforcerThresholdSynchronization(t *testing.T) {
 
 	t.Run("custom_trip_threshold_blocks_execution", func(t *testing.T) {
 		enforcer := NewContextBudgetEnforcer()
-		
+
 		// Set custom thresholds: 12K target, 10K warning
 		customTarget := 12000
 		customWarning := 10000
 		enforcer.SetBudgetTargets(customTarget, customWarning)
-		
+
 		// Create telemetry with occupancy at custom trip threshold (12K)
 		inputTokens := 11000
 		cacheRead := 800
@@ -109,9 +109,9 @@ func TestBudgetEnforcerThresholdSynchronization(t *testing.T) {
 			Available:        true,
 			Scope:            CompletedRequestScope,
 		}
-		
+
 		decision := enforcer.EvaluateCompletedRequest(telemetry)
-		
+
 		// Should trip at custom 12K threshold (not default 20K)
 		if decision.Decision != CompletedRequestDecisionTrip {
 			t.Errorf("expected trip with custom 12K threshold, got %s", decision.Decision)
@@ -123,21 +123,21 @@ func TestBudgetEnforcerThresholdSynchronization(t *testing.T) {
 
 	t.Run("threshold_update_is_thread_safe", func(t *testing.T) {
 		enforcer := NewContextBudgetEnforcer()
-		
+
 		// Update thresholds multiple times concurrently
 		done := make(chan bool)
 		for i := 0; i < 10; i++ {
 			go func(target, warning int) {
 				enforcer.SetBudgetTargets(target, warning)
 				done <- true
-			}(10000 + i*1000, 8000 + i*800)
+			}(10000+i*1000, 8000+i*800)
 		}
-		
+
 		// Wait for all updates to complete
 		for i := 0; i < 10; i++ {
 			<-done
 		}
-		
+
 		// Verify enforcer is still functional
 		telemetry := &CompletedRequestTelemetry{
 			SessionID:        "test-session",
@@ -152,9 +152,9 @@ func TestBudgetEnforcerThresholdSynchronization(t *testing.T) {
 			Available:        true,
 			Scope:            CompletedRequestScope,
 		}
-		
+
 		decision := enforcer.EvaluateCompletedRequest(telemetry)
-		
+
 		// Should not panic and should return a valid decision
 		if decision == nil {
 			t.Error("expected valid decision after concurrent updates")

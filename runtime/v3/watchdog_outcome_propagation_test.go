@@ -277,17 +277,18 @@ func TestRuntimeVerificationGating(t *testing.T) {
 					ID:   "msg-1",
 					Type: "assistant",
 					Time: MessageTime{Created: time.Now().UnixMilli()},
-					Content: json.RawMessage(`{
-						"tools": [
+					Content: json.RawMessage(`[
 							{
-								"id": "tool-read-1",
-								"name": "read",
-								"input": {"path": "file1.go"},
+							"type": "tool",
+							"id": "tool-read-1",
+							"name": "read",
+							"state": {
 								"status": "completed",
-								"output": "content1"
+								"input": {"path": "file1.go"},
+								"content": [{"type": "text", "text": "content1"}]
 							}
-						]
-					}`),
+						}
+				]`),
 				},
 			},
 		}
@@ -331,31 +332,38 @@ func TestRuntimeVerificationGating(t *testing.T) {
 					ID:   "msg-1",
 					Type: "assistant",
 					Time: MessageTime{Created: time.Now().UnixMilli()},
-					Content: json.RawMessage(`{
-						"tools": [
+					Content: json.RawMessage(`[
 							{
-								"id": "tool-repeat-1",
-								"name": "read",
-								"input": {"path": "same.go"},
+							"type": "tool",
+							"id": "tool-repeat-1",
+							"name": "read",
+							"state": {
 								"status": "completed",
-								"output": "content"
-							},
-							{
-								"id": "tool-repeat-2",
-								"name": "read",
 								"input": {"path": "same.go"},
-								"status": "completed",
-								"output": "content"
-							},
-							{
-								"id": "tool-repeat-3",
-								"name": "read",
-								"input": {"path": "same.go"},
-								"status": "completed",
-								"output": "content"
+								"content": [{"type": "text", "text": "content"}]
 							}
-						]
-					}`),
+						},
+							{
+							"type": "tool",
+							"id": "tool-repeat-2",
+							"name": "read",
+							"state": {
+								"status": "completed",
+								"input": {"path": "same.go"},
+								"content": [{"type": "text", "text": "content"}]
+							}
+						},
+							{
+							"type": "tool",
+							"id": "tool-repeat-3",
+							"name": "read",
+							"state": {
+								"status": "completed",
+								"input": {"path": "same.go"},
+								"content": [{"type": "text", "text": "content"}]
+							}
+						}
+				]`),
 				},
 			},
 		}

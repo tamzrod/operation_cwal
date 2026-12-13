@@ -58,14 +58,14 @@ func (w *Watchdog) MonitorSessionWithInterruption(ctx context.Context, sessionID
 		if interruptErr != nil {
 			// Return a combined error showing both the detection and interruption failure
 			return &MicrotaskResult{
-				Outcome:   OutcomeFailed,
-				SessionID: sessionID,
-				Error:     fmt.Errorf("loop detected for session %s (%v) but interruption failed: %w", sessionID, err, interruptErr),
-				Details:   "interruption failed after loop detection",
-			}, fmt.Errorf("loop detected for session %s (%v) but interruption failed: %w", 
-				sessionID, err, interruptErr)
+					Outcome:   OutcomeFailed,
+					SessionID: sessionID,
+					Error:     fmt.Errorf("loop detected for session %s (%v) but interruption failed: %w", sessionID, err, interruptErr),
+					Details:   "interruption failed after loop detection",
+				}, fmt.Errorf("loop detected for session %s (%v) but interruption failed: %w",
+					sessionID, err, interruptErr)
 		}
-		
+
 		// Interruption succeeded - return INTERRUPTED outcome (not successful completion)
 		return &MicrotaskResult{
 			Outcome:   OutcomeInterrupted,

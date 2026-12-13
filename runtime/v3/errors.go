@@ -55,10 +55,10 @@ func (o MicrotaskOutcome) String() string {
 
 // MicrotaskResult represents the result of microtask execution with explicit outcome.
 type MicrotaskResult struct {
-	Outcome    MicrotaskOutcome
-	SessionID  string
-	Error      error
-	Details    string
+	Outcome   MicrotaskOutcome
+	SessionID string
+	Error     error
+	Details   string
 }
 
 // IsSuccessful returns true if the microtask completed successfully.

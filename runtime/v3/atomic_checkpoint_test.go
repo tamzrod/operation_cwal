@@ -9,7 +9,7 @@ func TestAtomicCheckpointCreation(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 	budgetEnforcer := NewContextBudgetEnforcer()
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	atomicCheckpoint := NewAtomicCheckpoint(controller, adapter, budgetEnforcer, watchdog)
 
 	if atomicCheckpoint == nil {
@@ -38,7 +38,7 @@ func TestAtomicCheckpointDataCreation(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 	budgetEnforcer := NewContextBudgetEnforcer()
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	atomicCheckpoint := NewAtomicCheckpoint(controller, adapter, budgetEnforcer, watchdog)
 
 	// Set up controller state
@@ -47,10 +47,10 @@ func TestAtomicCheckpointDataCreation(t *testing.T) {
 
 	// Create checkpoint data
 	checkpointData, err := atomicCheckpoint.CreateAtomicCheckpoint(
-		1, 
-		"test-task", 
-		"TASK_IN_PROGRESS", 
-		"Test task description", 
+		1,
+		"test-task",
+		"TASK_IN_PROGRESS",
+		"Test task description",
 		"Next action description",
 	)
 
@@ -84,7 +84,7 @@ func TestProgressDeduplication(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 	budgetEnforcer := NewContextBudgetEnforcer()
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	atomicCheckpoint := NewAtomicCheckpoint(controller, adapter, budgetEnforcer, watchdog)
 
 	// Set up controller state
@@ -93,10 +93,10 @@ func TestProgressDeduplication(t *testing.T) {
 
 	// Create first checkpoint
 	_, err := atomicCheckpoint.CreateAtomicCheckpoint(
-		1, 
-		"test-task", 
-		"TASK_IN_PROGRESS", 
-		"Test task description", 
+		1,
+		"test-task",
+		"TASK_IN_PROGRESS",
+		"Test task description",
 		"Next action description",
 	)
 
@@ -106,17 +106,17 @@ func TestProgressDeduplication(t *testing.T) {
 
 	// Note: CreateAtomicCheckpoint doesn't mark as published, only PublishAtomicCheckpoint does
 	// So we need to test the deduplication through the published checkpoints map
-	
+
 	// Manually mark the first checkpoint as published to simulate publication
 	checkpointHash := atomicCheckpoint.calculateCheckpointHash(1, "test-task", "TASK_IN_PROGRESS", "Test task description", "Next action description")
 	atomicCheckpoint.progressDeduper.MarkPublished(checkpointHash)
 
 	// Try to create the same checkpoint again (should be detected as duplicate)
 	_, err = atomicCheckpoint.CreateAtomicCheckpoint(
-		1, 
-		"test-task", 
-		"TASK_IN_PROGRESS", 
-		"Test task description", 
+		1,
+		"test-task",
+		"TASK_IN_PROGRESS",
+		"Test task description",
 		"Next action description",
 	)
 
@@ -128,10 +128,10 @@ func TestProgressDeduplication(t *testing.T) {
 
 	// Create a different checkpoint (should succeed)
 	checkpointData2, err := atomicCheckpoint.CreateAtomicCheckpoint(
-		2, 
-		"test-task-2", 
-		"TASK_READY", 
-		"Different task description", 
+		2,
+		"test-task-2",
+		"TASK_READY",
+		"Different task description",
 		"Different next action",
 	)
 
@@ -149,12 +149,12 @@ func TestCrashRecovery(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 	budgetEnforcer := NewContextBudgetEnforcer()
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	atomicCheckpoint := NewAtomicCheckpoint(controller, adapter, budgetEnforcer, watchdog)
 
 	// Test crash recovery
 	err := atomicCheckpoint.RecoverFromCrash()
-	
+
 	// In a clean test environment, this might succeed or fail depending on git state
 	// The important thing is that it doesn't panic and returns a proper error if it fails
 	if err != nil {
@@ -175,7 +175,7 @@ func TestCrashRecoveryMaxAttempts(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 	budgetEnforcer := NewContextBudgetEnforcer()
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	atomicCheckpoint := NewAtomicCheckpoint(controller, adapter, budgetEnforcer, watchdog)
 
 	// Set max recovery attempts to a low number for testing
@@ -195,7 +195,7 @@ func TestCrashRecoveryMaxAttempts(t *testing.T) {
 	// So with maxRecoveryAttempts=2, we expect 3 entries (attempts 1, 2, and 3 which fails due to limit)
 	expectedMaxEntries := atomicCheckpoint.crashRecovery.maxRecoveryAttempts + 1
 	if len(recoveryLog) > expectedMaxEntries {
-		t.Errorf("Expected recovery log to be limited by max attempts (%d), got %d", 
+		t.Errorf("Expected recovery log to be limited by max attempts (%d), got %d",
 			expectedMaxEntries, len(recoveryLog))
 	}
 }
@@ -205,7 +205,7 @@ func TestCheckpointPublication(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 	budgetEnforcer := NewContextBudgetEnforcer()
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	atomicCheckpoint := NewAtomicCheckpoint(controller, adapter, budgetEnforcer, watchdog)
 
 	// Set up controller state
@@ -214,10 +214,10 @@ func TestCheckpointPublication(t *testing.T) {
 
 	// Create checkpoint data
 	checkpointData, err := atomicCheckpoint.CreateAtomicCheckpoint(
-		1, 
-		"test-task", 
-		"TASK_IN_PROGRESS", 
-		"Test task description", 
+		1,
+		"test-task",
+		"TASK_IN_PROGRESS",
+		"Test task description",
 		"Next action description",
 	)
 
@@ -227,7 +227,7 @@ func TestCheckpointPublication(t *testing.T) {
 
 	// Test publication (this will likely fail in test environment due to git operations)
 	err = atomicCheckpoint.PublishAtomicCheckpoint(checkpointData)
-	
+
 	// We expect this to fail in test environment, but it should not panic
 	if err != nil {
 		t.Logf("Checkpoint publication failed (expected in test environment): %v", err)
@@ -239,12 +239,12 @@ func TestRemoteSHAVerification(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 	budgetEnforcer := NewContextBudgetEnforcer()
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	atomicCheckpoint := NewAtomicCheckpoint(controller, adapter, budgetEnforcer, watchdog)
 
 	// Test remote SHA verification with a fake SHA (should fail)
 	err := atomicCheckpoint.VerifyRemoteSHA("fake-sha-123")
-	
+
 	// We expect this to fail, but it should not panic
 	if err == nil {
 		t.Error("Expected error for fake SHA verification")
@@ -258,7 +258,7 @@ func TestCheckpointIsDuplicate(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 	budgetEnforcer := NewContextBudgetEnforcer()
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	atomicCheckpoint := NewAtomicCheckpoint(controller, adapter, budgetEnforcer, watchdog)
 
 	// Initially, no checkpoints should be published
@@ -285,7 +285,7 @@ func TestGetPublishedCheckpoints(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 	budgetEnforcer := NewContextBudgetEnforcer()
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	atomicCheckpoint := NewAtomicCheckpoint(controller, adapter, budgetEnforcer, watchdog)
 
 	// Initially, no published checkpoints
@@ -353,7 +353,7 @@ func TestCrashRecoveryLog(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 	budgetEnforcer := NewContextBudgetEnforcer()
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	atomicCheckpoint := NewAtomicCheckpoint(controller, adapter, budgetEnforcer, watchdog)
 
 	// Initially, recovery log should be empty

@@ -6,18 +6,18 @@ import (
 
 // ContextBudget represents the context budget configuration and tracking.
 type ContextBudget struct {
-	TargetTokens    int
-	WarningTokens   int
-	CurrentTokens   int
+	TargetTokens     int
+	WarningTokens    int
+	CurrentTokens    int
 	UnknownTelemetry bool
 }
 
 // NewContextBudget creates a new context budget with default V3-P001 targets.
 func NewContextBudget() *ContextBudget {
 	return &ContextBudget{
-		TargetTokens:    20000, // 20K target
-		WarningTokens:   16000, // 80% warning threshold
-		CurrentTokens:   0,
+		TargetTokens:     20000, // 20K target
+		WarningTokens:    16000, // 80% warning threshold
+		CurrentTokens:    0,
 		UnknownTelemetry: true, // Unknown until R4 implements enforcement
 	}
 }

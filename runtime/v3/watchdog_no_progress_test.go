@@ -117,8 +117,8 @@ func TestIngestEventsDefersSeenUntilComplete(t *testing.T) {
 	watchdog, runner := noProgressTestWatchdog(time.Hour)
 	command := noProgressTestCommand(sessionID)
 
-	incompleteContent := json.RawMessage(`{"tools":[{"id":"tool_1","name":"read","input":{"filePath":"README.md"}}]}`)
-	completeContent := json.RawMessage(`{"tools":[{"id":"tool_1","name":"read","input":{"filePath":"README.md"},"output":"ok"}]}`)
+	incompleteContent := json.RawMessage(`[{"type":"tool","id":"tool_1","name":"read","state":{"status":"running","input":{"filePath":"README.md"},"metadata":{}}}]`)
+	completeContent := json.RawMessage(`[{"type":"tool","id":"tool_1","name":"read","state":{"status":"completed","input":{"filePath":"README.md"},"content":[{"type":"text","text":"ok"}]}}]`)
 
 	runner.AddCommandOutput(command, noProgressTestExport(t, sessionID, 1000, []Message{
 		{ID: "msg_1", Type: "assistant", Time: MessageTime{Created: 1000}, Content: incompleteContent},

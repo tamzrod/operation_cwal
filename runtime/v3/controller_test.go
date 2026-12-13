@@ -6,10 +6,10 @@ import (
 
 func TestStateTransitions(t *testing.T) {
 	tests := []struct {
-		name         string
-		from         State
-		to           State
-		authority    Authority
+		name          string
+		from          State
+		to            State
+		authority     Authority
 		expectSuccess bool
 	}{
 		{
@@ -104,16 +104,16 @@ func TestAuthorityValidation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			controller := NewController("TEST-PACKAGE")
-			
+
 			// Set authority before transitions
 			controller.SetAuthority(tt.authority)
-			
+
 			// Must transition through states properly
 			err := controller.Reconcile()
 			if err != nil {
 				t.Fatalf("failed to reconcile: %v", err)
 			}
-			
+
 			// For UNKNOWN and NONE authority, LoadCurrent should fail
 			// This is expected behavior - they don't have READ_ONLY authority
 			err = controller.LoadCurrent("TEST-TASK")
@@ -140,45 +140,45 @@ func TestAuthorityValidation(t *testing.T) {
 func TestCP26BlockedRegression(t *testing.T) {
 	// CP26 was blocked awaiting independent review
 	// This test verifies that a blocked state prevents model launches
-	
+
 	controller := NewController("V3-P001")
-	
+
 	// Set authority before transitions
 	controller.SetAuthority(AuthorityArmedAutonomous)
-	
+
 	// Simulate reaching blocked state through proper transitions
 	err := controller.Reconcile()
 	if err != nil {
 		t.Fatalf("failed to reconcile: %v", err)
 	}
-	
+
 	err = controller.LoadCurrent("V3-P001-RL-P1")
 	if err != nil {
 		t.Fatalf("failed to load current: %v", err)
 	}
-	
+
 	err = controller.CheckAuthority(AuthorityArmedAutonomous)
 	if err != nil {
 		t.Fatalf("failed to check authority: %v", err)
 	}
-	
+
 	// Block the package (simulating independent review gate)
 	err = controller.Block("awaiting independent review of fixture design")
 	if err != nil {
 		t.Fatalf("failed to block package: %v", err)
 	}
-	
+
 	// Verify state is blocked
 	if controller.State().State != StateBlocked {
 		t.Errorf("expected state BLOCKED, got %s", controller.State().State)
 	}
-	
+
 	// Attempt to execute microtask should fail when blocked
 	err = controller.ExecuteMicrotask()
 	if err == nil {
 		t.Error("expected error when executing microtask in blocked state, but succeeded")
 	}
-	
+
 	// Verify no model launches would occur (state machine prevents transition)
 	if controller.State().State != StateBlocked {
 		t.Error("state changed from BLOCKED unexpectedly")
@@ -187,37 +187,37 @@ func TestCP26BlockedRegression(t *testing.T) {
 
 func TestSingleWriterEnforcement(t *testing.T) {
 	controller := NewController("TEST-PACKAGE")
-	
+
 	// First writer acquires lock
 	err := controller.AcquireWriter("writer-1")
 	if err != nil {
 		t.Fatalf("first writer failed to acquire lock: %v", err)
 	}
-	
+
 	// Second writer should fail
 	err = controller.AcquireWriter("writer-2")
 	if err == nil {
 		t.Error("second writer should not be able to acquire lock")
 	}
-	
+
 	// First writer releases lock
 	err = controller.ReleaseWriter("writer-1")
 	if err != nil {
 		t.Fatalf("first writer failed to release lock: %v", err)
 	}
-	
+
 	// Second writer can now acquire lock
 	err = controller.AcquireWriter("writer-2")
 	if err != nil {
 		t.Errorf("second writer should be able to acquire lock after first released: %v", err)
 	}
-	
+
 	// Wrong writer cannot release
 	err = controller.ReleaseWriter("writer-1")
 	if err == nil {
 		t.Error("writer-1 should not be able to release lock held by writer-2")
 	}
-	
+
 	// Correct writer can release
 	err = controller.ReleaseWriter("writer-2")
 	if err != nil {
@@ -227,34 +227,34 @@ func TestSingleWriterEnforcement(t *testing.T) {
 
 func TestContextBudgetInterface(t *testing.T) {
 	budget := NewContextBudget()
-	
+
 	// Verify default targets
 	if budget.TargetTokens != 20000 {
 		t.Errorf("expected target tokens 20000, got %d", budget.TargetTokens)
 	}
-	
+
 	if budget.WarningTokens != 16000 {
 		t.Errorf("expected warning tokens 16000, got %d", budget.WarningTokens)
 	}
-	
+
 	// Verify unknown telemetry fails closed
 	err := budget.CanExecute()
 	if err == nil {
 		t.Error("expected error with unknown telemetry, but succeeded")
 	}
-	
+
 	// Verify token update fails with unknown telemetry
 	err = budget.UpdateTokens(1000)
 	if err == nil {
 		t.Error("expected error updating tokens with unknown telemetry, but succeeded")
 	}
-	
+
 	// Verify remaining tokens returns -1 with unknown telemetry
 	remaining := budget.RemainingTokens()
 	if remaining != -1 {
 		t.Errorf("expected -1 for remaining tokens with unknown telemetry, got %d", remaining)
 	}
-	
+
 	// Verify utilization returns -1 with unknown telemetry
 	utilization := budget.Utilization()
 	if utilization != -1 {

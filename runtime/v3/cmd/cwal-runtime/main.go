@@ -31,18 +31,18 @@ type RuntimeConfig struct {
 
 // Runtime is the main CWAL runtime orchestrator.
 type Runtime struct {
-	config           *RuntimeConfig
-	controller       *v3.Controller
-	adapter          *v3.OpenCodeAdapter
-	watchdog         *v3.Watchdog
-	budgetEnforcer   *v3.ContextBudgetEnforcer
-	checkpoint       *v3.AtomicCheckpoint
-	startTime        time.Time
+	config         *RuntimeConfig
+	controller     *v3.Controller
+	adapter        *v3.OpenCodeAdapter
+	watchdog       *v3.Watchdog
+	budgetEnforcer *v3.ContextBudgetEnforcer
+	checkpoint     *v3.AtomicCheckpoint
+	startTime      time.Time
 }
 
 func main() {
 	config := parseFlags()
-	
+
 	if config.Verbose {
 		log.SetFlags(log.LstdFlags | log.Lshortfile)
 	} else {
@@ -110,7 +110,7 @@ func NewRuntime(config *RuntimeConfig) (*Runtime, error) {
 	// Note: Budget configuration is set via the controller's budget
 	runtime.controller.Budget().TargetTokens = config.TargetTokens
 	runtime.controller.Budget().WarningTokens = config.WarningTokens
-	
+
 	// Synchronize budget enforcer's budget with controller's configured thresholds
 	// This ensures command-line flags affect telemetry budget evaluation
 	runtime.budgetEnforcer.SetBudgetTargets(config.TargetTokens, config.WarningTokens)
@@ -382,16 +382,16 @@ func (r *Runtime) executeMicrotask() error {
 		log.Printf("WARNING: completed-request telemetry unavailable for session %s: %v", sessionID, err)
 	} else {
 		decision := r.budgetEnforcer.EvaluateCompletedRequest(telemetry)
-		
+
 		switch decision.Decision {
 		case v3.CompletedRequestDecisionTrip:
-			return fmt.Errorf("completed-request telemetry trips context budget for session %s: occupancy %d >= target %d (message %s, age %s)", 
+			return fmt.Errorf("completed-request telemetry trips context budget for session %s: occupancy %d >= target %d (message %s, age %s)",
 				sessionID, decision.Occupancy, r.config.TargetTokens, decision.MessageID, decision.Age)
 		case v3.CompletedRequestDecisionWarning:
-			log.Printf("WARNING: completed-request telemetry at warning threshold for session %s: occupancy %d >= warning %d (message %s, age %s)", 
+			log.Printf("WARNING: completed-request telemetry at warning threshold for session %s: occupancy %d >= warning %d (message %s, age %s)",
 				sessionID, decision.Occupancy, r.config.WarningTokens, decision.MessageID, decision.Age)
 		case v3.CompletedRequestDecisionVerified:
-			log.Printf("Completed-request telemetry verified for session %s: occupancy %d within budget (message %s, age %s)", 
+			log.Printf("Completed-request telemetry verified for session %s: occupancy %d within budget (message %s, age %s)",
 				sessionID, decision.Occupancy, decision.MessageID, decision.Age)
 		case v3.CompletedRequestDecisionStale:
 			log.Printf("Completed-request telemetry stale for session %s: %s", sessionID, decision.Reason)
@@ -404,20 +404,20 @@ func (r *Runtime) executeMicrotask() error {
 
 	// Monitor session for loops and no-progress conditions using watchdog with interruption integration
 	log.Printf("Monitoring session %s for loop detection and progress tracking", sessionID)
-	
+
 	// Set bounded polling interval for continuous monitoring
 	r.watchdog.SetPollInterval(5 * time.Second) // 5 second polling interval
-	
+
 	// Create context with timeout for monitoring
 	monitorCtx, monitorCancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer monitorCancel()
-	
+
 	// Create done channel to signal when monitoring goroutine exits
 	monitorDone := make(chan struct{})
-	
+
 	// Set the cancel function in watchdog for race-safe cancellation and accurate state reporting
 	r.watchdog.SetCancelFunc(monitorCancel, monitorCtx, monitorDone)
-	
+
 	// Start continuous monitoring in a goroutine with context
 	monitoringComplete := make(chan *v3.MicrotaskResult, 1)
 	go func() {
@@ -435,14 +435,14 @@ func (r *Runtime) executeMicrotask() error {
 		}
 		monitoringComplete <- result
 	}()
-	
+
 	// Wait for monitoring to complete or timeout after 5 minutes (bounded)
 	select {
 	case result := <-monitoringComplete:
 		if result.Error != nil {
 			return fmt.Errorf("watchdog monitoring failed for session %s: %w", sessionID, result.Error)
 		}
-		
+
 		// Check outcome - only successful completion allows proceeding to verification
 		switch {
 		case result.IsInterrupted():
@@ -463,7 +463,7 @@ func (r *Runtime) executeMicrotask() error {
 	case <-monitorCtx.Done():
 		// Timeout - cancel monitoring and wait for it to exit
 		monitorCancel() // Ensure cancellation is called
-		
+
 		// Wait for the monitoring goroutine to exit before returning
 		select {
 		case <-monitorDone:
@@ -474,7 +474,7 @@ func (r *Runtime) executeMicrotask() error {
 			// Failed join is an explicit unresolved lifecycle failure that prevents further execution
 			return fmt.Errorf("unresolved monitoring lifecycle failure: goroutine did not exit within 5s after cancellation for session %s", sessionID)
 		}
-		
+
 		return fmt.Errorf("watchdog monitoring timeout for session %s after 5 minutes", sessionID)
 	}
 
@@ -586,14 +586,14 @@ func (r *Runtime) validateWatchdog() error {
 
 	// Test cycle detection
 	cycleDetector := v3.NewCycleDetector(10)
-	
+
 	// Record some test commands
 	for i := 0; i < 5; i++ {
 		cycleDetector.RecordCommand(v3.CommandRecord{
-			Timestamp: time.Now(),
-			Name:      "test-command",
-			Input:     map[string]interface{}{"arg": "value"},
-			Output:    "output",
+			Timestamp:  time.Now(),
+			Name:       "test-command",
+			Input:      map[string]interface{}{"arg": "value"},
+			Output:     "output",
 			IsReadOnly: true,
 		})
 	}
@@ -611,7 +611,7 @@ func (r *Runtime) validateBudgetEnforcer() error {
 
 	// Test budget tracking with telemetry marked as known for validation
 	r.budgetEnforcer.SetTelemetryKnown(true)
-	
+
 	if err := r.budgetEnforcer.TrackSessionOccupancy("test-session", 1000, 500); err != nil {
 		return fmt.Errorf("failed to track session occupancy: %w", err)
 	}

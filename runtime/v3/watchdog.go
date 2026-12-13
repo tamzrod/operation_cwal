@@ -431,6 +431,17 @@ func (w *Watchdog) SetPollIntervalForTesting(interval time.Duration) {
 // into the cycle detector. It returns the number of newly ingested completed
 // events. Incomplete tools are not marked as seen, so an event that completes
 // in a later export is still ingested exactly once.
+//
+// Schema alignment (pinned OpenCode v2.2.5, packages/schema/src/session-message.ts):
+// assistant message content is an array of typed parts tagged by "type"
+// (AssistantContent = text | reasoning | tool). Tool parts carry:
+//   - type: "tool", id (call ID), name
+//   - state: a status-tagged union — streaming | running | completed | error
+//   - completed/error states carry input and content; error also carries error
+//
+// Only completed or error tool states are completed-request evidence. The
+// legacy object-shaped content ({"tools":[...]}) is no longer produced by the
+// pinned schema and is skipped rather than guessed.
 func (w *Watchdog) ingestEvents(messages []Message) int {
 	ingested := 0
 	for _, msg := range messages {
@@ -439,33 +450,27 @@ func (w *Watchdog) ingestEvents(messages []Message) int {
 			continue
 		}
 
-		// Parse message content to extract tool events
-		var contentMap map[string]interface{}
-		if err := json.Unmarshal(msg.Content, &contentMap); err != nil {
-			continue // Skip malformed messages
+		// Parse message content as the pinned schema's array of typed parts.
+		var parts []map[string]interface{}
+		if err := json.Unmarshal(msg.Content, &parts); err != nil {
+			continue // Skip malformed or non-array content; never guess
 		}
 
-		// Look for tool invocations in the content
-		tools, ok := contentMap["tools"].([]interface{})
-		if !ok {
-			continue
-		}
-
-		for _, toolInterface := range tools {
-			toolMap, ok := toolInterface.(map[string]interface{})
-			if !ok {
+		for partIndex, part := range parts {
+			partType, _ := part["type"].(string)
+			if partType != "tool" {
 				continue
 			}
 
-			// Extract stable event ID (use message ID + tool index as fallback)
-			eventID, ok := toolMap["id"].(string)
+			// Extract stable event ID from the tool call ID (fallback: message
+			// ID + tool name + part index for deterministic deduplication).
+			eventID, ok := part["id"].(string)
 			if !ok || eventID == "" {
-				// Generate deterministic ID from message ID and tool name
-				toolName, _ := toolMap["name"].(string)
+				toolName, _ := part["name"].(string)
 				if toolName == "" {
 					continue // Skip tools without names
 				}
-				eventID = fmt.Sprintf("%s-%s", msg.ID, toolName)
+				eventID = fmt.Sprintf("%s-%s-%d", msg.ID, toolName, partIndex)
 			}
 
 			// Deduplicate by stable event ID
@@ -474,16 +479,20 @@ func (w *Watchdog) ingestEvents(messages []Message) int {
 			}
 
 			// Extract tool information for cycle detection
-			toolName, ok := toolMap["name"].(string)
+			toolName, ok := part["name"].(string)
 			if !ok || toolName == "" {
 				continue
 			}
 
-			// Check if this is a completed tool (has output or status)
-			_, hasStatus := toolMap["status"].(string)
-			hasOutput := toolMap["output"] != nil
-
-			if !hasStatus && !hasOutput {
+			// Parse the status-tagged state union. Only completed and error
+			// states are completed evidence; streaming/running are incomplete.
+			stateMap, ok := part["state"].(map[string]interface{})
+			if !ok {
+				continue // Skip tools without state; ingest once complete
+			}
+			status, _ := stateMap["status"].(string)
+			isComplete := status == "completed" || status == "error"
+			if !isComplete {
 				continue // Skip incomplete tools; ingest once complete
 			}
 
@@ -491,7 +500,7 @@ func (w *Watchdog) ingestEvents(messages []Message) int {
 			w.seenEventIDs[eventID] = true
 
 			// Extract input parameters
-			input, ok := toolMap["input"].(map[string]interface{})
+			input, ok := stateMap["input"].(map[string]interface{})
 			if !ok {
 				input = make(map[string]interface{})
 			}
@@ -499,12 +508,15 @@ func (w *Watchdog) ingestEvents(messages []Message) int {
 			// Determine if this is a read-only operation
 			isReadOnly := w.isReadOnlyTool(toolName, input)
 
+			// Summarize output for cycle detection from the state's content or error
+			output := summarizeToolStateOutput(stateMap)
+
 			// Create command record for cycle detection
 			record := CommandRecord{
 				Timestamp:  time.Unix(msg.Time.Created/1000, 0), // Convert milliseconds to seconds
 				Name:       toolName,
 				Input:      input,
-				Output:     fmt.Sprintf("%v", toolMap["output"]),
+				Output:     output,
 				IsReadOnly: isReadOnly,
 			}
 
@@ -514,6 +526,19 @@ func (w *Watchdog) ingestEvents(messages []Message) int {
 		}
 	}
 	return ingested
+}
+
+// summarizeToolStateOutput renders a completed/error tool state's result for
+// cycle detection. Completed states carry content parts; error states carry an
+// error object and optional content.
+func summarizeToolStateOutput(stateMap map[string]interface{}) string {
+	if content, ok := stateMap["content"]; ok && content != nil {
+		return fmt.Sprintf("%v", content)
+	}
+	if errObj, ok := stateMap["error"]; ok && errObj != nil {
+		return fmt.Sprintf("error: %v", errObj)
+	}
+	return ""
 }
 
 // sessionActivityFingerprint summarizes observable session activity so progress

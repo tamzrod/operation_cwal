@@ -8,30 +8,30 @@ import (
 
 // ContextBudgetEnforcer provides context budget enforcement with session-attributed occupancy tracking.
 type ContextBudgetEnforcer struct {
-	mu                  sync.Mutex
-	budget              *ContextBudget
-	sessionOccupancy    map[string]*SessionOccupancy
-	singleWriter        *SingleWriter
-	retryManager        *RetryManager
-	unknownTelemetry    bool
+	mu               sync.Mutex
+	budget           *ContextBudget
+	sessionOccupancy map[string]*SessionOccupancy
+	singleWriter     *SingleWriter
+	retryManager     *RetryManager
+	unknownTelemetry bool
 }
 
 // SessionOccupancy represents token occupancy for a specific session.
 type SessionOccupancy struct {
-	SessionID     string
-	PromptTokens  int
+	SessionID        string
+	PromptTokens     int
 	CompletionTokens int
-	TotalTokens   int
-	LastUpdated   time.Time
-	IsVerified    bool
+	TotalTokens      int
+	LastUpdated      time.Time
+	IsVerified       bool
 }
 
 // RetryManager manages bounded retry mechanisms for recovery.
 type RetryManager struct {
-	mu              sync.Mutex
-	maxRetries      int
-	currentRetries  map[string]int
-	retryDelays     []time.Duration
+	mu             sync.Mutex
+	maxRetries     int
+	currentRetries map[string]int
+	retryDelays    []time.Duration
 }
 
 // NewContextBudgetEnforcer creates a new context budget enforcer.
@@ -40,7 +40,7 @@ func NewContextBudgetEnforcer() *ContextBudgetEnforcer {
 		budget:           NewContextBudget(),
 		sessionOccupancy: make(map[string]*SessionOccupancy),
 		singleWriter:     NewSingleWriter(),
-		retryManager:     NewRetryManager(3, []time.Duration{1*time.Second, 2*time.Second, 5*time.Second}),
+		retryManager:     NewRetryManager(3, []time.Duration{1 * time.Second, 2 * time.Second, 5 * time.Second}),
 		unknownTelemetry: true, // Start with unknown telemetry
 	}
 }
@@ -58,7 +58,7 @@ func NewRetryManager(maxRetries int, delays []time.Duration) *RetryManager {
 func (cbe *ContextBudgetEnforcer) SetTelemetryKnown(known bool) {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
-	
+
 	cbe.unknownTelemetry = !known
 	cbe.budget.UnknownTelemetry = !known
 }
@@ -68,7 +68,7 @@ func (cbe *ContextBudgetEnforcer) SetTelemetryKnown(known bool) {
 func (cbe *ContextBudgetEnforcer) SetBudgetTargets(targetTokens, warningTokens int) {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
-	
+
 	cbe.budget.TargetTokens = targetTokens
 	cbe.budget.WarningTokens = warningTokens
 }
@@ -77,20 +77,20 @@ func (cbe *ContextBudgetEnforcer) SetBudgetTargets(targetTokens, warningTokens i
 func (cbe *ContextBudgetEnforcer) TrackSessionOccupancy(sessionID string, promptTokens, completionTokens int) error {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
-	
+
 	// Acquire single writer lock for budget operations
 	if err := cbe.singleWriter.Acquire("budget-enforcer"); err != nil {
 		return fmt.Errorf("failed to acquire writer lock: %w", err)
 	}
 	defer cbe.singleWriter.Release("budget-enforcer")
-	
+
 	// If telemetry is unknown, fail closed
 	if cbe.unknownTelemetry {
 		return fmt.Errorf("cannot track session occupancy: telemetry unknown")
 	}
-	
+
 	totalTokens := promptTokens + completionTokens
-	
+
 	occupancy := &SessionOccupancy{
 		SessionID:        sessionID,
 		PromptTokens:     promptTokens,
@@ -99,14 +99,14 @@ func (cbe *ContextBudgetEnforcer) TrackSessionOccupancy(sessionID string, prompt
 		LastUpdated:      time.Now(),
 		IsVerified:       true, // Mark as verified since we're tracking it
 	}
-	
+
 	cbe.sessionOccupancy[sessionID] = occupancy
-	
+
 	// Update the main budget with the highest session occupancy
 	if totalTokens > cbe.budget.CurrentTokens {
 		cbe.budget.CurrentTokens = totalTokens
 	}
-	
+
 	return nil
 }
 
@@ -114,12 +114,12 @@ func (cbe *ContextBudgetEnforcer) TrackSessionOccupancy(sessionID string, prompt
 func (cbe *ContextBudgetEnforcer) GetSessionOccupancy(sessionID string) (*SessionOccupancy, error) {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
-	
+
 	occupancy, exists := cbe.sessionOccupancy[sessionID]
 	if !exists {
 		return nil, fmt.Errorf("no occupancy data for session %s", sessionID)
 	}
-	
+
 	return occupancy, nil
 }
 
@@ -127,7 +127,7 @@ func (cbe *ContextBudgetEnforcer) GetSessionOccupancy(sessionID string) (*Sessio
 func (cbe *ContextBudgetEnforcer) CanExecute() error {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
-	
+
 	return cbe.budget.CanExecute()
 }
 
@@ -135,7 +135,7 @@ func (cbe *ContextBudgetEnforcer) CanExecute() error {
 func (cbe *ContextBudgetEnforcer) IsWarning() bool {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
-	
+
 	return cbe.budget.IsWarning()
 }
 
@@ -143,19 +143,19 @@ func (cbe *ContextBudgetEnforcer) IsWarning() bool {
 func (cbe *ContextBudgetEnforcer) SafeCheckpoint(checkpointID string) error {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
-	
+
 	// Acquire single writer lock
 	if err := cbe.singleWriter.Acquire("checkpoint-" + checkpointID); err != nil {
 		return fmt.Errorf("failed to acquire writer lock for checkpoint: %w", err)
 	}
 	defer cbe.singleWriter.Release("checkpoint-" + checkpointID)
-	
+
 	// Perform safe checkpoint logic here
 	// For now, we'll just validate that we can access the budget
 	if cbe.budget == nil {
 		return fmt.Errorf("budget is nil, cannot perform safe checkpoint")
 	}
-	
+
 	return nil
 }
 
@@ -163,19 +163,19 @@ func (cbe *ContextBudgetEnforcer) SafeCheckpoint(checkpointID string) error {
 func (cbe *ContextBudgetEnforcer) SafeReset() error {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
-	
+
 	// Acquire single writer lock
 	if err := cbe.singleWriter.Acquire("reset"); err != nil {
 		return fmt.Errorf("failed to acquire writer lock for reset: %w", err)
 	}
 	defer cbe.singleWriter.Release("reset")
-	
+
 	// Reset the budget to initial state
 	cbe.budget.CurrentTokens = 0
-	
+
 	// Clear session occupancy data
 	cbe.sessionOccupancy = make(map[string]*SessionOccupancy)
-	
+
 	return nil
 }
 
@@ -183,7 +183,7 @@ func (cbe *ContextBudgetEnforcer) SafeReset() error {
 func (rm *RetryManager) CanRetry(operationID string) bool {
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
-	
+
 	currentRetries := rm.currentRetries[operationID]
 	return currentRetries < rm.maxRetries
 }
@@ -192,12 +192,12 @@ func (rm *RetryManager) CanRetry(operationID string) bool {
 func (rm *RetryManager) RecordRetry(operationID string) error {
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
-	
+
 	currentRetries := rm.currentRetries[operationID]
 	if currentRetries >= rm.maxRetries {
 		return fmt.Errorf("maximum retries (%d) exceeded for operation %s", rm.maxRetries, operationID)
 	}
-	
+
 	rm.currentRetries[operationID] = currentRetries + 1
 	return nil
 }
@@ -206,12 +206,12 @@ func (rm *RetryManager) RecordRetry(operationID string) error {
 func (rm *RetryManager) GetRetryDelay(operationID string) time.Duration {
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
-	
+
 	currentRetries := rm.currentRetries[operationID]
 	if currentRetries >= len(rm.retryDelays) {
 		return rm.retryDelays[len(rm.retryDelays)-1] // Use last delay if exceeded
 	}
-	
+
 	return rm.retryDelays[currentRetries]
 }
 
@@ -219,7 +219,7 @@ func (rm *RetryManager) GetRetryDelay(operationID string) time.Duration {
 func (rm *RetryManager) ResetRetryCounters(operationID string) {
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
-	
+
 	delete(rm.currentRetries, operationID)
 }
 
@@ -227,7 +227,7 @@ func (rm *RetryManager) ResetRetryCounters(operationID string) {
 func (cbe *ContextBudgetEnforcer) GetBudgetStatus() map[string]interface{} {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
-	
+
 	return map[string]interface{}{
 		"target_tokens":     cbe.budget.TargetTokens,
 		"warning_tokens":    cbe.budget.WarningTokens,
@@ -244,21 +244,21 @@ func (cbe *ContextBudgetEnforcer) GetBudgetStatus() map[string]interface{} {
 func (cbe *ContextBudgetEnforcer) ValidateIntegration() error {
 	cbe.mu.Lock()
 	defer cbe.mu.Unlock()
-	
+
 	// Check if budget is initialized
 	if cbe.budget == nil {
 		return fmt.Errorf("budget is nil")
 	}
-	
+
 	// Check if single writer is initialized
 	if cbe.singleWriter == nil {
 		return fmt.Errorf("single writer is nil")
 	}
-	
+
 	// Check if retry manager is initialized
 	if cbe.retryManager == nil {
 		return fmt.Errorf("retry manager is nil")
 	}
-	
+
 	return nil
 }

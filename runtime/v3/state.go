@@ -141,7 +141,7 @@ func (ps *PackageState) Transition(to State) error {
 		ps.LastUpdate = time.Now()
 		return nil
 	}
-	
+
 	for _, t := range TransitionTable {
 		if t.From == ps.State && t.To == to {
 			if ps.Authority < t.RequiredAuth {

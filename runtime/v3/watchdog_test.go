@@ -442,7 +442,9 @@ func TestWatchdogEventIngestion(t *testing.T) {
 
 	// Test 1: Event ingestion with completed tool events
 	t.Run("CompletedToolEventsIngested", func(t *testing.T) {
-		// Create session export with completed tool events
+		// Create session export with completed tool events in the pinned
+		// v2.2.5 schema: assistant content is an array of typed parts, and
+		// tool parts carry a status-tagged state union.
 		sessionExport := SessionExport{
 			Info: SessionInfo{
 				ID: testSessionID,
@@ -452,17 +454,18 @@ func TestWatchdogEventIngestion(t *testing.T) {
 					ID:   "msg-1",
 					Type: "assistant",
 					Time: MessageTime{Created: time.Now().UnixMilli()},
-					Content: json.RawMessage(`{
-						"tools": [
-							{
-								"id": "tool-1",
-								"name": "read",
-								"input": {"path": "file1.go"},
+					Content: json.RawMessage(`[
+						{
+							"type": "tool",
+							"id": "tool-1",
+							"name": "read",
+							"state": {
 								"status": "completed",
-								"output": "file content"
+								"input": {"path": "file1.go"},
+								"content": [{"type": "text", "text": "file content"}]
 							}
-						]
-					}`),
+						}
+					]`),
 				},
 			},
 		}
@@ -500,7 +503,7 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		fakeRunner := NewFakeCommandRunner()
 		adapter.SetCommandRunner(fakeRunner)
 
-		// Create session export with same event twice
+		// Create session export with same event twice in the pinned v2.2.5 schema
 		sessionExport := SessionExport{
 			Info: SessionInfo{ID: testSessionID},
 			Messages: []Message{
@@ -508,17 +511,18 @@ func TestWatchdogEventIngestion(t *testing.T) {
 					ID:   "msg-1",
 					Type: "assistant",
 					Time: MessageTime{Created: time.Now().UnixMilli()},
-					Content: json.RawMessage(`{
-						"tools": [
-							{
-								"id": "tool-dup",
-								"name": "read",
-								"input": {"path": "file1.go"},
+					Content: json.RawMessage(`[
+						{
+							"type": "tool",
+							"id": "tool-dup",
+							"name": "read",
+							"state": {
 								"status": "completed",
-								"output": "content"
+								"input": {"path": "file1.go"},
+								"content": [{"type": "text", "text": "content"}]
 							}
-						]
-					}`),
+						}
+					]`),
 				},
 			},
 		}
@@ -555,7 +559,7 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		fakeRunner := NewFakeCommandRunner()
 		adapter.SetCommandRunner(fakeRunner)
 
-		// Create session export with incomplete tool (no status or output)
+		// Create session export with incomplete tool (running state, no completed evidence)
 		sessionExport := SessionExport{
 			Info: SessionInfo{ID: testSessionID},
 			Messages: []Message{
@@ -563,15 +567,18 @@ func TestWatchdogEventIngestion(t *testing.T) {
 					ID:   "msg-1",
 					Type: "assistant",
 					Time: MessageTime{Created: time.Now().UnixMilli()},
-					Content: json.RawMessage(`{
-						"tools": [
-							{
-								"id": "tool-incomplete",
-								"name": "read",
-								"input": {"path": "file1.go"}
+					Content: json.RawMessage(`[
+						{
+							"type": "tool",
+							"id": "tool-incomplete",
+							"name": "read",
+							"state": {
+								"status": "running",
+								"input": {"path": "file1.go"},
+								"metadata": {}
 							}
-						]
-					}`),
+						}
+					]`),
 				},
 			},
 		}
@@ -600,7 +607,7 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		fakeRunner := NewFakeCommandRunner()
 		adapter.SetCommandRunner(fakeRunner)
 
-		// Create session export with read-only and write tools
+		// Create session export with read-only and write tools in the pinned v2.2.5 schema
 		sessionExport := SessionExport{
 			Info: SessionInfo{ID: testSessionID},
 			Messages: []Message{
@@ -608,24 +615,28 @@ func TestWatchdogEventIngestion(t *testing.T) {
 					ID:   "msg-1",
 					Type: "assistant",
 					Time: MessageTime{Created: time.Now().UnixMilli()},
-					Content: json.RawMessage(`{
-						"tools": [
-							{
-								"id": "tool-read",
-								"name": "read",
+					Content: json.RawMessage(`[
+						{
+							"type": "tool",
+							"id": "tool-read",
+							"name": "read",
+							"state": {
+								"status": "completed",
 								"input": {"path": "file1.go"},
-								"status": "completed",
-								"output": "content"
-							},
-							{
-								"id": "tool-write",
-								"name": "write",
-								"input": {"path": "file2.go", "content": "new content"},
-								"status": "completed",
-								"output": "success"
+								"content": [{"type": "text", "text": "content"}]
 							}
-						]
-					}`),
+						},
+						{
+							"type": "tool",
+							"id": "tool-write",
+							"name": "write",
+							"state": {
+								"status": "completed",
+								"input": {"path": "file2.go", "content": "new content"},
+								"content": [{"type": "text", "text": "success"}]
+							}
+						}
+					]`),
 				},
 			},
 		}
@@ -666,7 +677,7 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		fakeRunner := NewFakeCommandRunner()
 		adapter.SetCommandRunner(fakeRunner)
 
-		// Create session export with repeated identical tool calls
+		// Create session export with repeated identical tool calls in the pinned v2.2.5 schema
 		sessionExport := SessionExport{
 			Info: SessionInfo{ID: testSessionID},
 			Messages: []Message{
@@ -674,31 +685,38 @@ func TestWatchdogEventIngestion(t *testing.T) {
 					ID:   "msg-1",
 					Type: "assistant",
 					Time: MessageTime{Created: time.Now().UnixMilli()},
-					Content: json.RawMessage(`{
-						"tools": [
-							{
-								"id": "tool-repeat-1",
-								"name": "read",
-								"input": {"path": "same.go"},
+					Content: json.RawMessage(`[
+						{
+							"type": "tool",
+							"id": "tool-repeat-1",
+							"name": "read",
+							"state": {
 								"status": "completed",
-								"output": "content"
-							},
-							{
-								"id": "tool-repeat-2",
-								"name": "read",
 								"input": {"path": "same.go"},
-								"status": "completed",
-								"output": "content"
-							},
-							{
-								"id": "tool-repeat-3",
-								"name": "read",
-								"input": {"path": "same.go"},
-								"status": "completed",
-								"output": "content"
+								"content": [{"type": "text", "text": "content"}]
 							}
-						]
-					}`),
+						},
+						{
+							"type": "tool",
+							"id": "tool-repeat-2",
+							"name": "read",
+							"state": {
+								"status": "completed",
+								"input": {"path": "same.go"},
+								"content": [{"type": "text", "text": "content"}]
+							}
+						},
+						{
+							"type": "tool",
+							"id": "tool-repeat-3",
+							"name": "read",
+							"state": {
+								"status": "completed",
+								"input": {"path": "same.go"},
+								"content": [{"type": "text", "text": "content"}]
+							}
+						}
+					]`),
 				},
 			},
 		}
@@ -725,7 +743,7 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		fakeRunner := NewFakeCommandRunner()
 		adapter.SetCommandRunner(fakeRunner)
 
-		// Create session export with multiple messages
+		// Create session export with multiple messages in the pinned v2.2.5 schema
 		sessionExport := SessionExport{
 			Info: SessionInfo{ID: testSessionID},
 			Messages: []Message{
@@ -733,33 +751,35 @@ func TestWatchdogEventIngestion(t *testing.T) {
 					ID:   "msg-1",
 					Type: "assistant",
 					Time: MessageTime{Created: time.Now().UnixMilli()},
-					Content: json.RawMessage(`{
-						"tools": [
-							{
-								"id": "tool-msg1",
-								"name": "read",
-								"input": {"path": "file1.go"},
+					Content: json.RawMessage(`[
+						{
+							"type": "tool",
+							"id": "tool-msg1",
+							"name": "read",
+							"state": {
 								"status": "completed",
-								"output": "content1"
+								"input": {"path": "file1.go"},
+								"content": [{"type": "text", "text": "content1"}]
 							}
-						]
-					}`),
+						}
+					]`),
 				},
 				{
 					ID:   "msg-2",
 					Type: "assistant",
 					Time: MessageTime{Created: time.Now().UnixMilli()},
-					Content: json.RawMessage(`{
-						"tools": [
-							{
-								"id": "tool-msg2",
-								"name": "glob",
-								"input": {"pattern": "*.go"},
+					Content: json.RawMessage(`[
+						{
+							"type": "tool",
+							"id": "tool-msg2",
+							"name": "glob",
+							"state": {
 								"status": "completed",
-								"output": "file1.go, file2.go"
+								"input": {"pattern": "*.go"},
+								"content": [{"type": "text", "text": "file1.go, file2.go"}]
 							}
-						]
-					}`),
+						}
+					]`),
 				},
 			},
 		}
@@ -804,7 +824,8 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 		watchdog.cycleDetector = NewCycleDetector(100)
 		// Cancelled state now managed by context
 
-		// Create session export with completed outcome (terminal state)
+		// Create session export with completed outcome (terminal state) and a
+		// completed tool part in the pinned v2.2.5 schema
 		sessionExport := SessionExport{
 			Info: SessionInfo{
 				ID:      testSessionID,
@@ -815,17 +836,18 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 					ID:   "msg-1",
 					Type: "assistant",
 					Time: MessageTime{Created: time.Now().UnixMilli()},
-					Content: json.RawMessage(`{
-						"tools": [
-							{
-								"id": "tool-1",
-								"name": "read",
-								"input": {"path": "file1.go"},
+					Content: json.RawMessage(`[
+						{
+							"type": "tool",
+							"id": "tool-1",
+							"name": "read",
+							"state": {
 								"status": "completed",
-								"output": "content"
+								"input": {"path": "file1.go"},
+								"content": [{"type": "text", "text": "content"}]
 							}
-						]
-					}`),
+						}
+					]`),
 				},
 			},
 		}
@@ -917,7 +939,7 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 		watchdog.cycleDetector = NewCycleDetector(100)
 		// Cancelled state now managed by context
 
-		// Create session export with repeated identical tool calls (loop condition)
+		// Create session export with repeated identical tool calls in the pinned v2.2.5 schema (loop condition)
 		sessionExport := SessionExport{
 			Info: SessionInfo{
 				ID:      testSessionID,
@@ -928,31 +950,38 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 					ID:   "msg-1",
 					Type: "assistant",
 					Time: MessageTime{Created: time.Now().UnixMilli()},
-					Content: json.RawMessage(`{
-						"tools": [
-							{
-								"id": "tool-repeat-1",
-								"name": "read",
-								"input": {"path": "same.go"},
+					Content: json.RawMessage(`[
+						{
+							"type": "tool",
+							"id": "tool-repeat-1",
+							"name": "read",
+							"state": {
 								"status": "completed",
-								"output": "content"
-							},
-							{
-								"id": "tool-repeat-2",
-								"name": "read",
 								"input": {"path": "same.go"},
-								"status": "completed",
-								"output": "content"
-							},
-							{
-								"id": "tool-repeat-3",
-								"name": "read",
-								"input": {"path": "same.go"},
-								"status": "completed",
-								"output": "content"
+								"content": [{"type": "text", "text": "content"}]
 							}
-						]
-					}`),
+						},
+						{
+							"type": "tool",
+							"id": "tool-repeat-2",
+							"name": "read",
+							"state": {
+								"status": "completed",
+								"input": {"path": "same.go"},
+								"content": [{"type": "text", "text": "content"}]
+							}
+						},
+						{
+							"type": "tool",
+							"id": "tool-repeat-3",
+							"name": "read",
+							"state": {
+								"status": "completed",
+								"input": {"path": "same.go"},
+								"content": [{"type": "text", "text": "content"}]
+							}
+						}
+					]`),
 				},
 			},
 		}

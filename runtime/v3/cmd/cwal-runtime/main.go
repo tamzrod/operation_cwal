@@ -25,6 +25,7 @@ type RuntimeConfig struct {
 	MaxRetries      int
 	DryRun          bool
 	Verbose         bool
+	SessionID       string // Session ID to register for managed execution
 }
 
 // Runtime is the main CWAL runtime orchestrator.
@@ -70,6 +71,9 @@ func parseFlags() *RuntimeConfig {
 	flag.BoolVar(&config.Verbose, "verbose", false, "Verbose logging")
 	flag.BoolVar(&config.Verbose, "v", false, "Verbose logging (shorthand)")
 
+	// Session management flag
+	sessionID := flag.String("session", "", "Session ID to register for managed execution")
+
 	showVersion := flag.Bool("version", false, "Show version and exit")
 	flag.Parse()
 
@@ -77,6 +81,9 @@ func parseFlags() *RuntimeConfig {
 		fmt.Printf("CWAL Runtime v%s\n", version)
 		os.Exit(0)
 	}
+
+	// Store session ID in config (we'll add this field)
+	config.SessionID = *sessionID
 
 	return config
 }
@@ -114,6 +121,25 @@ func NewRuntime(config *RuntimeConfig) (*Runtime, error) {
 	return runtime, nil
 }
 
+// RegisterSession registers a session for managed execution.
+// This should be called when the owner opens a new session for controlled execution.
+func (r *Runtime) RegisterSession(sessionID string) error {
+	if sessionID == "" {
+		return fmt.Errorf("cannot register empty session ID")
+	}
+
+	log.Printf("Registering managed session: %s", sessionID)
+
+	// Add to adapter's managed sessions
+	r.adapter.AddManagedSession(sessionID)
+
+	// Set as current session in controller state
+	r.controller.SetCurrentSession(sessionID)
+
+	log.Printf("Session %s registered successfully", sessionID)
+	return nil
+}
+
 // Run executes the main runtime loop.
 func (r *Runtime) Run() error {
 	log.Printf("CWAL Runtime v%s starting", version)
@@ -125,6 +151,15 @@ func (r *Runtime) Run() error {
 	if r.config.DryRun {
 		log.Printf("DRY RUN MODE - no actual execution will occur")
 		return r.runDryRun()
+	}
+
+	// Register session if provided
+	if r.config.SessionID != "" {
+		if err := r.RegisterSession(r.config.SessionID); err != nil {
+			return fmt.Errorf("failed to register session: %w", err)
+		}
+	} else {
+		log.Printf("WARNING: No session ID provided, execution will fail at microtask phase")
 	}
 
 	// Phase 1: Reconciliation
@@ -281,7 +316,7 @@ func parseAuthority(s string) v3.Authority {
 	}
 }
 
-// executeMicrotask executes the current microtask.
+// executeMicrotask executes the current microtask with actual session management.
 func (r *Runtime) executeMicrotask() error {
 	log.Printf("Phase 4: Execute microtask")
 
@@ -289,17 +324,30 @@ func (r *Runtime) executeMicrotask() error {
 		return err
 	}
 
-	// Check context budget before execution
-	withinBudget, err := r.adapter.CheckContextBudget("current-session")
+	// Get the actual managed session ID from controller state
+	sessionID := r.controller.State().CurrentSession
+	if sessionID == "" {
+		return fmt.Errorf("no managed session registered in controller state")
+	}
+
+	log.Printf("Using managed session: %s", sessionID)
+
+	// Verify session is actually managed by the adapter
+	if !r.adapter.IsManagedSession(sessionID) {
+		return fmt.Errorf("session %s is not registered as managed", sessionID)
+	}
+
+	// Check context budget for the actual managed session
+	withinBudget, err := r.adapter.CheckContextBudget(sessionID)
 	if err != nil {
-		return fmt.Errorf("failed to check context budget: %w", err)
+		return fmt.Errorf("failed to check context budget for session %s: %w", sessionID, err)
 	}
 
 	if !withinBudget {
-		return fmt.Errorf("context budget exceeded or unknown")
+		return fmt.Errorf("context budget exceeded or unknown for session %s", sessionID)
 	}
 
-	log.Printf("Microtask execution completed")
+	log.Printf("Microtask execution completed with session %s", sessionID)
 	return nil
 }
 
@@ -311,12 +359,20 @@ func (r *Runtime) verify() error {
 		return err
 	}
 
-	// Verify session quiescence
-	if err := r.adapter.VerifyQuiescence("current-session"); err != nil {
-		return fmt.Errorf("session not quiescent: %w", err)
+	// Get the actual managed session ID from controller state
+	sessionID := r.controller.State().CurrentSession
+	if sessionID == "" {
+		return fmt.Errorf("no managed session registered for verification")
 	}
 
-	log.Printf("Verification completed")
+	log.Printf("Verifying quiescence for session: %s", sessionID)
+
+	// Verify session quiescence using the actual managed session
+	if err := r.adapter.VerifyQuiescence(sessionID); err != nil {
+		return fmt.Errorf("session %s not quiescent: %w", sessionID, err)
+	}
+
+	log.Printf("Verification completed for session %s", sessionID)
 	return nil
 }
 

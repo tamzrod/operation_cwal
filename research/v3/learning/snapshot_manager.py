@@ -130,10 +130,42 @@ class SnapshotManager:
         if not repo_state['working_tree_clean']:
             raise EvidenceError("Working tree is not clean")
         
-        # Create snapshot directory
-        snapshot_path = Path(snapshot_dir)
+        # Validate snapshot destination boundaries
+        snapshot_path = Path(snapshot_dir).resolve()
+        
+        # Ensure snapshot directory is within allowed boundaries
+        # (must be under current working directory or /tmp)
+        cwd = Path.cwd().resolve()
+        tmp_dir = Path('/tmp').resolve()
+        
+        if not (snapshot_path.is_relative_to(cwd) or snapshot_path.is_relative_to(tmp_dir)):
+            raise EvidenceError(
+                f"Snapshot destination {snapshot_dir} is outside allowed boundaries "
+                f"(must be under {cwd} or {tmp_dir})"
+            )
+        
+        # Check if destination already exists and handle safely
         if snapshot_path.exists():
-            shutil.rmtree(snapshot_path)
+            # Verify it's actually a directory we can safely manage
+            if not snapshot_path.is_dir():
+                raise EvidenceError(
+                    f"Snapshot destination {snapshot_dir} exists but is not a directory"
+                )
+            
+            # Check if it contains our expected structure (has 'repo' subdirectory)
+            repo_subdir = snapshot_path / 'repo'
+            if repo_subdir.exists():
+                # This looks like one of our snapshots - safe to replace
+                shutil.rmtree(snapshot_path)
+            else:
+                # Unknown directory - refuse to delete, require explicit choice
+                raise EvidenceError(
+                    f"Snapshot destination {snapshot_dir} exists but does not contain "
+                    f"expected snapshot structure. Refusing to delete unknown data. "
+                    f"Choose a different destination or manually remove the directory."
+                )
+        
+        # Create snapshot directory
         snapshot_path.mkdir(parents=True)
         
         # Copy repository to snapshot (excluding .git for isolation)

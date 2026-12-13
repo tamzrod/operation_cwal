@@ -121,3 +121,9 @@ func (c *Controller) AcquireWriter(writerID string) error {
 func (c *Controller) ReleaseWriter(writerID string) error {
 	return c.singleWriter.Release(writerID)
 }
+
+// SetCurrentSession sets the current managed session ID for execution.
+// This should be called when a new session is registered for managed execution.
+func (c *Controller) SetCurrentSession(sessionID string) {
+	c.state.CurrentSession = sessionID
+}

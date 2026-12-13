@@ -102,13 +102,14 @@ var TransitionTable = []Transition{
 
 // PackageState represents the complete state of a V3-P001 package.
 type PackageState struct {
-	PackageID     string
-	Checkpoint    int
-	CurrentTask   string
-	State         State
-	Authority     Authority
-	LastUpdate    time.Time
-	BlockedReason string
+	PackageID      string
+	Checkpoint     int
+	CurrentTask    string
+	CurrentSession string // Actual managed session ID for execution
+	State          State
+	Authority      Authority
+	LastUpdate     time.Time
+	BlockedReason  string
 }
 
 // NewPackageState creates a new package state with initial values.

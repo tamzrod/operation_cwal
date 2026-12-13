@@ -328,12 +328,46 @@ func TestCompletedRequestTelemetrySessionAttribution(t *testing.T) {
 	)
 
 	adapter := newCompletedRequestTestAdapter(t, requestedSessionID, export)
-	telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), requestedSessionID, now, DefaultCompletedRequestMaxAge)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	_, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), requestedSessionID, now, DefaultCompletedRequestMaxAge)
+	if err == nil {
+		t.Fatal("expected error for mismatched session identity")
 	}
-	if telemetry.SessionID != exportedSessionID {
-		t.Errorf("expected session attributed from export (%q), got %q", exportedSessionID, telemetry.SessionID)
+	if !strings.Contains(err.Error(), "does not match exported session") {
+		t.Errorf("expected mismatched session error, got: %v", err)
+	}
+}
+
+func TestCompletedRequestTelemetryMissingExportedSessionID(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_missing_export_id"
+
+	export := `{"info":{"id":""},"messages":[{"id":"msg_test","type":"assistant","time":{"completed":1800000000000},"tokens":{"input":10,"cache":{"read":20,"write":0}}}]}`
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	_, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err == nil {
+		t.Fatal("expected error for missing exported session ID")
+	}
+	if !strings.Contains(err.Error(), "exported session ID is empty") {
+		t.Errorf("expected missing exported session ID error, got: %v", err)
+	}
+}
+
+func TestCompletedRequestTelemetryEmptyRequestedSessionID(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_valid"
+
+	export := completedRequestExport(sessionID,
+		completedAssistantMessage("msg_test", 10, 20, 3, 1, now),
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	_, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), "", now, DefaultCompletedRequestMaxAge)
+	if err == nil {
+		t.Fatal("expected error for empty requested session ID")
+	}
+	if !strings.Contains(err.Error(), "requested session ID is empty") && !strings.Contains(err.Error(), "failed to export session") {
+		t.Errorf("expected empty requested session ID error or export failure, got: %v", err)
 	}
 }
 

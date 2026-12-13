@@ -94,6 +94,17 @@ func (a *OpenCodeAdapter) GetCompletedRequestTelemetryAt(
 		attributedSessionID = export.Info.ID
 	}
 
+	// MT01: Reject mismatched or missing session identity.
+	if sessionID == "" {
+		return nil, fmt.Errorf("INVALID completed-request telemetry: requested session ID is empty")
+	}
+	if export.Info.ID == "" {
+		return nil, fmt.Errorf("INVALID completed-request telemetry for session %s: exported session ID is empty", sessionID)
+	}
+	if export.Info.ID != sessionID {
+		return nil, fmt.Errorf("INVALID completed-request telemetry: requested session %s does not match exported session %s", sessionID, export.Info.ID)
+	}
+
 	telemetry := &CompletedRequestTelemetry{
 		SessionID: attributedSessionID,
 		Scope:     CompletedRequestScope,

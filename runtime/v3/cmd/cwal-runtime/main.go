@@ -351,6 +351,41 @@ func (r *Runtime) executeMicrotask() error {
 		return fmt.Errorf("context budget exceeded or unknown for session %s", sessionID)
 	}
 
+	// Check completed-request telemetry for delayed feedback on context budget.
+	// This provides enforceable budget decisions based on the most recent completed
+	// assistant request, which is the only verified telemetry available in OpenCode
+	// export format. Stale/missing/invalid telemetry remains non-enforceable and does
+	// not block execution; only fresh telemetry that trips budget prevents proceeding.
+	telemetryCtx, telemetryCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer telemetryCancel()
+
+	telemetry, err := r.adapter.GetCompletedRequestTelemetry(telemetryCtx, sessionID)
+	if err != nil {
+		// Telemetry extraction failed - log but don't block execution.
+		// This is expected when no completed assistant messages exist yet.
+		log.Printf("WARNING: completed-request telemetry unavailable for session %s: %v", sessionID, err)
+	} else {
+		decision := r.budgetEnforcer.EvaluateCompletedRequest(telemetry)
+		
+		switch decision.Decision {
+		case v3.CompletedRequestDecisionTrip:
+			return fmt.Errorf("completed-request telemetry trips context budget for session %s: occupancy %d >= target %d (message %s, age %s)", 
+				sessionID, decision.Occupancy, r.config.TargetTokens, decision.MessageID, decision.Age)
+		case v3.CompletedRequestDecisionWarning:
+			log.Printf("WARNING: completed-request telemetry at warning threshold for session %s: occupancy %d >= warning %d (message %s, age %s)", 
+				sessionID, decision.Occupancy, r.config.WarningTokens, decision.MessageID, decision.Age)
+		case v3.CompletedRequestDecisionVerified:
+			log.Printf("Completed-request telemetry verified for session %s: occupancy %d within budget (message %s, age %s)", 
+				sessionID, decision.Occupancy, decision.MessageID, decision.Age)
+		case v3.CompletedRequestDecisionStale:
+			log.Printf("Completed-request telemetry stale for session %s: %s", sessionID, decision.Reason)
+		case v3.CompletedRequestDecisionUnknown:
+			log.Printf("Completed-request telemetry unknown for session %s: %s", sessionID, decision.Reason)
+		default:
+			log.Printf("WARNING: unexpected completed-request telemetry decision %q for session %s", decision.Decision, sessionID)
+		}
+	}
+
 	// Monitor session for loops and no-progress conditions using watchdog with interruption integration
 	log.Printf("Monitoring session %s for loop detection and progress tracking", sessionID)
 	

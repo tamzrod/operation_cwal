@@ -167,8 +167,10 @@ func TestCompletedRequestTelemetryIntegration(t *testing.T) {
 		}
 	})
 
-	t.Run("non_terminal_session_outcome_rejected", func(t *testing.T) {
-		// Create a session export with non-terminal outcome (running)
+	t.Run("unsupported_session_outcome_rejected", func(t *testing.T) {
+		// "running" is not a value in the verified v2.2.5 schema (the outcome
+		// is absent until terminal), so a present unsupported value must fail
+		// closed rather than being accepted as in-flight.
 		export := createSessionExport(t, "test-session-6", "running", 10000, 5000, 2000, time.Now())
 
 		adapter := createTestAdapter(t, export)
@@ -178,7 +180,7 @@ func TestCompletedRequestTelemetryIntegration(t *testing.T) {
 		now := time.Now()
 		_, err := adapter.GetCompletedRequestTelemetryAt(ctx, "test-session-6", now, v3.DefaultCompletedRequestMaxAge)
 		if err == nil {
-			t.Error("expected error for non-terminal session outcome, got nil")
+			t.Error("expected error for unsupported session outcome, got nil")
 		}
 	})
 

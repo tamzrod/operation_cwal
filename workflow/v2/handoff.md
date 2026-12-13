@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 66
+Checkpoint: 67
 Date: 2026-12-13
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-WATCHDOG-NO-PROGRESS-ACTIVITY
+CURRENT: V3-P001-R6-INFLIGHT-TELEMETRY-GATE
 Status: COMPLETE
-Baseline: cc13f42 (CP65)
+Baseline: 2b9dc42 (CP66)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP67 in-flight telemetry gate complete. Removed the session-level terminal-outcome gate that made completed-request delayed feedback unreachable: the pinned OpenCode v2.2.5 schema omits `Session.Info.outcome` until a terminal transition, while `executeMicrotask` extracts telemetry before monitoring the session to completion, so every normal extraction returned INVALID. The gate now rejects only *present* unsupported outcomes; absent outcome is accepted as in flight, and completion evidence remains the per-message `time.completed` plus persisted token validity. Present `running`, legacy `completed`/`error`, and `unknown` still fail closed with a schema-invalid diagnostic. This supersedes CP62's session-level gate while preserving its fail-closed intent. Three new/updated tests fail against baseline `2b9dc42` and pass after the fix. Focused race suite 1.020s + 1.014s; full suite 14.120s + 1.015s; `go vet` clean. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP66 watchdog no-progress activity reset complete. Fixed defect where `MonitorSession` reset the no-progress clock after every successful poll, so 5s continuous monitoring never exceeded the 30s threshold. Progress is now recorded only for newly ingested completed tool events or an advancing session-activity fingerprint (message count, latest message timing, session updated/idle). Also moved event seen-marking after the completeness check so an incomplete tool is ingested once when it completes. Four deterministic regression tests fail pre-fix and pass post-fix, including continuous-monitoring no-progress before the context deadline. Focused race suite 1.580s; full suite 8.637s + 1.014s. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
@@ -25,5 +27,5 @@ CP60 identity regression follow-up complete. Empty requested session ID now reje
 CP59 owner clarification: autonomous execution covers the approved runtime-first roadmap, not just one prewritten microtask. Supersedes CP57/CP58 slice-only and missing-review-text stopping restrictions. Under PLAN/EXECUTE, the implementer is authorized to analyze remaining in-scope defects, progressively elaborate, size, promote and execute successive independently testable microtasks, run deterministic tests, publish coherent non-force checkpoints on v3-preparation, and continue without routine owner review. Missing full Codex MT02–MT07 text does not prohibit independently deriving bounded corrective tasks from current source and roadmap; do not claim such tasks reproduce unseen review. Preserve independent role/readiness gates, frozen criteria, no live trials/child launches/live controls/unrelated sessions/permission escalation/main/PR/merge/force. Existing 20K target, 16K warning, single writer, supervised bounds, owner-managed fresh context and maximum split depth remain. Stop only genuine blocker, authority/independent gate, resource limit or completion; checkpoint and resume fresh when needed.
 
 ## Next exact action
-Autonomously analyze remaining CP56 telemetry/runtime defects against roadmap and promote next small independently useful corrective unit via PLAN.md. Prioritize remaining telemetry validity checks, delayed feedback integration and fail-closed live occupancy tests as evidence warrants. Do not wait for missing MT02–MT07 text or routine approval; use own task IDs and evidence, never assert unseen review. Preserve independent readiness gates.
+Autonomously analyze remaining CP56 telemetry/runtime defects against roadmap and promote next small independently useful corrective unit via PLAN.md. Prioritize remaining telemetry validity checks, fail-closed live occupancy behavior and delayed-feedback integration tests as evidence warrants. Do not wait for missing MT02–MT07 text or routine approval; use own task IDs and evidence, never assert unseen review. Preserve independent readiness gates.
 Read the bounded task record for the promoted unit once written. Do not read full historical task unless necessary. One task at a time, autonomous progressive planning across authorized scope. Resume with operation cwal alone.

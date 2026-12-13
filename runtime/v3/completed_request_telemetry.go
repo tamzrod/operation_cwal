@@ -107,12 +107,16 @@ func (a *OpenCodeAdapter) GetCompletedRequestTelemetryAt(
 		return nil, fmt.Errorf("INVALID completed-request telemetry: requested session %s does not match exported session %s", sessionID, export.Info.ID)
 	}
 
-	// Validate that session has a terminal outcome before extracting telemetry.
-	// Non-terminal sessions may have incomplete or unreliable provider finish
-	// usage in their messages. The verified OpenCode v2.2.5 literals are
-	// "succeeded", "failed" and "interrupted".
-	if !IsTerminalSessionOutcome(export.Info.Outcome) {
-		return nil, fmt.Errorf("INVALID completed-request telemetry for session %s: session outcome is %q, expected terminal outcome (succeeded, failed or interrupted)", sessionID, export.Info.Outcome)
+	// The session outcome is optional in the verified schema and is absent
+	// until the session reaches a terminal transition. Completed-request
+	// evidence belongs to a finished assistant message (time.completed and
+	// provider-finish tokens), so an absent session outcome means the session
+	// is still in flight, not that per-message telemetry is invalid. A present
+	// but unsupported value is a schema violation and fails closed. This
+	// supersedes the CP62 session-level gate while preserving its intent: only
+	// messages with a provider-finish completion timestamp are used below.
+	if export.Info.Outcome != "" && !IsTerminalSessionOutcome(export.Info.Outcome) {
+		return nil, fmt.Errorf("INVALID completed-request telemetry for session %s: schema-invalid session outcome %q (expected absent until terminal, or one of succeeded, failed, interrupted)", sessionID, export.Info.Outcome)
 	}
 
 	telemetry := &CompletedRequestTelemetry{

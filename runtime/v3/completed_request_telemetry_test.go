@@ -455,7 +455,7 @@ func TestCompletedRequestTelemetryAllowsLargeButValidOccupancy(t *testing.T) {
 	}
 }
 
-func TestCompletedRequestTelemetryRejectsNonTerminalOutcome(t *testing.T) {
+func TestCompletedRequestTelemetryRejectsUnsupportedPresentOutcome(t *testing.T) {
 	now := time.UnixMilli(1_800_000_000_000)
 	sessionID := "ses_running"
 
@@ -467,7 +467,6 @@ func TestCompletedRequestTelemetryRejectsNonTerminalOutcome(t *testing.T) {
 		{name: "legacy completed", outcome: "completed"},
 		{name: "legacy error", outcome: "error"},
 		{name: "unknown", outcome: "unknown"},
-		{name: "empty", outcome: ""},
 	}
 
 	for _, tt := range tests {
@@ -480,15 +479,78 @@ func TestCompletedRequestTelemetryRejectsNonTerminalOutcome(t *testing.T) {
 			adapter := newCompletedRequestTestAdapter(t, sessionID, export)
 			_, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
 			if err == nil {
-				t.Fatalf("expected error for non-terminal outcome %q", tt.outcome)
+				t.Fatalf("expected error for unsupported present outcome %q", tt.outcome)
 			}
-			if !strings.Contains(err.Error(), "session outcome is") {
-				t.Errorf("expected session outcome error, got: %v", err)
+			if !strings.Contains(err.Error(), "schema-invalid session outcome") {
+				t.Errorf("expected schema-invalid session outcome error, got: %v", err)
 			}
-			if !strings.Contains(err.Error(), "expected terminal outcome") {
-				t.Errorf("expected terminal outcome requirement in error, got: %v", err)
+			if !strings.Contains(err.Error(), tt.outcome) {
+				t.Errorf("expected error to identify outcome %q, got: %v", tt.outcome, err)
 			}
 		})
+	}
+}
+
+func TestCompletedRequestTelemetryAcceptsAbsentOutcomeForInFlightSession(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	completedAt := now.Add(-5 * time.Second)
+	sessionID := "ses_in_flight"
+
+	// The pinned OpenCode v2.2.5 schema omits the outcome until the session
+	// reaches a terminal transition, so an in-flight export has no outcome.
+	export := fmt.Sprintf(
+		`{"info":{"id":%q},"messages":[{"id":"msg_completed","type":"assistant","time":{"completed":%d},"tokens":{"input":15,"output":89,"cache":{"read":49634,"write":0}}}]}`,
+		sessionID, completedAt.UnixMilli(),
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err != nil {
+		t.Fatalf("in-flight session with a completed message must not be rejected: %v", err)
+	}
+	if !telemetry.Available {
+		t.Fatalf("expected available telemetry, reason: %s", telemetry.Reason)
+	}
+	if !telemetry.Fresh {
+		t.Fatalf("expected fresh telemetry, reason: %s", telemetry.Reason)
+	}
+	if telemetry.MessageID != "msg_completed" || telemetry.PromptOccupancy != 49649 {
+		t.Errorf("unexpected telemetry: message=%q occupancy=%d", telemetry.MessageID, telemetry.PromptOccupancy)
+	}
+
+	decision := NewContextBudgetEnforcer().EvaluateCompletedRequest(telemetry)
+	if decision.Decision != CompletedRequestDecisionTrip || !decision.Enforceable {
+		t.Errorf("expected enforceable trip decision for fresh delayed feedback, got %+v", decision)
+	}
+}
+
+func TestCompletedRequestTelemetryAbsentOutcomeWithoutCompletedMessageIsUnavailable(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_in_flight_no_completion"
+
+	// No outcome and no completed assistant message: delayed feedback is not
+	// yet known. This must be unavailable telemetry, not an error and not a
+	// false success or false occupancy.
+	export := fmt.Sprintf(
+		`{"info":{"id":%q},"messages":[{"id":"msg_running","type":"assistant","time":{"created":%d},"tokens":{"input":100,"cache":{"read":0,"write":0}}}]}`,
+		sessionID, now.Add(-time.Second).UnixMilli(),
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err != nil {
+		t.Fatalf("absent outcome without a completed message must not error: %v", err)
+	}
+	if telemetry.Available {
+		t.Fatal("expected unavailable telemetry before any completed assistant message")
+	}
+	if telemetry.Reason == "" {
+		t.Error("expected explicit reason for unavailable telemetry")
+	}
+
+	decision := NewContextBudgetEnforcer().EvaluateCompletedRequest(telemetry)
+	if decision.Decision != CompletedRequestDecisionUnknown || decision.Enforceable {
+		t.Errorf("expected non-enforceable unknown decision, got %+v", decision)
 	}
 }
 

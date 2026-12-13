@@ -366,8 +366,101 @@ func (a *OpenCodeAdapter) VerifyQuiescence(ctx context.Context, sessionID string
 	return nil
 }
 
+// CompletedRequestBudgetResult is the outcome of evaluating completed-request
+// delayed feedback against the configured budget before execution.
+type CompletedRequestBudgetResult struct {
+	// WithinBudget reports whether execution may proceed. It is true when
+	// telemetry is unavailable, stale or fresh-but-below-target; it is false
+	// only when fresh completed-request telemetry trips the target.
+	WithinBudget bool
+	// Enforceable reports whether the decision came from fresh completed-request
+	// telemetry. False means delayed feedback was unavailable or stale and no
+	// budget enforcement was possible (explicitly not a pass on live occupancy).
+	Enforceable bool
+	// Occupancy is the fresh completed-request prompt occupancy, or 0 when
+	// unavailable. Never live or pre-request occupancy.
+	Occupancy int
+	// MessageID is the completed assistant message the feedback came from.
+	MessageID string
+	// Age is the completed-request telemetry age at evaluation time.
+	Age time.Duration
+	// Reason explains the decision, including explicit non-enforceable cases.
+	Reason string
+}
+
+// CheckCompletedRequestBudget evaluates completed-request delayed feedback
+// against the controller budget before execution. This is the only verified
+// budget signal available in the OpenCode v2.2.5 export format: per-request
+// live occupancy does not exist, so the pre-execution gate must consume the
+// most recent completed assistant request rather than demand unavailable live
+// telemetry (which CheckContextBudget/GetSessionContextOccupancy fail closed
+// on by design).
+//
+// Semantics:
+//   - Fresh telemetry at/above target: WithinBudget=false (fail closed).
+//   - Fresh telemetry below target: WithinBudget=true, Enforceable=true.
+//   - Stale or missing telemetry: WithinBudget=true, Enforceable=false with an
+//     explicit reason; unavailable delayed feedback must not block execution.
+//   - Present unsupported session outcome: explicit INVALID error (fail closed).
+func (a *OpenCodeAdapter) CheckCompletedRequestBudget(ctx context.Context, sessionID string) (*CompletedRequestBudgetResult, error) {
+	telemetry, err := a.GetCompletedRequestTelemetry(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	budget := a.controller.Budget()
+
+	result := &CompletedRequestBudgetResult{WithinBudget: true}
+
+	if telemetry == nil || !telemetry.Available {
+		reason := "completed-request telemetry unavailable"
+		if telemetry != nil && telemetry.Reason != "" {
+			reason = telemetry.Reason
+		}
+		result.Reason = fmt.Sprintf("not enforceable: %s", reason)
+		return result, nil
+	}
+
+	if !telemetry.Fresh {
+		reason := telemetry.Reason
+		if reason == "" {
+			reason = "completed-request telemetry is stale"
+		}
+		result.Reason = fmt.Sprintf("not enforceable: %s", reason)
+		return result, nil
+	}
+
+	result.Enforceable = true
+	result.Occupancy = telemetry.PromptOccupancy
+	result.MessageID = telemetry.MessageID
+	result.Age = telemetry.Age
+
+	if budget != nil && telemetry.PromptOccupancy >= budget.TargetTokens {
+		result.WithinBudget = false
+		result.Reason = fmt.Sprintf("completed-request occupancy %d >= target %d (message %s, age %s)",
+			telemetry.PromptOccupancy, budget.TargetTokens, telemetry.MessageID, telemetry.Age)
+		return result, nil
+	}
+
+	result.WithinBudget = true
+	if budget != nil && telemetry.PromptOccupancy >= budget.WarningTokens {
+		result.Reason = fmt.Sprintf("completed-request occupancy %d >= warning %d (message %s, age %s)",
+			telemetry.PromptOccupancy, budget.WarningTokens, telemetry.MessageID, telemetry.Age)
+	} else {
+		result.Reason = fmt.Sprintf("completed-request occupancy %d within budget (message %s, age %s)",
+			telemetry.PromptOccupancy, telemetry.MessageID, telemetry.Age)
+	}
+	return result, nil
+}
+
 // CheckContextBudget checks if a session's token usage is within budget.
 // Returns true if within budget, false if exceeded or unknown.
+//
+// NOTE: This gate requires verified per-request live occupancy, which is not
+// available in the OpenCode v2.2.5 export format, so it always fails closed.
+// The production execution path uses CheckCompletedRequestBudget instead; this
+// method is retained for its fail-closed contract and must not be used as the
+// pre-execution budget gate.
 func (a *OpenCodeAdapter) CheckContextBudget(ctx context.Context, sessionID string) (bool, error) {
 	// Get actual context occupancy instead of cumulative tokens
 	contextOccupancy, err := a.GetSessionContextOccupancy(ctx, sessionID)

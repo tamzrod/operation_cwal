@@ -7,7 +7,7 @@ Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6
 Status: CP48_COMPLETE
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
-CP48 baseline: pending (CP48 production integration correction)
+CP48 baseline: 3d5f9c5 (CP48 production integration correction published)
 Owner authorized external progress review and rearm. CP47 prior handoff preserved in Git.
 
 ## CP48 production integration correction — COMPLETE

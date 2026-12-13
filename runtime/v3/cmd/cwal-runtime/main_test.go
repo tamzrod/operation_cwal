@@ -312,5 +312,14 @@ func TestWatchdogIntegrationInRuntime(t *testing.T) {
 		t.Error("Expected watchdog to have no-progress detector")
 	}
 
-	t.Log("Watchdog integration verified: runtime has watchdog with cycle detection and progress tracking")
+	// Verify continuous monitoring capabilities
+	if runtime.watchdog.GetPollInterval() <= 0 {
+		t.Error("Expected positive polling interval for continuous monitoring")
+	}
+
+	if runtime.watchdog.IsCancelled() {
+		t.Error("Expected monitoring not cancelled initially")
+	}
+
+	t.Log("Watchdog integration verified: runtime has watchdog with cycle detection, progress tracking, and continuous monitoring")
 }

@@ -762,3 +762,243 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		}
 	})
 }
+
+// TestWatchdogContinuousMonitoring tests the bounded continuous monitoring functionality.
+func TestWatchdogContinuousMonitoring(t *testing.T) {
+	controller := NewController("test-package")
+	adapter := NewOpenCodeAdapter(controller)
+	watchdog := NewWatchdog(controller, adapter)
+
+	// Create a fake command runner for deterministic testing
+	fakeRunner := NewFakeCommandRunner()
+	adapter.SetCommandRunner(fakeRunner)
+
+	testSessionID := "continuous-monitor-session"
+
+	// Test 1: Continuous monitoring with terminal state detection
+	t.Run("TerminalStateDetection", func(t *testing.T) {
+		watchdog.seenEventIDs = make(map[string]bool)
+		watchdog.cycleDetector = NewCycleDetector(100)
+		watchdog.cancelled = false
+
+		// Create session export with completed outcome (terminal state)
+		sessionExport := SessionExport{
+			Info: SessionInfo{
+				ID:      testSessionID,
+				Outcome: "completed", // Terminal state
+			},
+			Messages: []Message{
+				{
+					ID:   "msg-1",
+					Type: "assistant",
+					Time: MessageTime{Created: time.Now().UnixMilli()},
+					Content: json.RawMessage(`{
+						"tools": [
+							{
+								"id": "tool-1",
+								"name": "read",
+								"input": {"path": "file1.go"},
+								"status": "completed",
+								"output": "content"
+							}
+						]
+					}`),
+				},
+			},
+		}
+
+		exportCmd := fmt.Sprintf("opencode session export %s", testSessionID)
+		exportJSON, _ := json.Marshal(sessionExport)
+		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
+
+		// Set very short polling interval for testing
+		watchdog.SetPollInterval(10 * time.Millisecond)
+
+		// Start continuous monitoring in a goroutine
+		done := make(chan error, 1)
+		go func() {
+			done <- watchdog.MonitorSessionContinuous(testSessionID)
+		}()
+
+		// Wait for completion with timeout
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Errorf("Expected no error for terminal state, got: %v", err)
+			}
+		case <-time.After(1 * time.Second):
+			t.Error("Continuous monitoring did not complete within timeout")
+			watchdog.CancelMonitoring()
+		}
+
+		// Verify event was ingested
+		if len(watchdog.cycleDetector.history) == 0 {
+			t.Error("Expected tool event to be recorded in cycle detector")
+		}
+	})
+
+	// Test 2: Cancellation stops monitoring
+	t.Run("CancellationStopsMonitoring", func(t *testing.T) {
+		watchdog.seenEventIDs = make(map[string]bool)
+		watchdog.cycleDetector = NewCycleDetector(100)
+		watchdog.cancelled = false
+
+		// Create session export with non-terminal outcome (active state)
+		sessionExport := SessionExport{
+			Info: SessionInfo{
+				ID:      testSessionID,
+				Outcome: "running", // Non-terminal state
+			},
+			Messages: []Message{},
+		}
+
+		exportCmd := fmt.Sprintf("opencode session export %s", testSessionID)
+		exportJSON, _ := json.Marshal(sessionExport)
+		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
+
+		// Set polling interval for testing
+		watchdog.SetPollInterval(50 * time.Millisecond)
+
+		// Start continuous monitoring in a goroutine
+		done := make(chan error, 1)
+		go func() {
+			done <- watchdog.MonitorSessionContinuous(testSessionID)
+		}()
+
+		// Cancel monitoring after a short delay
+		time.Sleep(25 * time.Millisecond)
+		watchdog.CancelMonitoring()
+
+		// Wait for completion with timeout
+		select {
+		case err := <-done:
+			if err == nil {
+				t.Error("Expected cancellation error, got nil")
+			} else if !strings.Contains(err.Error(), "monitoring cancelled") {
+				t.Errorf("Expected cancellation error, got: %v", err)
+			}
+		case <-time.After(1 * time.Second):
+			t.Error("Continuous monitoring did not complete after cancellation")
+		}
+
+		// Verify monitoring is marked as cancelled
+		if !watchdog.IsCancelled() {
+			t.Error("Expected watchdog to be marked as cancelled")
+		}
+	})
+
+	// Test 3: Loop detection stops continuous monitoring
+	t.Run("LoopDetectionStopsMonitoring", func(t *testing.T) {
+		watchdog.seenEventIDs = make(map[string]bool)
+		watchdog.cycleDetector = NewCycleDetector(100)
+		watchdog.cancelled = false
+
+		// Create session export with repeated identical tool calls (loop condition)
+		sessionExport := SessionExport{
+			Info: SessionInfo{
+				ID:      testSessionID,
+				Outcome: "running", // Non-terminal state
+			},
+			Messages: []Message{
+				{
+					ID:   "msg-1",
+					Type: "assistant",
+					Time: MessageTime{Created: time.Now().UnixMilli()},
+					Content: json.RawMessage(`{
+						"tools": [
+							{
+								"id": "tool-repeat-1",
+								"name": "read",
+								"input": {"path": "same.go"},
+								"status": "completed",
+								"output": "content"
+							},
+							{
+								"id": "tool-repeat-2",
+								"name": "read",
+								"input": {"path": "same.go"},
+								"status": "completed",
+								"output": "content"
+							},
+							{
+								"id": "tool-repeat-3",
+								"name": "read",
+								"input": {"path": "same.go"},
+								"status": "completed",
+								"output": "content"
+							}
+						]
+					}`),
+				},
+			},
+		}
+
+		exportCmd := fmt.Sprintf("opencode session export %s", testSessionID)
+		exportJSON, _ := json.Marshal(sessionExport)
+		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
+
+		// Set polling interval for testing
+		watchdog.SetPollInterval(10 * time.Millisecond)
+
+		// Start continuous monitoring in a goroutine
+		done := make(chan error, 1)
+		go func() {
+			done <- watchdog.MonitorSessionContinuous(testSessionID)
+		}()
+
+		// Wait for completion with timeout
+		select {
+		case err := <-done:
+			if err == nil {
+				t.Error("Expected loop detection error, got nil")
+			} else if !strings.Contains(err.Error(), "exact command cycle") {
+				t.Errorf("Expected exact cycle error, got: %v", err)
+			}
+		case <-time.After(1 * time.Second):
+			t.Error("Continuous monitoring did not complete after loop detection")
+			watchdog.CancelMonitoring()
+		}
+	})
+
+	// Test 4: Polling interval bounds validation
+	t.Run("PollingIntervalBounds", func(t *testing.T) {
+		// Test minimum bound
+		watchdog.SetPollInterval(100 * time.Millisecond) // Below minimum
+		if watchdog.GetPollInterval() != 1*time.Second {
+			t.Errorf("Expected polling interval to be clamped to 1s minimum, got %v", watchdog.GetPollInterval())
+		}
+
+		// Test maximum bound
+		watchdog.SetPollInterval(2 * time.Minute) // Above maximum
+		if watchdog.GetPollInterval() != 60*time.Second {
+			t.Errorf("Expected polling interval to be clamped to 60s maximum, got %v", watchdog.GetPollInterval())
+		}
+
+		// Test valid interval
+		watchdog.SetPollInterval(10 * time.Second)
+		if watchdog.GetPollInterval() != 10*time.Second {
+			t.Errorf("Expected polling interval to be 10s, got %v", watchdog.GetPollInterval())
+		}
+
+		// Test that SetPollIntervalForTesting bypasses bounds
+		watchdog.SetPollIntervalForTesting(50 * time.Millisecond)
+		if watchdog.GetPollInterval() != 50*time.Millisecond {
+			t.Errorf("Expected testing interval to be 50ms, got %v", watchdog.GetPollInterval())
+		}
+	})
+
+	// Test 5: Already cancelled monitoring returns error immediately
+	t.Run("AlreadyCancelledMonitoring", func(t *testing.T) {
+		watchdog.cancelled = true
+
+		err := watchdog.MonitorSessionContinuous(testSessionID)
+		if err == nil {
+			t.Error("Expected cancellation error for already cancelled monitoring")
+		} else if !strings.Contains(err.Error(), "monitoring cancelled") {
+			t.Errorf("Expected cancellation error, got: %v", err)
+		}
+
+		// Reset for other tests
+		watchdog.cancelled = false
+	})
+}

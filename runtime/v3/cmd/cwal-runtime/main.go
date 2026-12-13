@@ -349,8 +349,26 @@ func (r *Runtime) executeMicrotask() error {
 
 	// Monitor session for loops and no-progress conditions using watchdog
 	log.Printf("Monitoring session %s for loop detection and progress tracking", sessionID)
-	if err := r.watchdog.MonitorSession(sessionID); err != nil {
-		return fmt.Errorf("watchdog monitoring failed for session %s: %w", sessionID, err)
+	
+	// Set bounded polling interval for continuous monitoring
+	r.watchdog.SetPollInterval(5 * time.Second) // 5 second polling interval
+	
+	// Start continuous monitoring in a goroutine
+	monitoringComplete := make(chan error, 1)
+	go func() {
+		monitoringComplete <- r.watchdog.MonitorSessionContinuous(sessionID)
+	}()
+	
+	// Wait for monitoring to complete or timeout after 5 minutes (bounded)
+	select {
+	case err := <-monitoringComplete:
+		if err != nil {
+			return fmt.Errorf("watchdog monitoring failed for session %s: %w", sessionID, err)
+		}
+	case <-time.After(5 * time.Minute):
+		// Timeout - cancel monitoring and return error
+		r.watchdog.CancelMonitoring()
+		return fmt.Errorf("watchdog monitoring timeout for session %s after 5 minutes", sessionID)
 	}
 
 	log.Printf("Microtask execution completed with session %s", sessionID)

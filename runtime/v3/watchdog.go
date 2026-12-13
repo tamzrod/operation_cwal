@@ -15,6 +15,8 @@ type Watchdog struct {
 	noProgressDet  *NoProgressDetector
 	interrupter    *Interrupter
 	seenEventIDs   map[string]bool // Deduplication by stable event ID
+	pollInterval   time.Duration   // Bounded polling interval for continuous monitoring
+	cancelled      bool            // Cancellation flag for monitoring loop
 }
 
 // CommandRecord represents a recorded command for cycle detection.
@@ -53,6 +55,8 @@ func NewWatchdog(controller *Controller, adapter *OpenCodeAdapter) *Watchdog {
 		noProgressDet: NewNoProgressDetector(30 * time.Second), // 30 second threshold
 		interrupter:   NewInterrupter(adapter),
 		seenEventIDs:  make(map[string]bool),
+		pollInterval:  5 * time.Second, // Default bounded polling interval
+		cancelled:     false,
 	}
 }
 
@@ -207,6 +211,11 @@ func (i *Interrupter) InterruptSession(sessionID string) error {
 
 // MonitorSession monitors a session for loops and no-progress conditions.
 func (w *Watchdog) MonitorSession(sessionID string) error {
+	// Check if monitoring has been cancelled
+	if w.cancelled {
+		return fmt.Errorf("monitoring cancelled for session %s", sessionID)
+	}
+
 	// Get session export for monitoring
 	export, err := w.adapter.ExportSession(sessionID)
 	if err != nil {
@@ -243,6 +252,75 @@ func (w *Watchdog) MonitorSession(sessionID string) error {
 	// If we get here, no issues detected
 	w.noProgressDet.RecordProgress()
 	return nil
+}
+
+// MonitorSessionContinuous performs bounded continuous monitoring of a session.
+// It polls at the configured interval until cancellation, terminal state, or error.
+func (w *Watchdog) MonitorSessionContinuous(sessionID string) error {
+	// Check if monitoring has been cancelled
+	if w.cancelled {
+		return fmt.Errorf("monitoring cancelled for session %s", sessionID)
+	}
+
+	for {
+		// Check cancellation before each poll
+		if w.cancelled {
+			return fmt.Errorf("monitoring cancelled for session %s", sessionID)
+		}
+
+		// Perform single monitoring check
+		err := w.MonitorSession(sessionID)
+		if err != nil {
+			// Check if this is a terminal condition (loop detected, no progress, etc.)
+			// Terminal conditions should stop monitoring and return the error
+			return err
+		}
+
+		// Check if session has reached terminal state
+		export, exportErr := w.adapter.ExportSession(sessionID)
+		if exportErr != nil {
+			return fmt.Errorf("failed to check session state: %w", exportErr)
+		}
+
+		// Terminal states: completed, interrupted, or error
+		if export.Info.Outcome == "completed" || export.Info.Outcome == "interrupted" || export.Info.Outcome == "error" {
+			return nil // Session reached terminal state, monitoring complete
+		}
+
+		// Wait for the next polling interval
+		time.Sleep(w.pollInterval)
+	}
+}
+
+// CancelMonitoring cancels continuous monitoring.
+func (w *Watchdog) CancelMonitoring() {
+	w.cancelled = true
+}
+
+// SetPollInterval sets the bounded polling interval for continuous monitoring.
+func (w *Watchdog) SetPollInterval(interval time.Duration) {
+	if interval < time.Second {
+		interval = 1 * time.Second // Minimum 1 second
+	}
+	if interval > 60*time.Second {
+		interval = 60 * time.Second // Maximum 60 seconds
+	}
+	w.pollInterval = interval
+}
+
+// GetPollInterval returns the current polling interval.
+func (w *Watchdog) GetPollInterval() time.Duration {
+	return w.pollInterval
+}
+
+// IsCancelled returns whether monitoring has been cancelled.
+func (w *Watchdog) IsCancelled() bool {
+	return w.cancelled
+}
+
+// SetPollIntervalForTesting sets the polling interval without bounds checking for testing purposes.
+func (w *Watchdog) SetPollIntervalForTesting(interval time.Duration) {
+	w.pollInterval = interval
 }
 
 // ingestEvents extracts completed tool events from messages and feeds new events into the cycle detector.

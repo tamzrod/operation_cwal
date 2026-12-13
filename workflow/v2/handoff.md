@@ -7,7 +7,7 @@ Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6
 Status: CP45_COMPLETE
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
-CP45 baseline: (pending commit)
+CP45 baseline: 5e81ea6 (CP45 corrections published)
 Owner authorized external progress review and rearm. CP43 prior handoff preserved in Git.
 
 ## CP45 external source review corrections — COMPLETE

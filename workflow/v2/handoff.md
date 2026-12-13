@@ -7,7 +7,7 @@ Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6
 Status: CP47_COMPLETE
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
-CP47 baseline: pending publication
+CP47 baseline: 2c05d75 (CP47 detection-to-interrupt wiring published)
 Owner authorized external progress review and rearm. CP46 prior handoff preserved in Git.
 
 ## CP47 detection-to-interrupt wiring — COMPLETE

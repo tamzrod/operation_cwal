@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 65
+Checkpoint: 66
 Date: 2026-12-13
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-TERMINAL-OUTCOME-SCHEMA
+CURRENT: V3-P001-R6-WATCHDOG-NO-PROGRESS-ACTIVITY
 Status: COMPLETE
-Baseline: c396813 (CP64)
+Baseline: cc13f42 (CP65)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP66 watchdog no-progress activity reset complete. Fixed defect where `MonitorSession` reset the no-progress clock after every successful poll, so 5s continuous monitoring never exceeded the 30s threshold. Progress is now recorded only for newly ingested completed tool events or an advancing session-activity fingerprint (message count, latest message timing, session updated/idle). Also moved event seen-marking after the completeness check so an incomplete tool is ingested once when it completes. Four deterministic regression tests fail pre-fix and pass post-fix, including continuous-monitoring no-progress before the context deadline. Focused race suite 1.580s; full suite 8.637s + 1.014s. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP65 terminal outcome schema alignment complete. Fixed defect where runtime tested legacy `completed`/`error` outcome literals that the pinned OpenCode v2.2.5 schema never produces (`succeeded | failed | interrupted`, absent until terminal). Added canonical `IsTerminalSessionOutcome` classifier in `runtime/v3/session_outcome.go` and applied it at completed-request telemetry, quiescence and continuous-monitoring enforcement points. Successful sessions are now accepted; legacy/absent values fail closed and keep polling. Test coverage: classifier table, quiescence schema cases, terminal-outcome monitoring cases and legacy-not-terminal regression. All tests pass with race detection (1.043s focused, 5.725s + 1.013s full suite). Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 

@@ -19,6 +19,11 @@ type Watchdog struct {
 	seenEventIDs  map[string]bool // Deduplication by stable event ID
 	pollInterval  time.Duration   // Bounded polling interval for continuous monitoring
 
+	// lastActivityFingerprint is the observable session-activity summary from
+	// the previous poll. Progress is recorded only when it advances, so an
+	// unchanged session can actually reach the no-progress threshold.
+	lastActivityFingerprint string
+
 	// Monitoring lifecycle state. All fields below are guarded by mu and are
 	// the authoritative source of cancellation reporting.
 	mu          sync.Mutex
@@ -233,7 +238,20 @@ func (w *Watchdog) MonitorSession(ctx context.Context, sessionID string) error {
 	}
 
 	// Extract completed tool events and feed new events into cycle detector
-	w.ingestEvents(export.Messages)
+	newEvents := w.ingestEvents(export.Messages)
+
+	// Record progress only on observable activity. Absence of a detected cycle
+	// is not progress; resetting unconditionally here made the no-progress
+	// threshold unreachable in continuous monitoring. The first observation
+	// establishes a baseline and is not itself treated as continued progress.
+	fingerprint := sessionActivityFingerprint(export)
+	if newEvents > 0 {
+		w.noProgressDet.RecordProgress()
+	}
+	if w.lastActivityFingerprint != "" && fingerprint != w.lastActivityFingerprint {
+		w.noProgressDet.RecordProgress()
+	}
+	w.lastActivityFingerprint = fingerprint
 
 	// Check for no-progress condition
 	if w.noProgressDet.CheckNoProgress() {
@@ -275,7 +293,6 @@ func (w *Watchdog) MonitorSession(ctx context.Context, sessionID string) error {
 	}
 
 	// If we get here, no issues detected
-	w.noProgressDet.RecordProgress()
 	return nil
 }
 
@@ -410,8 +427,12 @@ func (w *Watchdog) SetPollIntervalForTesting(interval time.Duration) {
 	w.pollInterval = interval
 }
 
-// ingestEvents extracts completed tool events from messages and feeds new events into the cycle detector.
-func (w *Watchdog) ingestEvents(messages []Message) {
+// ingestEvents extracts completed tool events from messages and feeds new events
+// into the cycle detector. It returns the number of newly ingested completed
+// events. Incomplete tools are not marked as seen, so an event that completes
+// in a later export is still ingested exactly once.
+func (w *Watchdog) ingestEvents(messages []Message) int {
+	ingested := 0
 	for _, msg := range messages {
 		// Only process assistant messages with content
 		if msg.Type != "assistant" || len(msg.Content) == 0 {
@@ -451,7 +472,6 @@ func (w *Watchdog) ingestEvents(messages []Message) {
 			if w.seenEventIDs[eventID] {
 				continue // Already processed this event
 			}
-			w.seenEventIDs[eventID] = true
 
 			// Extract tool information for cycle detection
 			toolName, ok := toolMap["name"].(string)
@@ -464,8 +484,11 @@ func (w *Watchdog) ingestEvents(messages []Message) {
 			hasOutput := toolMap["output"] != nil
 
 			if !hasStatus && !hasOutput {
-				continue // Skip incomplete tools
+				continue // Skip incomplete tools; ingest once complete
 			}
+
+			// Mark seen only after completeness is confirmed.
+			w.seenEventIDs[eventID] = true
 
 			// Extract input parameters
 			input, ok := toolMap["input"].(map[string]interface{})
@@ -487,8 +510,27 @@ func (w *Watchdog) ingestEvents(messages []Message) {
 
 			// Feed into cycle detector
 			w.cycleDetector.RecordCommand(record)
+			ingested++
 		}
 	}
+	return ingested
+}
+
+// sessionActivityFingerprint summarizes observable session activity so progress
+// is recorded for advancing messages or session timing, not for mere polling.
+func sessionActivityFingerprint(export *SessionExport) string {
+	var latestMessageTime int64
+	if n := len(export.Messages); n > 0 {
+		last := export.Messages[n-1]
+		latestMessageTime = last.Time.Created
+		if last.Time.Streamed > latestMessageTime {
+			latestMessageTime = last.Time.Streamed
+		}
+		if last.Time.Completed > latestMessageTime {
+			latestMessageTime = last.Time.Completed
+		}
+	}
+	return fmt.Sprintf("%d:%d:%d:%d", len(export.Messages), latestMessageTime, export.Info.Time.Updated, export.Info.Time.Idle)
 }
 
 // isReadOnlyTool determines if a tool invocation is read-only based on its name and input.

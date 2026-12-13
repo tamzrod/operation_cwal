@@ -95,6 +95,7 @@ func TestTypedLoopDetectionErrors(t *testing.T) {
 		watchdog.seenEventIDs = make(map[string]bool)
 		watchdog.cycleDetector = NewCycleDetector(100)
 		watchdog.noProgressDet = NewNoProgressDetector(1 * time.Millisecond) // Very short threshold
+		watchdog.lastActivityFingerprint = ""                                // Establish a fresh activity baseline
 
 		sessionExport := SessionExport{
 			Info: SessionInfo{

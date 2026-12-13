@@ -5,12 +5,43 @@ Date: 2026-12-13
 
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6
-Status: CP53_EVIDENCE_PUBLISHED
+Status: CP53B_BLOCKED_CALIBRATION
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 CP52 baseline: 5df92e8 (CP52 fail-closed context budget correction published)
-Owner authorized CP53 recovery evidence checkpoint. CP52 prior handoff preserved in Git.
+CP53 baseline: e074df5 (CP53A evidence and failure accounting published; CP53A external review PASS)
+Owner authorized CP53B as a bounded telemetry calibration task only. CP53 prior handoff preserved in Git.
 
-## CP53 evidence checkpoint — COMPLETE (documentation only)
+## CP53B — bounded token accounting calibration — BLOCKED at diagnostic bound
+
+**Authorization:** CP53A external review PASS. CP53B limited to determining the token accounting semantics of the installed OpenCode and BigMoe provider integration, with a maximum of five diagnostic tool calls after mandatory initialization; no SQLite schema rediscovery, no historical session-message enumeration, no repeated equivalent queries, no runtime implementation, no model trials, no architecture or roadmap changes.
+
+### Execution accounting
+
+- Diagnostic tool calls: **5 of 5** used, all distinct; no SQLite query; no historical session enumeration; no repository mutation during diagnosis.
+- Budget was consumed locating the compiled installation and provider integration before the decisive mapping could be extracted.
+
+### Verified implementation evidence
+
+- **Provider integration (installed config):** `providers.bigmoe.package = @opencode/ai/providers/openai-compatible`; `baseURL = http://10.8.0.3:8765/v1`; models `bigmoe`, `bigmoe-compact` with `limit.context = 200704`; default model `bigmoe/bigmoe`.
+- **Installed version:** OpenCode **v2.2.5**, a 252 MB Bun-compiled binary at `~/.local/lib/node_modules/@opencode/cli/bin/opencode.exe`, with **no shipped JS sources**.
+- **Bundled normalization (authoritative, v2.2.5):** `inputTokens.total` is inclusive; `noCache = total - cacheRead`; `cacheRead` is separate; `cacheWrite` exists but is `undefined` on the observed Responses-style path (`input_tokens_details.cached_tokens`). This establishes the SDK-layer convention only.
+
+### Not verified — decisive gap
+
+- The OpenCode message-construction assignment that persists `tokens.input` / `tokens.cache.read` / `tokens.cache.write` was **not captured**.
+- The `openai-compatible` Chat Completions conversion used by BigMoe (`prompt_tokens`, `prompt_tokens_details.cached_tokens`) was **not captured**.
+
+Therefore `tokens.input` exclusion of cached input, `cache.read`/`cache.write` disjointness from `input`, `49649` occupancy, and telemetry freshness all remain **fail-closed UNKNOWN**. The sample `input=15`, `cache.read=49634` is consistent with an exclusive `input`, but consistency is not verification.
+
+### Completed-request vs live/pre-request occupancy
+
+The counters are emitted in the provider `finish` event with final usage and persisted per assistant message: they are **completed-request telemetry**. They do not establish live in-flight occupancy or the prompt occupancy of the next request. R4 continues to reject unverified occupancy.
+
+### Blocker for follow-up authorization
+
+Two bounded extraction targets, either from the installed v2.2.5 binary or upstream source at tag v2.2.5: **(a)** the persisted message `tokens` assignment; **(b)** the `openai-compatible` usage conversion. Full detail in `workflow/v2/checkpoints/CP53B.md`.
+
+## CP53A evidence checkpoint — COMPLETE (published at e074df5)
 
 Recorded the owner-provided SQLite telemetry evidence and preserved both interrupted CP53 attempts. No runtime implementation, new prompt-occupancy telemetry discovery, model trials, historical Git investigation, or roadmap changes.
 
@@ -32,8 +63,8 @@ Recorded the owner-provided SQLite telemetry evidence and preserved both interru
 
 ### Decomposition at threshold
 
-- **CP53A** evidence and failure-accounting record — **COMPLETE** (this checkpoint).
-- **CP53B** provider token accounting semantics and telemetry freshness verification — **DEFERRED/BLOCKED** pending external review or owner-provided accounting semantics. No discovery retry authorized.
+- **CP53A** evidence and failure-accounting record — **COMPLETE** (published at e074df5; external review PASS).
+- **CP53B** accounting-semantics calibration — **EXECUTED under owner authorization, BLOCKED at the five-diagnostic-call bound** with a precise blocker published at `workflow/v2/checkpoints/CP53B.md`.
 - R6 parent remains not accepted; no trial approval.
 
 ### Scope boundaries maintained
@@ -46,6 +77,6 @@ Recorded the owner-provided SQLite telemetry evidence and preserved both interru
 
 ## Next exact action
 
-External review of the CP53 evidence checkpoint. Do not certify 49649 as prompt occupancy and do not proceed to CP53B or runtime implementation until review approval and verified accounting semantics. Read only the R6 task record and CP53 evidence. Resume with `operation cwal` alone for the next authorized bounded action.
+External review of the CP53B calibration evidence and blocker. Do not certify `tokens.input` semantics, cache disjointness, or `49649` as prompt occupancy. If the blocker is accepted, authorize one bounded follow-up slice (≤3 diagnostic calls) targeting the persisted `tokens` assignment and the `openai-compatible` usage conversion, or supply upstream OpenCode source at v2.2.5. No R6 trial approval until accounting semantics are verified. Read only the R6 task record and CP53B evidence. Resume with `operation cwal` alone for the next authorized bounded action.
 
 Preserve 20K target, one writer, owner-managed session lifecycle, V2 ICC, frozen research acceptance, and independent review gate. No live trial, live interrupt, child launch, permission escalation, main/PR/merge/force operations. No changes to the roadmap.

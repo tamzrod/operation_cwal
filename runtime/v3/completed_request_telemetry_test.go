@@ -399,3 +399,56 @@ func TestCompletedRequestTelemetryRejectsInvalidMaxAge(t *testing.T) {
 		t.Errorf("expected max age error, got: %v", err)
 	}
 }
+
+func TestCompletedRequestTelemetryRejectsOccupancyOverflow(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_overflow"
+
+	// Use values that will definitely overflow when added.
+	// On 64-bit systems, MaxInt is 9223372036854775807.
+	// We use MaxInt-1 for input and cache.read, which will overflow when summed.
+	const maxInt = int(^uint(0) >> 1)
+	inputTokens := maxInt - 1
+	cacheReadTokens := maxInt - 1
+	cacheWriteTokens := 0 // Even with 0, the first addition overflows
+
+	export := fmt.Sprintf(
+		`{"info":{"id":%q},"messages":[{"id":"msg_overflow","type":"assistant","time":{"completed":%d},"tokens":{"input":%d,"output":0,"cache":{"read":%d,"write":%d}}}]}`,
+		sessionID, now.UnixMilli(), inputTokens, cacheReadTokens, cacheWriteTokens,
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	_, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err == nil {
+		t.Fatal("expected error for integer overflow in occupancy computation")
+	}
+	if !strings.Contains(err.Error(), "integer overflow") {
+		t.Errorf("expected integer overflow error, got: %v", err)
+	}
+}
+
+func TestCompletedRequestTelemetryAllowsLargeButValidOccupancy(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	sessionID := "ses_large_valid"
+
+	// Use large but non-overflowing values.
+	inputTokens := 1_000_000_000
+	cacheReadTokens := 1_000_000_000
+	cacheWriteTokens := 1_000_000_000
+
+	export := fmt.Sprintf(
+		`{"info":{"id":%q},"messages":[{"id":"msg_large","type":"assistant","time":{"completed":%d},"tokens":{"input":%d,"output":0,"cache":{"read":%d,"write":%d}}}]}`,
+		sessionID, now.UnixMilli(), inputTokens, cacheReadTokens, cacheWriteTokens,
+	)
+
+	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
+	telemetry, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
+	if err != nil {
+		t.Fatalf("unexpected error for large but valid occupancy: %v", err)
+	}
+
+	expectedOccupancy := inputTokens + cacheReadTokens + cacheWriteTokens
+	if telemetry.PromptOccupancy != expectedOccupancy {
+		t.Errorf("expected occupancy %d, got %d", expectedOccupancy, telemetry.PromptOccupancy)
+	}
+}

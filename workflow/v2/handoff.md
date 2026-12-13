@@ -1,17 +1,19 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 60
+Checkpoint: 61
 Date: 2026-12-13
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-IDENTITY-REGRESSION
+CURRENT: V3-P001-R6-OCCUPANCY-OVERFLOW
 Status: COMPLETE
-Baseline: 46eb3d3 (CP59)
+Baseline: 374131e (CP60)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP61 occupancy overflow protection complete. Added integer overflow detection before computing PromptOccupancy in GetCompletedRequestTelemetryAt. Uses maxInt constant to check if InputTokens + CacheReadTokens would overflow, then checks if the sum plus CacheWriteTokens would overflow. Returns explicit INVALID error on overflow. Test coverage: MaxInt-1 boundary values prove overflow detection; large but valid values (1 billion each) accepted correctly. 15 focused tests pass with race detection (1.011s), full suite passes (8.942s). Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP60 identity regression follow-up complete. Empty requested session ID now rejected before export with exact error; test proves no export attempted using fake runner with no registered commands. 13 focused tests pass with race detection (1.018s), full suite passes (11.691s). Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP59 owner clarification: autonomous execution covers the approved runtime-first roadmap, not just one prewritten microtask. Supersedes CP57/CP58 slice-only and missing-review-text stopping restrictions. Under PLAN/EXECUTE, the implementer is authorized to analyze remaining in-scope defects, progressively elaborate, size, promote and execute successive independently testable microtasks, run deterministic tests, publish coherent non-force checkpoints on v3-preparation, and continue without routine owner review. Missing full Codex MT02–MT07 text does not prohibit independently deriving bounded corrective tasks from current source and roadmap; do not claim such tasks reproduce unseen review. Preserve independent role/readiness gates, frozen criteria, no live trials/child launches/live controls/unrelated sessions/permission escalation/main/PR/merge/force. Existing 20K target, 16K warning, single writer, supervised bounds, owner-managed fresh context and maximum split depth remain. Stop only genuine blocker, authority/independent gate, resource limit or completion; checkpoint and resume fresh when needed.
 
 ## Next exact action
-Autonomously analyze remaining CP56 telemetry/runtime defects against roadmap and promote next small independently useful corrective unit via PLAN.md. Prioritize telemetry validity (absent vs zero, integer overflow, completion validity, session attribution), schema compatibility, delayed feedback integration and fail-closed live occupancy tests as evidence warrants. Do not wait for missing MT02–MT07 text or routine approval; use own task IDs and evidence, never assert unseen review. Preserve independent readiness gates.
-Read bounded task workflow/v2/tasks/V3-P001-R6-IDENTITY-REGRESSION.md. Do not read full historical task unless necessary. One task at a time, autonomous progressive planning across authorized scope. Resume with operation cwal alone.
+Autonomously analyze remaining CP56 telemetry/runtime defects against roadmap and promote next small independently useful corrective unit via PLAN.md. Prioritize remaining telemetry validity checks, schema compatibility, delayed feedback integration and fail-closed live occupancy tests as evidence warrants. Do not wait for missing MT02–MT07 text or routine approval; use own task IDs and evidence, never assert unseen review. Preserve independent readiness gates.
+Read bounded task workflow/v2/tasks/V3-P001-R6-OCCUPANCY-OVERFLOW.md. Do not read full historical task unless necessary. One task at a time, autonomous progressive planning across authorized scope. Resume with operation cwal alone.

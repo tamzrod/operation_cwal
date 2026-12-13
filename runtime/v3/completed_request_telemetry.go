@@ -162,6 +162,17 @@ func (a *OpenCodeAdapter) GetCompletedRequestTelemetryAt(
 	telemetry.InputTokens = *latest.Tokens.Input
 	telemetry.CacheReadTokens = *latest.Tokens.Cache.Read
 	telemetry.CacheWriteTokens = *latest.Tokens.Cache.Write
+
+	// Check for integer overflow before computing prompt occupancy.
+	// Use math.MaxInt to detect overflow in the addition operations.
+	const maxInt = int(^uint(0) >> 1) // Maximum value of int type
+	if telemetry.InputTokens > maxInt-telemetry.CacheReadTokens {
+		return nil, fmt.Errorf("INVALID completed-request telemetry for session %s message %s: integer overflow computing input + cache.read", attributedSessionID, latest.ID)
+	}
+	if telemetry.InputTokens+telemetry.CacheReadTokens > maxInt-telemetry.CacheWriteTokens {
+		return nil, fmt.Errorf("INVALID completed-request telemetry for session %s message %s: integer overflow computing (input + cache.read) + cache.write", attributedSessionID, latest.ID)
+	}
+
 	telemetry.PromptOccupancy = telemetry.InputTokens + telemetry.CacheReadTokens + telemetry.CacheWriteTokens
 	telemetry.CompletedAt = completedAt
 	telemetry.Age = age

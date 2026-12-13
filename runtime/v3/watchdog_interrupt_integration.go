@@ -3,7 +3,6 @@ package v3
 import (
 	"context"
 	"fmt"
-	"strings"
 )
 
 // InterruptOnLoopDetection connects confirmed loop detection to the existing managed-session Interrupter.
@@ -31,55 +30,56 @@ func (w *Watchdog) InterruptOnLoopDetection(ctx context.Context, sessionID strin
 }
 
 // isLoopDetectionError determines if an error represents a confirmed loop detection condition.
-// This distinguishes loop conditions from cancellation, deadline, or other monitoring errors.
+// This uses typed error checking rather than string-based pattern matching.
 func isLoopDetectionError(err error) bool {
-	if err == nil {
-		return false
-	}
-
-	errStr := err.Error()
-	
-	// Check for specific loop detection patterns
-	loopPatterns := []string{
-		"exact command cycle",
-		"10-command cycle", 
-		"normalized read-only repetition",
-		"no progress for",
-	}
-
-	for _, pattern := range loopPatterns {
-		if strings.Contains(errStr, pattern) {
-			return true
-		}
-	}
-
-	return false
+	return IsLoopDetectionError(err)
 }
 
 // MonitorSessionWithInterruption performs continuous monitoring and automatically interrupts
 // the session when a confirmed loop is detected. This integrates the detection-to-interrupt wiring
-// that was previously deferred.
-func (w *Watchdog) MonitorSessionWithInterruption(ctx context.Context, sessionID string) error {
+// that was previously deferred. Returns a MicrotaskResult with explicit outcome representation.
+func (w *Watchdog) MonitorSessionWithInterruption(ctx context.Context, sessionID string) (*MicrotaskResult, error) {
 	// Perform continuous monitoring
 	err := w.MonitorSessionContinuous(ctx, sessionID)
 	if err == nil {
-		return nil // No issues detected or terminal state reached
+		// No issues detected or terminal state reached - successful completion
+		return &MicrotaskResult{
+			Outcome:   OutcomeCompleted,
+			SessionID: sessionID,
+			Error:     nil,
+			Details:   "monitoring completed without loop detection",
+		}, nil
 	}
 
 	// Check if this is a loop detection that should trigger interruption
-	if isLoopDetectionError(err) {
+	if IsLoopDetectionError(err) {
 		// Attempt to interrupt the session using the managed-session interrupter
 		interruptErr := w.InterruptOnLoopDetection(ctx, sessionID, err)
 		if interruptErr != nil {
 			// Return a combined error showing both the detection and interruption failure
-			return fmt.Errorf("loop detected for session %s (%v) but interruption failed: %w", 
+			return &MicrotaskResult{
+				Outcome:   OutcomeInterrupted,
+				SessionID: sessionID,
+				Error:     fmt.Errorf("loop detected for session %s (%v) but interruption failed: %w", sessionID, err, interruptErr),
+				Details:   "interruption failed after loop detection",
+			}, fmt.Errorf("loop detected for session %s (%v) but interruption failed: %w", 
 				sessionID, err, interruptErr)
 		}
 		
-		// Interruption succeeded - return success to indicate the loop was handled
-		return nil
+		// Interruption succeeded - return INTERRUPTED outcome (not successful completion)
+		return &MicrotaskResult{
+			Outcome:   OutcomeInterrupted,
+			SessionID: sessionID,
+			Error:     nil,
+			Details:   fmt.Sprintf("loop detected and session successfully interrupted: %v", err),
+		}, nil
 	}
 
 	// For non-loop errors (cancellation, deadline, etc.), return the original error
-	return err
+	return &MicrotaskResult{
+		Outcome:   OutcomeInterrupted,
+		SessionID: sessionID,
+		Error:     err,
+		Details:   "monitoring failed with non-loop error",
+	}, err
 }

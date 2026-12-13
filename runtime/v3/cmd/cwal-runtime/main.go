@@ -351,7 +351,7 @@ func (r *Runtime) executeMicrotask() error {
 		return fmt.Errorf("context budget exceeded or unknown for session %s", sessionID)
 	}
 
-	// Monitor session for loops and no-progress conditions using watchdog
+	// Monitor session for loops and no-progress conditions using watchdog with interruption integration
 	log.Printf("Monitoring session %s for loop detection and progress tracking", sessionID)
 	
 	// Set bounded polling interval for continuous monitoring
@@ -368,17 +368,38 @@ func (r *Runtime) executeMicrotask() error {
 	r.watchdog.SetCancelFunc(monitorCancel, monitorCtx, monitorDone)
 	
 	// Start continuous monitoring in a goroutine with context
-	monitoringComplete := make(chan error, 1)
+	monitoringComplete := make(chan *v3.MicrotaskResult, 1)
 	go func() {
 		defer close(monitorDone)
-		monitoringComplete <- r.watchdog.MonitorSessionContinuous(monitorCtx, sessionID)
+		result, err := r.watchdog.MonitorSessionWithInterruption(monitorCtx, sessionID)
+		if err != nil {
+			monitoringComplete <- &v3.MicrotaskResult{
+				Outcome:   v3.OutcomeInterrupted,
+				SessionID: sessionID,
+				Error:     err,
+				Details:   "monitoring failed",
+			}
+			return
+		}
+		monitoringComplete <- result
 	}()
 	
 	// Wait for monitoring to complete or timeout after 5 minutes (bounded)
 	select {
-	case err := <-monitoringComplete:
-		if err != nil {
-			return fmt.Errorf("watchdog monitoring failed for session %s: %w", sessionID, err)
+	case result := <-monitoringComplete:
+		if result.Error != nil {
+			return fmt.Errorf("watchdog monitoring failed for session %s: %w", sessionID, result.Error)
+		}
+		
+		// Check outcome - interrupted microtasks cannot proceed to verification
+		if result.IsInterrupted() {
+			log.Printf("Microtask interrupted for session %s: %s", sessionID, result.Details)
+			return fmt.Errorf("microtask interrupted due to loop detection: %s", result.Details)
+		}
+		
+		// Only successful completion allows proceeding to verification
+		if !result.IsSuccessful() {
+			return fmt.Errorf("microtask outcome unknown for session %s", sessionID)
 		}
 	case <-monitorCtx.Done():
 		// Timeout - cancel monitoring and wait for it to exit

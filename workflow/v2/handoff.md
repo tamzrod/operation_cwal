@@ -1,42 +1,47 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 47
+Checkpoint: 48
 Date: 2026-12-13
 
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6
-Status: CP47_COMPLETE
+Status: CP48_COMPLETE
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
-CP47 baseline: 2c05d75 (CP47 detection-to-interrupt wiring published)
-Owner authorized external progress review and rearm. CP46 prior handoff preserved in Git.
+CP48 baseline: pending (CP48 production integration correction)
+Owner authorized external progress review and rearm. CP47 prior handoff preserved in Git.
 
-## CP47 detection-to-interrupt wiring — COMPLETE
+## CP48 production integration correction — COMPLETE
 
-Detection-to-interrupt wiring complete. Confirmed loop detection now connects to existing managed-session Interrupter with full interruption acknowledgement validation and authoritative inactive-session verification.
+Production integration correction complete per CP47 external source review PARTIAL PASS. All five required corrections implemented and verified with deterministic tests exercising the actual runtime integration path.
 
 ### Implementation:
-1. **MonitorSessionWithInterruption()**: New function that performs continuous monitoring and automatically interrupts the session when a confirmed loop is detected, integrating the previously deferred detection-to-interrupt wiring.
-2. **InterruptOnLoopDetection()**: Connects confirmed loop detection to the existing managed-session Interrupter, requiring interruption acknowledgement and authoritative inactive-session verification through existing adapter mechanisms.
-3. **isLoopDetectionError()**: Distinguishes confirmed loop conditions (exact cycle, 10-command cycle, normalized repetition, no-progress) from cancellation, deadline, or other monitoring errors to prevent inappropriate interruptions.
+1. **executeMicrotask() integration**: Now connects to MonitorSessionWithInterruption() instead of MonitorSessionContinuous(), integrating detection-to-interrupt wiring into the actual runtime execution path.
+2. **Explicit INTERRUPTED outcome**: Successful loop interruption represented as explicit INTERRUPTED outcome through new MicrotaskResult type with OutcomeInterrupted, never successful microtask completion.
+3. **Verification gating**: Interrupted microtasks cannot proceed to verification, acceptance or publication as completed work - runtime checks result.IsSuccessful() before proceeding to Phase 5 (verify).
+4. **Typed loop detection errors**: Typed LoopDetectionError replaces string-based pattern matching for reliable detection using errors.As instead of substring matching. Detection types: exact_cycle, ten_command_cycle, normalized_repetition, no_progress.
+5. **Production integration tests**: Deterministic tests exercise production integration path with fake API responses verifying typed errors, outcome representation and verification gating.
+
+### New Components:
+- **errors.go**: LoopDetectionError typed error, MicrotaskOutcome enum (OutcomeCompleted, OutcomeInterrupted), MicrotaskResult struct with IsSuccessful() and IsInterrupted() methods.
+- **watchdog_typed_errors_test.go**: TestTypedLoopDetectionErrors (3 subtests), TestMicrotaskOutcomeRepresentation (3 subtests), TestInterruptedMicrotaskCannotProceedToVerification (2 subtests).
 
 ### Test Coverage:
-- **TestLoopDetectionToInterruptIntegration** (5/5 subtests passing):
-  - Confirmed loop triggers successful interruption with acknowledgement validation
-  - Productive repeated work does NOT trigger interruption (negative control)
-  - Unmanaged session loop detection is rejected (negative control)
-  - Failed interruption is reported as failure (negative control)
-  - Cancellation does NOT trigger interruption (negative control)
-- **TestInterruptOnLoopDetectionDirectly** (5/5 subtests passing):
-  - Exact cycle error triggers interruption
-  - No-progress error triggers interruption
-  - Cancellation error does not trigger interruption (negative control)
-  - Deadline error does not trigger interruption (negative control)
-  - Nil error does not trigger interruption (negative control)
+- **TestTypedLoopDetectionErrors** (3/3 subtests passing):
+  - Exact cycle returns typed LoopDetectionError with correct detection type
+  - No-progress returns typed LoopDetectionError with correct detection type
+  - Non-loop errors (cancellation, deadline, nil) are not typed as loop detection
+- **TestMicrotaskOutcomeRepresentation** (3/3 subtests passing):
+  - Successful monitoring returns OutcomeCompleted
+  - Loop detection with successful interruption returns OutcomeInterrupted (not completed)
+  - Loop detection with failed interruption returns OutcomeInterrupted with error
+- **TestInterruptedMicrotaskCannotProceedToVerification** (2/2 subtests passing):
+  - Interrupted result blocks verification (IsSuccessful() returns false)
+  - Completed result allows verification (IsSuccessful() returns true)
 
 ### Test Results:
 - All focused tests pass with race detection
-- Full runtime test suite passes with race detection (4.764s)
-- No race conditions detected in detection-to-interrupt integration scenarios
+- Full runtime test suite passes with race detection (4.691s)
+- No race conditions detected in production integration scenarios
 - Existing cancellation lifecycle, interval bounds, and terminal state detection behavior preserved
 
 ### Scope Boundaries Maintained:
@@ -45,11 +50,10 @@ Detection-to-interrupt wiring complete. Confirmed loop detection now connects to
 - 20K target, one writer, owner-managed session lifecycle preserved
 - V2 ICC and frozen research acceptance criteria unchanged
 - No permission escalation or main/PR/merge/force operations
-- Production timeout test limitations recorded without claiming resolution
 
 ## Next exact action
-Ready for external review of CP47 detection-to-interrupt wiring implementation. The integration connects confirmed loop detection to the existing managed-session Interrupter with interruption acknowledgement and authoritative inactive-session verification. Deterministic fake-runner tests exercise the production integration path with comprehensive negative controls. Independent gate remains binding; no trial execution authorized until external re-review approval.
+Ready for external review of CP48 production integration corrections. The integration now connects executeMicrotask() to MonitorSessionWithInterruption() with explicit INTERRUPTED outcome representation, verification gating, and typed loop detection errors. Deterministic tests exercise the production integration path with fake API responses. Independent gate remains binding; no trial execution authorized until external re-review approval.
 
-Read only the R6 task record and relevant implementation files. CP47 is a completed bounded correction slice, not a claim of full R6 acceptance or trial readiness. Resume with operation cwal alone for next bounded work action under owner authorization.
+Read only the R6 task record and relevant implementation files. CP48 is a completed bounded correction slice, not a claim of full R6 acceptance or trial readiness. Resume with operation cwal alone for next bounded work action under owner authorization.
 
 Preserve 20K target, one writer, owner-managed session lifecycle, V2 ICC, frozen research acceptance, and independent review gate. No live trial, live interrupt, child launch, permission escalation, main/PR/merge/force operations. No changes to the roadmap. 

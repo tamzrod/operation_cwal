@@ -87,11 +87,19 @@ func TestLoopDetectionToInterruptIntegration(t *testing.T) {
 		watchdog.SetPollInterval(10 * time.Millisecond)
 
 		// Use the new integration function that connects detection to interruption
-		err := watchdog.MonitorSessionWithInterruption(context.Background(), testSessionID)
+		result, err := watchdog.MonitorSessionWithInterruption(context.Background(), testSessionID)
 
 		// Should succeed because loop was detected and interruption succeeded
 		if err != nil {
 			t.Errorf("Expected successful loop detection and interruption, got: %v", err)
+		}
+
+		// Verify outcome is INTERRUPTED (not successful completion)
+		if result == nil {
+			t.Fatal("Expected non-nil result")
+		}
+		if !result.IsInterrupted() {
+			t.Error("Expected interrupted outcome for loop detection with successful interruption")
 		}
 
 		// Verify that the interrupt command was executed
@@ -254,13 +262,17 @@ func TestLoopDetectionToInterruptIntegration(t *testing.T) {
 		watchdog.SetPollInterval(10 * time.Millisecond)
 
 		// Use the integration function - should detect loop but fail to interrupt unmanaged session
-		err := watchdog.MonitorSessionWithInterruption(context.Background(), unmanagedSessionID)
+		result, err := watchdog.MonitorSessionWithInterruption(context.Background(), unmanagedSessionID)
 
 		// Should fail because loop was detected but session is not managed
 		if err == nil {
 			t.Error("Expected error when trying to interrupt unmanaged session after loop detection")
 		} else if !strings.Contains(err.Error(), "cannot interrupt unmanaged session") {
 			t.Errorf("Expected unmanaged session rejection error, got: %v", err)
+		}
+
+		if result == nil {
+			t.Fatal("Expected non-nil result even on failure")
 		}
 
 		t.Logf("Unmanaged session loop detection correctly rejected: %v", err)
@@ -331,13 +343,17 @@ func TestLoopDetectionToInterruptIntegration(t *testing.T) {
 		watchdog.SetPollInterval(10 * time.Millisecond)
 
 		// Use the integration function - should detect loop but fail to interrupt
-		err := watchdog.MonitorSessionWithInterruption(context.Background(), failedInterruptSessionID)
+		result, err := watchdog.MonitorSessionWithInterruption(context.Background(), failedInterruptSessionID)
 
 		// Should fail because interruption failed
 		if err == nil {
 			t.Error("Expected error when interruption fails after loop detection")
 		} else if !strings.Contains(err.Error(), "interruption failed") {
 			t.Errorf("Expected interruption failure error, got: %v", err)
+		}
+
+		if result == nil {
+			t.Fatal("Expected non-nil result even on failure")
 		}
 
 		t.Logf("Failed interruption correctly reported as failure: %v", err)
@@ -376,9 +392,16 @@ func TestLoopDetectionToInterruptIntegration(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 
 		// Start monitoring in a goroutine
-		done := make(chan error, 1)
+		done := make(chan struct {
+			result *MicrotaskResult
+			err    error
+		}, 1)
 		go func() {
-			done <- watchdog.MonitorSessionWithInterruption(ctx, cancelSessionID)
+			result, err := watchdog.MonitorSessionWithInterruption(ctx, cancelSessionID)
+			done <- struct {
+				result *MicrotaskResult
+				err    error
+			}{result, err}
 		}()
 
 		// Cancel monitoring after a short delay (before any loop would be detected)
@@ -387,7 +410,8 @@ func TestLoopDetectionToInterruptIntegration(t *testing.T) {
 
 		// Wait for completion with timeout
 		select {
-		case err := <-done:
+		case outcome := <-done:
+			err := outcome.err
 			if err == nil {
 				t.Error("Expected cancellation error, got nil")
 			} else if !strings.Contains(err.Error(), "cancelled") && !strings.Contains(err.Error(), "context") {
@@ -436,7 +460,12 @@ func TestInterruptOnLoopDetectionDirectly(t *testing.T) {
 		activeSessionsCmd := "opencode api GET /api/session/active"
 		fakeRunner.AddCommandOutput(activeSessionsCmd, `{"data":{}}`)
 
-		loopErr := fmt.Errorf("session %s detected exact command cycle", testSessionID)
+		// Use typed LoopDetectionError instead of string-formatted error
+		loopErr := &LoopDetectionError{
+			SessionID: testSessionID,
+			Detection: "exact_cycle",
+			Details:   "exact command cycle detected",
+		}
 		err := watchdog.InterruptOnLoopDetection(context.Background(), testSessionID, loopErr)
 
 		if err != nil {
@@ -451,7 +480,12 @@ func TestInterruptOnLoopDetectionDirectly(t *testing.T) {
 		activeSessionsCmd := "opencode api GET /api/session/active"
 		fakeRunner.AddCommandOutput(activeSessionsCmd, `{"data":{}}`)
 
-		noProgressErr := fmt.Errorf("session %s has made no progress for 30s", testSessionID)
+		// Use typed LoopDetectionError instead of string-formatted error
+		noProgressErr := &LoopDetectionError{
+			SessionID: testSessionID,
+			Detection: "no_progress",
+			Details:   "no progress for 30s (stall count: 1)",
+		}
 		err := watchdog.InterruptOnLoopDetection(context.Background(), testSessionID, noProgressErr)
 
 		if err != nil {

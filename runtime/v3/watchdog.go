@@ -237,26 +237,41 @@ func (w *Watchdog) MonitorSession(ctx context.Context, sessionID string) error {
 
 	// Check for no-progress condition
 	if w.noProgressDet.CheckNoProgress() {
-		return fmt.Errorf("session %s has made no progress for %v (stall count: %d)", 
-			sessionID, w.noProgressDet.threshold, w.noProgressDet.GetStallCount())
+		return &LoopDetectionError{
+			SessionID: sessionID,
+			Detection: "no_progress",
+			Details:   fmt.Sprintf("no progress for %v (stall count: %d)", w.noProgressDet.threshold, w.noProgressDet.GetStallCount()),
+		}
 	}
 
 	// Check for exact cycle repetition
 	exactCycle, _ := w.cycleDetector.DetectExactCycle()
 	if exactCycle {
-		return fmt.Errorf("session %s detected exact command cycle", sessionID)
+		return &LoopDetectionError{
+			SessionID: sessionID,
+			Detection: "exact_cycle",
+			Details:   "exact command cycle detected",
+		}
 	}
 
 	// Check for 10-command cycle
 	tenCycle, _ := w.cycleDetector.DetectTenCommandCycle()
 	if tenCycle {
-		return fmt.Errorf("session %s detected 10-command cycle", sessionID)
+		return &LoopDetectionError{
+			SessionID: sessionID,
+			Detection: "ten_command_cycle",
+			Details:   "10-command cycle detected",
+		}
 	}
 
 	// Check for normalized repetition
 	normalizedRepetition, _ := w.cycleDetector.DetectNormalizedRepetition()
 	if normalizedRepetition {
-		return fmt.Errorf("session %s detected normalized read-only repetition", sessionID)
+		return &LoopDetectionError{
+			SessionID: sessionID,
+			Detection: "normalized_repetition",
+			Details:   "normalized read-only repetition detected",
+		}
 	}
 
 	// If we get here, no issues detected

@@ -185,10 +185,7 @@ func TestProductionTimeoutPathWithBlockedExport(t *testing.T) {
 	// Give it a moment to start the export.
 	time.Sleep(50 * time.Millisecond)
 
-	// Unblock the runner so it can return after cancellation.
-	close(blockingRunner.blockChan)
-
-	// Wait for the context deadline to fire.
+	// Wait for the context deadline to fire (without unblocking the runner first).
 	select {
 	case <-monitorCtx.Done():
 		// Deadline reached.
@@ -220,4 +217,7 @@ func TestProductionTimeoutPathWithBlockedExport(t *testing.T) {
 	default:
 		t.Error("Monitoring result channel not closed after done signal")
 	}
+
+	// Unblock the runner so it can return (cleanup for test).
+	close(blockingRunner.blockChan)
 }

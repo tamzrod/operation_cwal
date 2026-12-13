@@ -391,6 +391,8 @@ func (r *Runtime) executeMicrotask() error {
 		case <-time.After(5 * time.Second):
 			// Bounded wait - log but don't block indefinitely
 			log.Printf("WARNING: monitoring goroutine did not exit within 5s after cancellation for session %s", sessionID)
+			// Failed join is an explicit unresolved lifecycle failure that prevents further execution
+			return fmt.Errorf("unresolved monitoring lifecycle failure: goroutine did not exit within 5s after cancellation for session %s", sessionID)
 		}
 		
 		return fmt.Errorf("watchdog monitoring timeout for session %s after 5 minutes", sessionID)

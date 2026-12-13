@@ -75,11 +75,8 @@ func TestCancellationWhileExportBlocked(t *testing.T) {
 	// Give it a moment to start the export
 	time.Sleep(100 * time.Millisecond)
 	
-	// Cancel monitoring while export is blocked
+	// Cancel monitoring while export is blocked (without unblocking the runner first)
 	cancel()
-	
-	// Unblock the runner so it can return
-	close(blockingRunner.blockChan)
 	
 	// Wait for monitoring to complete with timeout
 	select {
@@ -92,6 +89,9 @@ func TestCancellationWhileExportBlocked(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Error("Monitoring did not exit after cancellation within timeout")
 	}
+	
+	// Unblock the runner so it can return (cleanup for test)
+	close(blockingRunner.blockChan)
 }
 
 // TestDeadlineExit tests that monitoring exits when the context deadline is reached.

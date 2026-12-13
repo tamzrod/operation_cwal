@@ -337,6 +337,8 @@ func (w *Watchdog) CancelMonitoring() {
 func (w *Watchdog) SetCancelFunc(cancel context.CancelFunc, ctx context.Context, done chan struct{}) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	// Reset cancellation state when registering a new monitoring lifecycle
+	w.cancelled = false
 	w.cancelFunc = cancel
 	w.monitorCtx = ctx
 	w.monitorDone = done

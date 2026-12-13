@@ -11,35 +11,35 @@ import (
 
 // Watchdog provides independent non-LLM monitoring and loop detection.
 type Watchdog struct {
-	controller     *Controller
-	adapter        *OpenCodeAdapter
-	cycleDetector  *CycleDetector
-	noProgressDet  *NoProgressDetector
-	interrupter    *Interrupter
-	seenEventIDs   map[string]bool // Deduplication by stable event ID
-	pollInterval   time.Duration   // Bounded polling interval for continuous monitoring
+	controller    *Controller
+	adapter       *OpenCodeAdapter
+	cycleDetector *CycleDetector
+	noProgressDet *NoProgressDetector
+	interrupter   *Interrupter
+	seenEventIDs  map[string]bool // Deduplication by stable event ID
+	pollInterval  time.Duration   // Bounded polling interval for continuous monitoring
 
 	// Monitoring lifecycle state. All fields below are guarded by mu and are
 	// the authoritative source of cancellation reporting.
-	mu           sync.Mutex
-	cancelFunc   context.CancelFunc // Cancels the active monitoring context, if any
-	monitorCtx   context.Context    // Context of the active monitoring run, if any
-	monitorDone  chan struct{}      // Closed when the active monitoring run exits
-	cancelled    bool               // Cancellation has been requested for the active run
+	mu          sync.Mutex
+	cancelFunc  context.CancelFunc // Cancels the active monitoring context, if any
+	monitorCtx  context.Context    // Context of the active monitoring run, if any
+	monitorDone chan struct{}      // Closed when the active monitoring run exits
+	cancelled   bool               // Cancellation has been requested for the active run
 }
 
 // CommandRecord represents a recorded command for cycle detection.
 type CommandRecord struct {
-	Timestamp time.Time
-	Name      string
-	Input     map[string]interface{}
-	Output    string
+	Timestamp  time.Time
+	Name       string
+	Input      map[string]interface{}
+	Output     string
 	IsReadOnly bool
 }
 
 // CycleDetector detects repeated command patterns.
 type CycleDetector struct {
-	history []CommandRecord
+	history    []CommandRecord
 	maxHistory int
 }
 
@@ -60,7 +60,7 @@ func NewWatchdog(controller *Controller, adapter *OpenCodeAdapter) *Watchdog {
 	return &Watchdog{
 		controller:    controller,
 		adapter:       adapter,
-		cycleDetector: NewCycleDetector(100), // Keep last 100 commands
+		cycleDetector: NewCycleDetector(100),                   // Keep last 100 commands
 		noProgressDet: NewNoProgressDetector(30 * time.Second), // 30 second threshold
 		interrupter:   NewInterrupter(adapter),
 		seenEventIDs:  make(map[string]bool),
@@ -95,7 +95,7 @@ func NewInterrupter(adapter *OpenCodeAdapter) *Interrupter {
 // RecordCommand records a command for cycle detection.
 func (cd *CycleDetector) RecordCommand(record CommandRecord) {
 	cd.history = append(cd.history, record)
-	
+
 	// Trim history if it exceeds max size
 	if len(cd.history) > cd.maxHistory {
 		cd.history = cd.history[len(cd.history)-cd.maxHistory:]
@@ -111,7 +111,7 @@ func (cd *CycleDetector) DetectExactCycle() (bool, []CommandRecord) {
 	// Check for exact repetition of the last command
 	lastCmd := cd.history[len(cd.history)-1]
 	repeatCount := 0
-	
+
 	for i := len(cd.history) - 2; i >= 0; i-- {
 		if commandsEqual(cd.history[i], lastCmd) {
 			repeatCount++
@@ -138,14 +138,14 @@ func (cd *CycleDetector) DetectTenCommandCycle() (bool, []CommandRecord) {
 
 	// Get the last cycle
 	lastCycle := cd.history[len(cd.history)-cycleLength:]
-	
+
 	// Check if this cycle repeats
 	for i := len(cd.history) - cycleLength*2; i >= 0; i -= cycleLength {
 		if i < 0 {
 			break
 		}
-		
-		previousCycle := cd.history[i:i+cycleLength]
+
+		previousCycle := cd.history[i : i+cycleLength]
 		if cyclesEqual(lastCycle, previousCycle) {
 			return true, append(previousCycle, lastCycle...)
 		}
@@ -191,12 +191,12 @@ func (cd *CycleDetector) DetectNormalizedRepetition() (bool, []CommandRecord) {
 // CheckNoProgress checks if a session is making no progress.
 func (npd *NoProgressDetector) CheckNoProgress() bool {
 	elapsed := time.Since(npd.lastProgress)
-	
+
 	if elapsed > npd.threshold {
 		npd.stallCount++
 		return true
 	}
-	
+
 	return false
 }
 
@@ -311,14 +311,16 @@ func (w *Watchdog) MonitorSessionContinuous(ctx context.Context, sessionID strin
 			return fmt.Errorf("failed to check session state: %w", exportErr)
 		}
 
-		// Terminal states: completed, interrupted, or error
+		// Terminal states per the verified OpenCode v2.2.5 schema:
+		// succeeded, failed or interrupted. Any other value (including absent)
+		// means the session has not reached a terminal transition.
 		switch export.Info.Outcome {
-		case "completed":
+		case SessionOutcomeSucceeded:
 			return nil // Successful completion
-		case "interrupted":
+		case SessionOutcomeInterrupted:
 			return fmt.Errorf("session %s reached terminal outcome: interrupted", sessionID)
-		case "error":
-			return fmt.Errorf("session %s reached terminal outcome: error", sessionID)
+		case SessionOutcomeFailed:
+			return fmt.Errorf("session %s reached terminal outcome: failed", sessionID)
 		}
 
 		// Wait for the next polling interval with context cancellation support
@@ -460,7 +462,7 @@ func (w *Watchdog) ingestEvents(messages []Message) {
 			// Check if this is a completed tool (has output or status)
 			_, hasStatus := toolMap["status"].(string)
 			hasOutput := toolMap["output"] != nil
-			
+
 			if !hasStatus && !hasOutput {
 				continue // Skip incomplete tools
 			}
@@ -493,42 +495,42 @@ func (w *Watchdog) ingestEvents(messages []Message) {
 func (w *Watchdog) isReadOnlyTool(toolName string, input map[string]interface{}) bool {
 	// Common read-only tools
 	readOnlyTools := map[string]bool{
-		"read":    true,
-		"glob":    true,
-		"grep":    true,
-		"list":    true,
-		"status":  true,
-		"view":    true,
-		"cat":     true,
-		"head":    true,
-		"tail":    true,
-		"wc":      true,
-		"find":    true,
-		"locate":  true,
-		"which":   true,
-		"type":    true,
-		"file":    true,
-		"stat":    true,
-		"du":      true,
-		"df":      true,
-		"free":    true,
-		"uptime":  true,
-		"ps":      true,
-		"top":     true,
-		"netstat": true,
-		"ss":      true,
-		"lsof":    true,
-		"env":     true,
+		"read":     true,
+		"glob":     true,
+		"grep":     true,
+		"list":     true,
+		"status":   true,
+		"view":     true,
+		"cat":      true,
+		"head":     true,
+		"tail":     true,
+		"wc":       true,
+		"find":     true,
+		"locate":   true,
+		"which":    true,
+		"type":     true,
+		"file":     true,
+		"stat":     true,
+		"du":       true,
+		"df":       true,
+		"free":     true,
+		"uptime":   true,
+		"ps":       true,
+		"top":      true,
+		"netstat":  true,
+		"ss":       true,
+		"lsof":     true,
+		"env":      true,
 		"printenv": true,
-		"echo":    true,
-		"pwd":     true,
+		"echo":     true,
+		"pwd":      true,
 		"hostname": true,
-		"uname":   true,
-		"date":    true,
-		"cal":     true,
-		"whoami":  true,
-		"id":      true,
-		"groups":  true,
+		"uname":    true,
+		"date":     true,
+		"cal":      true,
+		"whoami":   true,
+		"id":       true,
+		"groups":   true,
 	}
 
 	if readOnlyTools[toolName] {
@@ -541,7 +543,7 @@ func (w *Watchdog) isReadOnlyTool(toolName string, input map[string]interface{})
 		if !ok {
 			return false
 		}
-		
+
 		gitReadOnlyCommands := []string{
 			"git status",
 			"git log",
@@ -563,7 +565,7 @@ func (w *Watchdog) isReadOnlyTool(toolName string, input map[string]interface{})
 			"git bisect",
 			"git grep",
 		}
-		
+
 		for _, readOnlyCmd := range gitReadOnlyCommands {
 			if strings.HasPrefix(command, readOnlyCmd) {
 				return true
@@ -637,25 +639,25 @@ type NegativeControlTest struct {
 // productive repeated work from actual loops.
 func (w *Watchdog) ValidateNegativeControls() error {
 	tests := w.GetNegativeControlTests()
-	
+
 	for _, test := range tests {
 		// Reset cycle detector for each test
 		w.cycleDetector = NewCycleDetector(100)
-		
+
 		// Record all commands in the test
 		for _, cmd := range test.Commands {
 			w.cycleDetector.RecordCommand(cmd)
 		}
-		
+
 		// Check if loop is detected
 		detected, _ := w.cycleDetector.DetectExactCycle()
-		
+
 		if detected != test.ExpectedResult {
-			return fmt.Errorf("negative control test '%s' failed: expected %v, got %v", 
+			return fmt.Errorf("negative control test '%s' failed: expected %v, got %v",
 				test.Name, test.ExpectedResult, detected)
 		}
 	}
-	
+
 	return nil
 }
 
@@ -665,11 +667,11 @@ func commandsEqual(a, b CommandRecord) bool {
 	if a.Name != b.Name {
 		return false
 	}
-	
+
 	// Compare inputs (simplified comparison)
 	aStr := fmt.Sprintf("%v", a.Input)
 	bStr := fmt.Sprintf("%v", b.Input)
-	
+
 	return aStr == bStr
 }
 
@@ -678,18 +680,18 @@ func commandsNormalizedEqual(a, b CommandRecord) bool {
 	if a.Name != b.Name {
 		return false
 	}
-	
+
 	// For read-only commands, normalize by ignoring certain fields
 	aNormalized := normalizeCommand(a)
 	bNormalized := normalizeCommand(b)
-	
+
 	return aNormalized == bNormalized
 }
 
 func normalizeCommand(cmd CommandRecord) string {
 	// Create a normalized representation
 	normalized := cmd.Name
-	
+
 	// Add input fields (simplified normalization)
 	for key, value := range cmd.Input {
 		// Skip timestamp-like fields
@@ -698,7 +700,7 @@ func normalizeCommand(cmd CommandRecord) string {
 		}
 		normalized += fmt.Sprintf("%s=%v;", key, value)
 	}
-	
+
 	return normalized
 }
 
@@ -706,13 +708,13 @@ func cyclesEqual(cycle1, cycle2 []CommandRecord) bool {
 	if len(cycle1) != len(cycle2) {
 		return false
 	}
-	
+
 	for i := range cycle1 {
 		if !commandsNormalizedEqual(cycle1[i], cycle2[i]) {
 			return false
 		}
 	}
-	
+
 	return true
 }
 
@@ -720,9 +722,9 @@ func (cd *CycleDetector) getRecentCommands(count int) []CommandRecord {
 	if count > len(cd.history) {
 		count = len(cd.history)
 	}
-	
+
 	recent := make([]CommandRecord, count)
 	copy(recent, cd.history[len(cd.history)-count:])
-	
+
 	return recent
 }

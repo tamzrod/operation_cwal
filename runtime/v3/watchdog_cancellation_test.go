@@ -13,31 +13,31 @@ func TestCancellationWhileWaiting(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	// Set a longer polling interval to ensure we're in the wait phase
 	watchdog.SetPollInterval(2 * time.Second)
-	
+
 	// Create a mock command runner that returns a non-terminal state
 	mockRunner := &mockCommandRunner{
 		output: `{"info":{"id":"test-session","outcome":"running"},"messages":[]}`,
 	}
 	adapter.SetCommandRunner(mockRunner)
-	
+
 	// Create context with cancellation
 	ctx, cancel := context.WithCancel(context.Background())
-	
+
 	// Start monitoring in a goroutine
 	monitoringComplete := make(chan error, 1)
 	go func() {
 		monitoringComplete <- watchdog.MonitorSessionContinuous(ctx, "test-session")
 	}()
-	
+
 	// Give it a moment to start the first poll cycle
 	time.Sleep(100 * time.Millisecond)
-	
+
 	// Cancel monitoring while it's waiting
 	cancel()
-	
+
 	// Wait for monitoring to complete with timeout
 	select {
 	case err := <-monitoringComplete:
@@ -56,28 +56,28 @@ func TestCancellationWhileExportBlocked(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	// Create a mock command runner that blocks indefinitely
 	blockingRunner := &blockingCommandRunner{
 		blockChan: make(chan struct{}),
 	}
 	adapter.SetCommandRunner(blockingRunner)
-	
+
 	// Create context with cancellation
 	ctx, cancel := context.WithCancel(context.Background())
-	
+
 	// Start monitoring in a goroutine
 	monitoringComplete := make(chan error, 1)
 	go func() {
 		monitoringComplete <- watchdog.MonitorSessionContinuous(ctx, "test-session")
 	}()
-	
+
 	// Give it a moment to start the export
 	time.Sleep(100 * time.Millisecond)
-	
+
 	// Cancel monitoring while export is blocked (without unblocking the runner first)
 	cancel()
-	
+
 	// Wait for monitoring to complete with timeout
 	select {
 	case err := <-monitoringComplete:
@@ -89,7 +89,7 @@ func TestCancellationWhileExportBlocked(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Error("Monitoring did not exit after cancellation within timeout")
 	}
-	
+
 	// Unblock the runner so it can return (cleanup for test)
 	close(blockingRunner.blockChan)
 }
@@ -99,26 +99,26 @@ func TestDeadlineExit(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	// Set a short polling interval
 	watchdog.SetPollInterval(1 * time.Second)
-	
+
 	// Create a mock command runner that returns a non-terminal state
 	mockRunner := &mockCommandRunner{
 		output: `{"info":{"id":"test-session","outcome":"running"},"messages":[]}`,
 	}
 	adapter.SetCommandRunner(mockRunner)
-	
+
 	// Create context with a short deadline
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
-	
+
 	// Start monitoring in a goroutine
 	monitoringComplete := make(chan error, 1)
 	go func() {
 		monitoringComplete <- watchdog.MonitorSessionContinuous(ctx, "test-session")
 	}()
-	
+
 	// Wait for monitoring to complete with timeout
 	select {
 	case err := <-monitoringComplete:
@@ -137,35 +137,35 @@ func TestNoOrphanMonitor(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	// Set a longer polling interval
 	watchdog.SetPollInterval(2 * time.Second)
-	
+
 	// Create context with cancellation
 	ctx, cancel := context.WithCancel(context.Background())
-	
+
 	var wg sync.WaitGroup
 	wg.Add(1)
-	
+
 	// Start monitoring in a goroutine
 	go func() {
 		defer wg.Done()
 		watchdog.MonitorSessionContinuous(ctx, "test-session")
 	}()
-	
+
 	// Give it a moment to start
 	time.Sleep(100 * time.Millisecond)
-	
+
 	// Cancel monitoring
 	cancel()
-	
+
 	// Wait for the goroutine to exit with timeout
 	done := make(chan struct{})
 	go func() {
 		wg.Wait()
 		close(done)
 	}()
-	
+
 	select {
 	case <-done:
 		// Success - goroutine exited cleanly
@@ -179,19 +179,19 @@ func TestExistingIntervalBehaviorRegression(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	// Test minimum bound
 	watchdog.SetPollInterval(500 * time.Millisecond) // Below minimum
 	if watchdog.GetPollInterval() != 1*time.Second {
 		t.Errorf("Expected minimum interval to be clamped to 1s, got %v", watchdog.GetPollInterval())
 	}
-	
+
 	// Test maximum bound
 	watchdog.SetPollInterval(90 * time.Second) // Above maximum
 	if watchdog.GetPollInterval() != 60*time.Second {
 		t.Errorf("Expected maximum interval to be clamped to 60s, got %v", watchdog.GetPollInterval())
 	}
-	
+
 	// Test normal value
 	watchdog.SetPollInterval(5 * time.Second)
 	if watchdog.GetPollInterval() != 5*time.Second {
@@ -204,15 +204,15 @@ func TestTerminalStateBehaviorRegression(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
 	watchdog := NewWatchdog(controller, adapter)
-	
+
 	// Create a mock command runner that returns terminal state
 	terminalRunner := &terminalStateCommandRunner{
-		outcome: "completed",
+		outcome: "succeeded",
 	}
 	adapter.SetCommandRunner(terminalRunner)
-	
+
 	ctx := context.Background()
-	
+
 	// Monitor should return nil when session reaches terminal state
 	err := watchdog.MonitorSessionContinuous(ctx, "test-session")
 	if err != nil {
@@ -288,14 +288,14 @@ func (r *mockCommandRunner) RunContext(ctx context.Context, command string) (str
 
 // Helper function to check if a string contains a substring.
 func contains(s, substr string) bool {
-	return len(s) >= len(substr) && s[len(s)-len(substr):] == substr || 
-	       len(s) > len(substr) && (s[:len(substr)] == substr || 
-	       func() bool {
-	       	for i := 0; i <= len(s)-len(substr); i++ {
-	       		if s[i:i+len(substr)] == substr {
-	       			return true
-	       		}
-	       	}
-	       	return false
-	       }())
+	return len(s) >= len(substr) && s[len(s)-len(substr):] == substr ||
+		len(s) > len(substr) && (s[:len(substr)] == substr ||
+			func() bool {
+				for i := 0; i <= len(s)-len(substr); i++ {
+					if s[i:i+len(substr)] == substr {
+						return true
+					}
+				}
+				return false
+			}())
 }

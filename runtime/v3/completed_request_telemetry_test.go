@@ -20,7 +20,7 @@ func newCompletedRequestTestAdapter(t *testing.T, sessionID, exportJSON string) 
 }
 
 func completedRequestExport(sessionID string, messages ...string) string {
-	return fmt.Sprintf(`{"info":{"id":%q,"outcome":"completed"},"messages":[%s]}`, sessionID, strings.Join(messages, ","))
+	return fmt.Sprintf(`{"info":{"id":%q,"outcome":"succeeded"},"messages":[%s]}`, sessionID, strings.Join(messages, ","))
 }
 
 func completedAssistantMessage(id string, input, cacheRead, cacheWrite, output int, completedAt time.Time) string {
@@ -183,7 +183,7 @@ func TestCompletedRequestTelemetryMissingCounterIsExplicit(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			export := fmt.Sprintf(
-				`{"info":{"id":%q,"outcome":"completed"},"messages":[{"id":"msg_missing","type":"assistant","time":{"completed":%d},"tokens":%s}]}`,
+				`{"info":{"id":%q,"outcome":"succeeded"},"messages":[{"id":"msg_missing","type":"assistant","time":{"completed":%d},"tokens":%s}]}`,
 				sessionID, now.UnixMilli(), tt.tokens,
 			)
 
@@ -204,7 +204,7 @@ func TestCompletedRequestTelemetryInvalidCounterIsExplicit(t *testing.T) {
 	sessionID := "ses_invalid"
 
 	export := fmt.Sprintf(
-		`{"info":{"id":%q,"outcome":"completed"},"messages":[{"id":"msg_invalid","type":"assistant","time":{"completed":1800000000000},"tokens":{"input":-1,"cache":{"read":10,"write":0}}}]}`,
+		`{"info":{"id":%q,"outcome":"succeeded"},"messages":[{"id":"msg_invalid","type":"assistant","time":{"completed":1800000000000},"tokens":{"input":-1,"cache":{"read":10,"write":0}}}]}`,
 		sessionID,
 	)
 
@@ -223,7 +223,7 @@ func TestCompletedRequestTelemetryIncompleteMessagesAreIgnored(t *testing.T) {
 	sessionID := "ses_incomplete"
 
 	export := fmt.Sprintf(
-		`{"info":{"id":%q,"outcome":"completed"},"messages":[{"id":"msg_running","type":"assistant","time":{"created":1799999999000},"tokens":{"input":100,"cache":{"read":0,"write":0}}},{"id":"msg_user","type":"user","time":{"completed":1799999998000}}]}`,
+		`{"info":{"id":%q,"outcome":"succeeded"},"messages":[{"id":"msg_running","type":"assistant","time":{"created":1799999999000},"tokens":{"input":100,"cache":{"read":0,"write":0}}},{"id":"msg_user","type":"user","time":{"completed":1799999998000}}]}`,
 		sessionID,
 	)
 
@@ -275,7 +275,7 @@ func TestCompletedRequestTelemetryZeroCountersAreValid(t *testing.T) {
 	sessionID := "ses_zero"
 
 	export := fmt.Sprintf(
-		`{"info":{"id":%q,"outcome":"completed"},"messages":[{"id":"msg_zero","type":"assistant","time":{"completed":1800000000000},"tokens":{"input":0,"cache":{"read":0,"write":0}}}]}`,
+		`{"info":{"id":%q,"outcome":"succeeded"},"messages":[{"id":"msg_zero","type":"assistant","time":{"completed":1800000000000},"tokens":{"input":0,"cache":{"read":0,"write":0}}}]}`,
 		sessionID,
 	)
 
@@ -343,7 +343,7 @@ func TestCompletedRequestTelemetryMissingExportedSessionID(t *testing.T) {
 	now := time.UnixMilli(1_800_000_000_000)
 	sessionID := "ses_missing_export_id"
 
-	export := `{"info":{"id":"","outcome":"completed"},"messages":[{"id":"msg_test","type":"assistant","time":{"completed":1800000000000},"tokens":{"input":10,"cache":{"read":20,"write":0}}}]}`
+	export := `{"info":{"id":"","outcome":"succeeded"},"messages":[{"id":"msg_test","type":"assistant","time":{"completed":1800000000000},"tokens":{"input":10,"cache":{"read":20,"write":0}}}]}`
 
 	adapter := newCompletedRequestTestAdapter(t, sessionID, export)
 	_, err := adapter.GetCompletedRequestTelemetryAt(context.Background(), sessionID, now, DefaultCompletedRequestMaxAge)
@@ -415,7 +415,7 @@ func TestCompletedRequestTelemetryRejectsOccupancyOverflow(t *testing.T) {
 	cacheWriteTokens := 0 // Even with 0, the first addition overflows
 
 	export := fmt.Sprintf(
-		`{"info":{"id":%q,"outcome":"completed"},"messages":[{"id":"msg_overflow","type":"assistant","time":{"completed":%d},"tokens":{"input":%d,"output":0,"cache":{"read":%d,"write":%d}}}]}`,
+		`{"info":{"id":%q,"outcome":"succeeded"},"messages":[{"id":"msg_overflow","type":"assistant","time":{"completed":%d},"tokens":{"input":%d,"output":0,"cache":{"read":%d,"write":%d}}}]}`,
 		sessionID, now.UnixMilli(), inputTokens, cacheReadTokens, cacheWriteTokens,
 	)
 
@@ -439,7 +439,7 @@ func TestCompletedRequestTelemetryAllowsLargeButValidOccupancy(t *testing.T) {
 	cacheWriteTokens := 1_000_000_000
 
 	export := fmt.Sprintf(
-		`{"info":{"id":%q,"outcome":"completed"},"messages":[{"id":"msg_large","type":"assistant","time":{"completed":%d},"tokens":{"input":%d,"output":0,"cache":{"read":%d,"write":%d}}}]}`,
+		`{"info":{"id":%q,"outcome":"succeeded"},"messages":[{"id":"msg_large","type":"assistant","time":{"completed":%d},"tokens":{"input":%d,"output":0,"cache":{"read":%d,"write":%d}}}]}`,
 		sessionID, now.UnixMilli(), inputTokens, cacheReadTokens, cacheWriteTokens,
 	)
 
@@ -464,7 +464,8 @@ func TestCompletedRequestTelemetryRejectsNonTerminalOutcome(t *testing.T) {
 		outcome string
 	}{
 		{name: "running", outcome: "running"},
-		{name: "error", outcome: "error"},
+		{name: "legacy completed", outcome: "completed"},
+		{name: "legacy error", outcome: "error"},
 		{name: "unknown", outcome: "unknown"},
 		{name: "empty", outcome: ""},
 	}
@@ -498,7 +499,8 @@ func TestCompletedRequestTelemetryAcceptsTerminalOutcomes(t *testing.T) {
 		name    string
 		outcome string
 	}{
-		{name: "completed", outcome: "completed"},
+		{name: "succeeded", outcome: "succeeded"},
+		{name: "failed", outcome: "failed"},
 		{name: "interrupted", outcome: "interrupted"},
 	}
 

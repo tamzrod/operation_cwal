@@ -167,7 +167,7 @@ func TestMicrotaskOutcomeRepresentation(t *testing.T) {
 		sessionExport := SessionExport{
 			Info: SessionInfo{
 				ID:      testSessionID,
-				Outcome: "completed", // Terminal state to exit monitoring loop
+				Outcome: "succeeded", // Terminal state to exit monitoring loop
 			},
 			Messages: []Message{
 				{
@@ -494,7 +494,7 @@ func TestInterruptedMicrotaskCannotProceedToVerification(t *testing.T) {
 		sessionExport := SessionExport{
 			Info: SessionInfo{
 				ID:      testSessionID,
-				Outcome: "completed", // Terminal state to exit monitoring loop
+				Outcome: "succeeded", // Terminal state to exit monitoring loop
 			},
 			Messages: []Message{
 				{

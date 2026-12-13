@@ -13,15 +13,15 @@ import (
 func TestTerminalOutcomeDistinction(t *testing.T) {
 	t.Run("UnknownIsZeroValueAndNonSuccessful", func(t *testing.T) {
 		var result MicrotaskResult
-		
+
 		if !result.IsUnknown() {
 			t.Error("Zero-value MicrotaskResult should have OutcomeUnknown")
 		}
-		
+
 		if result.IsSuccessful() {
 			t.Error("Unknown outcome must not be successful")
 		}
-		
+
 		if result.Outcome != OutcomeUnknown {
 			t.Errorf("Expected OutcomeUnknown (%d), got %d", OutcomeUnknown, result.Outcome)
 		}
@@ -34,11 +34,11 @@ func TestTerminalOutcomeDistinction(t *testing.T) {
 			Error:     nil,
 			Details:   "completed successfully",
 		}
-		
+
 		if !result.IsSuccessful() {
 			t.Error("Completed outcome with no error should be successful")
 		}
-		
+
 		if result.IsInterrupted() || result.IsFailed() || result.IsUnknown() {
 			t.Error("Completed outcome should not be interrupted, failed, or unknown")
 		}
@@ -51,11 +51,11 @@ func TestTerminalOutcomeDistinction(t *testing.T) {
 			Error:     nil,
 			Details:   "interrupted due to loop detection",
 		}
-		
+
 		if result.IsSuccessful() {
 			t.Error("Interrupted outcome must not be successful")
 		}
-		
+
 		if !result.IsInterrupted() {
 			t.Error("Expected interrupted outcome")
 		}
@@ -68,11 +68,11 @@ func TestTerminalOutcomeDistinction(t *testing.T) {
 			Error:     fmt.Errorf("session error"),
 			Details:   "failed due to session error",
 		}
-		
+
 		if result.IsSuccessful() {
 			t.Error("Failed outcome must not be successful")
 		}
-		
+
 		if !result.IsFailed() {
 			t.Error("Expected failed outcome")
 		}
@@ -85,7 +85,7 @@ func TestTerminalOutcomeDistinction(t *testing.T) {
 			Error:     fmt.Errorf("unexpected error"),
 			Details:   "completed with error",
 		}
-		
+
 		if result.IsSuccessful() {
 			t.Error("Completed outcome with error must not be successful")
 		}
@@ -102,7 +102,7 @@ func TestTerminalOutcomeDistinction(t *testing.T) {
 			{OutcomeFailed, "FAILED"},
 			{MicrotaskOutcome(99), "INVALID(99)"},
 		}
-		
+
 		for _, tt := range tests {
 			if tt.outcome.String() != tt.expected {
 				t.Errorf("Expected %s, got %s", tt.expected, tt.outcome.String())
@@ -178,7 +178,7 @@ func TestExternalInterruptionCannotBecomeSuccessful(t *testing.T) {
 
 		// Create context that will be cancelled
 		ctx, cancel := context.WithCancel(context.Background())
-		
+
 		// Cancel after a short delay to simulate external interruption
 		go func() {
 			time.Sleep(20 * time.Millisecond)
@@ -270,7 +270,7 @@ func TestRuntimeVerificationGating(t *testing.T) {
 		sessionExport := SessionExport{
 			Info: SessionInfo{
 				ID:      testSessionID,
-				Outcome: "completed", // Terminal state
+				Outcome: "succeeded", // Terminal state
 			},
 			Messages: []Message{
 				{
@@ -306,7 +306,7 @@ func TestRuntimeVerificationGating(t *testing.T) {
 
 		// Verify that only successful outcomes can proceed to verification
 		shouldProceedToVerification := result.IsSuccessful()
-		
+
 		if !shouldProceedToVerification {
 			t.Error("Completed outcome should proceed to verification")
 		}
@@ -380,7 +380,7 @@ func TestRuntimeVerificationGating(t *testing.T) {
 
 		// Verify that interrupted outcomes cannot proceed to verification
 		shouldProceedToVerification := result.IsSuccessful()
-		
+
 		if shouldProceedToVerification {
 			t.Error("Interrupted outcome must not proceed to verification")
 		}
@@ -408,7 +408,7 @@ func TestRuntimeVerificationGating(t *testing.T) {
 
 		// Verify that failed outcomes cannot proceed to verification
 		shouldProceedToVerification := result.IsSuccessful()
-		
+
 		if shouldProceedToVerification {
 			t.Error("Failed outcome must not proceed to verification")
 		}
@@ -428,7 +428,7 @@ func TestRuntimeVerificationGating(t *testing.T) {
 		}
 
 		shouldProceedToVerification := result.IsSuccessful()
-		
+
 		if shouldProceedToVerification {
 			t.Error("Unknown outcome must not proceed to verification")
 		}

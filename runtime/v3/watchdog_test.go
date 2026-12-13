@@ -76,7 +76,7 @@ func TestCycleDetectorTenCommandCycle(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		cycle[i] = CommandRecord{
 			Name:       "read",
-			Input:      map[string]interface{}{"path": string(rune('a' + i)) + ".go"},
+			Input:      map[string]interface{}{"path": string(rune('a'+i)) + ".go"},
 			IsReadOnly: true,
 		}
 	}
@@ -149,7 +149,7 @@ func TestWatchdogMonitorSession(t *testing.T) {
 	sessionID := sessions[0]
 	ctx := context.Background()
 	err = watchdog.MonitorSession(ctx, sessionID)
-	
+
 	// We expect this to fail due to export parsing issues in test environment
 	// but the important thing is that it doesn't panic
 	if err != nil {
@@ -238,15 +238,15 @@ func (f *FakeCommandRunner) AddCommandError(command string, err error) {
 // Run executes a command and returns the configured output or error.
 func (f *FakeCommandRunner) Run(command string) (string, error) {
 	f.commands = append(f.commands, command)
-	
+
 	if err, exists := f.errors[command]; exists {
 		return "", err
 	}
-	
+
 	if output, exists := f.outputs[command]; exists {
 		return output, nil
 	}
-	
+
 	return "", fmt.Errorf("unexpected command: %s", command)
 }
 
@@ -258,7 +258,7 @@ func (f *FakeCommandRunner) RunContext(ctx context.Context, command string) (str
 		return "", ctx.Err()
 	default:
 	}
-	
+
 	// For testing purposes, we'll just call the regular Run method
 	// In a real implementation, this would respect context cancellation during execution
 	return f.Run(command)
@@ -274,156 +274,156 @@ func TestInterrupterWithFakeRunner(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
 	interrupter := NewInterrupter(adapter)
-	
+
 	testSessionID := "test-managed-session"
-	
+
 	// Add session as managed
 	adapter.AddManagedSession(testSessionID)
-	
+
 	// Test 1: Managed session interruption succeeds with confirmed API acknowledgement
 	t.Run("ManagedSessionInterruptionSucceeds", func(t *testing.T) {
 		fakeRunner := NewFakeCommandRunner()
 		adapter.SetCommandRunner(fakeRunner)
-		
+
 		// Configure successful interrupt response
 		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", testSessionID)
 		fakeRunner.AddCommandOutput(interruptCmd, `{"interrupted":true}`)
-		
+
 		// Configure active sessions to show session is no longer active after interrupt
 		activeSessionsCmd := "opencode api GET /api/session/active"
 		fakeRunner.AddCommandOutput(activeSessionsCmd, `{"data":{}}`)
-		
+
 		ctx := context.Background()
 		err := interrupter.InterruptSession(ctx, testSessionID)
-		
+
 		if err != nil {
 			t.Errorf("Expected successful interruption for managed session, got: %v", err)
 		}
-		
+
 		// Verify the correct commands were executed
 		commands := fakeRunner.GetCommands()
 		if len(commands) < 2 {
 			t.Errorf("Expected at least 2 commands (interrupt + active check), got %d", len(commands))
 		}
-		
+
 		t.Logf("Managed session interruption succeeded with acknowledgement validation")
 	})
-	
+
 	// Test 2: Unmanaged session interruption is rejected
 	t.Run("UnmanagedSessionInterruptionRejected", func(t *testing.T) {
 		unmanagedSessionID := "unmanaged-session"
-		
+
 		ctx := context.Background()
 		err := interrupter.InterruptSession(ctx, unmanagedSessionID)
-		
+
 		if err == nil {
 			t.Error("Expected error when trying to interrupt unmanaged session")
 		} else if err.Error() != fmt.Sprintf("session %s is not explicitly managed, cannot interrupt", unmanagedSessionID) {
 			t.Errorf("Expected restriction error, got: %v", err)
 		}
-		
+
 		t.Logf("Unmanaged session correctly rejected: %v", err)
 	})
-	
+
 	// Test 3: Failed interruption is reported as failure (command execution fails)
 	t.Run("FailedInterruptionReportedAsFailure", func(t *testing.T) {
 		failedSessionID := "failed-interrupt-session"
-		
+
 		// Add as managed so it passes the restriction check
 		adapter.AddManagedSession(failedSessionID)
-		
+
 		fakeRunner := NewFakeCommandRunner()
 		adapter.SetCommandRunner(fakeRunner)
-		
+
 		// Configure interrupt command to fail
 		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", failedSessionID)
 		fakeRunner.AddCommandError(interruptCmd, fmt.Errorf("command execution failed"))
-		
+
 		ctx := context.Background()
 		err := interrupter.InterruptSession(ctx, failedSessionID)
-		
+
 		if err == nil {
 			t.Error("Expected error when interruption fails")
 		} else if err.Error() == fmt.Sprintf("session %s is not explicitly managed, cannot interrupt", failedSessionID) {
 			t.Error("Expected failure from command execution, not restriction check")
 		}
-		
+
 		t.Logf("Failed interruption correctly reported: %v", err)
 	})
-	
+
 	// Test 4: Invalid acknowledgement response (interrupted:false) is rejected
 	t.Run("InvalidAcknowledgementRejected", func(t *testing.T) {
 		invalidAckSessionID := "invalid-ack-session"
 		adapter.AddManagedSession(invalidAckSessionID)
-		
+
 		fakeRunner := NewFakeCommandRunner()
 		adapter.SetCommandRunner(fakeRunner)
-		
+
 		// Configure interrupt response with interrupted:false
 		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", invalidAckSessionID)
 		fakeRunner.AddCommandOutput(interruptCmd, `{"interrupted":false}`)
-		
+
 		ctx := context.Background()
 		err := interrupter.InterruptSession(ctx, invalidAckSessionID)
-		
+
 		if err == nil {
 			t.Error("Expected error when acknowledgement is false")
 		} else if !strings.Contains(err.Error(), "interrupt acknowledgement rejected") {
 			t.Errorf("Expected acknowledgement rejection error, got: %v", err)
 		}
-		
+
 		t.Logf("Invalid acknowledgement correctly rejected: %v", err)
 	})
-	
+
 	// Test 5: Malformed acknowledgement response is rejected
 	t.Run("MalformedAcknowledgementRejected", func(t *testing.T) {
 		malformedAckSessionID := "malformed-ack-session"
 		adapter.AddManagedSession(malformedAckSessionID)
-		
+
 		fakeRunner := NewFakeCommandRunner()
 		adapter.SetCommandRunner(fakeRunner)
-		
+
 		// Configure interrupt response with malformed JSON
 		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", malformedAckSessionID)
 		fakeRunner.AddCommandOutput(interruptCmd, `{"interrupted":`)
-		
+
 		ctx := context.Background()
 		err := interrupter.InterruptSession(ctx, malformedAckSessionID)
-		
+
 		if err == nil {
 			t.Error("Expected error when acknowledgement is malformed")
 		} else if !strings.Contains(err.Error(), "failed to parse interrupt acknowledgement") {
 			t.Errorf("Expected parse error, got: %v", err)
 		}
-		
+
 		t.Logf("Malformed acknowledgement correctly rejected: %v", err)
 	})
-	
+
 	// Test 6: Session still active after interrupt is reported as failure
 	t.Run("SessionStillActiveAfterInterrupt", func(t *testing.T) {
 		stillActiveSessionID := "still-active-session"
 		adapter.AddManagedSession(stillActiveSessionID)
-		
+
 		fakeRunner := NewFakeCommandRunner()
 		adapter.SetCommandRunner(fakeRunner)
-		
+
 		// Configure successful interrupt response
 		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", stillActiveSessionID)
 		fakeRunner.AddCommandOutput(interruptCmd, `{"interrupted":true}`)
-		
+
 		// Configure active sessions to show session is STILL active (verification fails)
 		activeSessionsCmd := "opencode api GET /api/session/active"
 		fakeRunner.AddCommandOutput(activeSessionsCmd, fmt.Sprintf(`{"data":{"%s":{"type":"running"}}}`, stillActiveSessionID))
-		
+
 		ctx := context.Background()
 		err := interrupter.InterruptSession(ctx, stillActiveSessionID)
-		
+
 		if err == nil {
 			t.Error("Expected error when session is still active after interrupt")
 		} else if !strings.Contains(err.Error(), "still active after interrupt acknowledgement") {
 			t.Errorf("Expected verification failure error, got: %v", err)
 		}
-		
+
 		t.Logf("Session still active correctly reported as failure: %v", err)
 	})
 }
@@ -474,7 +474,7 @@ func TestWatchdogEventIngestion(t *testing.T) {
 
 		// Monitor the session
 		err := watchdog.MonitorSession(context.Background(), testSessionID)
-		
+
 		// Should not error (no cycle detected yet)
 		if err != nil {
 			t.Errorf("Expected no error for single event, got: %v", err)
@@ -808,7 +808,7 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 		sessionExport := SessionExport{
 			Info: SessionInfo{
 				ID:      testSessionID,
-				Outcome: "completed", // Terminal state
+				Outcome: "succeeded", // Terminal state
 			},
 			Messages: []Message{
 				{
@@ -884,7 +884,7 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 
 		// Create context with cancellation for testing
 		ctx, cancel := context.WithCancel(context.Background())
-		
+
 		// Start continuous monitoring in a goroutine
 		done := make(chan error, 1)
 		go func() {
@@ -1016,7 +1016,7 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 		// Create a context that's already cancelled
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel() // Cancel immediately
-		
+
 		err := watchdog.MonitorSessionContinuous(ctx, testSessionID)
 		if err == nil {
 			t.Error("Expected cancellation error for already cancelled monitoring")

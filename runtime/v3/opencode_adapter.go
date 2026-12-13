@@ -327,8 +327,9 @@ func (a *OpenCodeAdapter) IsSessionQuiescent(ctx context.Context, sessionID stri
 		return false, fmt.Errorf("failed to export session %s: %w", sessionID, err)
 	}
 
-	// Check if session has a terminal outcome
-	if export.Info.Outcome != "completed" && export.Info.Outcome != "interrupted" {
+	// Check if session has a terminal outcome. The verified OpenCode v2.2.5
+	// literals are "succeeded", "failed" and "interrupted".
+	if !IsTerminalSessionOutcome(export.Info.Outcome) {
 		return false, nil
 	}
 

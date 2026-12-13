@@ -110,6 +110,10 @@ func NewRuntime(config *RuntimeConfig) (*Runtime, error) {
 	// Note: Budget configuration is set via the controller's budget
 	runtime.controller.Budget().TargetTokens = config.TargetTokens
 	runtime.controller.Budget().WarningTokens = config.WarningTokens
+	
+	// Synchronize budget enforcer's budget with controller's configured thresholds
+	// This ensures command-line flags affect telemetry budget evaluation
+	runtime.budgetEnforcer.SetBudgetTargets(config.TargetTokens, config.WarningTokens)
 
 	// Initialize atomic checkpoint system
 	runtime.checkpoint = v3.NewAtomicCheckpoint(

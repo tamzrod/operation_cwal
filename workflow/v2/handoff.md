@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 63
+Checkpoint: 64
 Date: 2026-12-13
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-TELEMETRY-INTEGRATION
+CURRENT: V3-P001-R6-BUDGET-SYNC
 Status: COMPLETE
-Baseline: 61cea76 (CP62)
+Baseline: ad8100e (CP63)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP64 budget enforcer threshold synchronization complete. Fixed defect where command-line flags --target-tokens and --warning-tokens were ineffective for telemetry budget evaluation. Added SetBudgetTargets method to ContextBudgetEnforcer and called it in NewRuntime() after setting controller budget from config. Test coverage: 4 subtests verifying default thresholds, custom thresholds affect evaluation, custom trip threshold blocks execution, and thread-safe updates. All tests pass with race detection (1.014s focused, 5.632s + 1.012s full suite). Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP63 completed-request telemetry integration complete. Integrated GetCompletedRequestTelemetry into executeMicrotask() to provide delayed feedback for context budget enforcement. The integration calls telemetry extraction after session identity verification but before monitoring, evaluates budget decisions using EvaluateCompletedRequest with 16K warning and 20K trip thresholds, blocks execution when fresh telemetry trips budget, logs warnings at threshold, and handles stale/missing/invalid telemetry gracefully without blocking. Test coverage: 7 subtests verifying fresh within budget, warning threshold, trip threshold, stale non-enforceable, missing non-enforceable, non-terminal rejected, interrupted accepted. All tests pass with race detection (1.013s). Full suite passes. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
@@ -20,4 +22,4 @@ CP59 owner clarification: autonomous execution covers the approved runtime-first
 
 ## Next exact action
 Autonomously analyze remaining CP56 telemetry/runtime defects against roadmap and promote next small independently useful corrective unit via PLAN.md. Prioritize remaining telemetry validity checks, schema compatibility, delayed feedback integration and fail-closed live occupancy tests as evidence warrants. Do not wait for missing MT02–MT07 text or routine approval; use own task IDs and evidence, never assert unseen review. Preserve independent readiness gates.
-Read bounded task workflow/v2/tasks/V3-P001-R6-TELEMETRY-INTEGRATION.md. Do not read full historical task unless necessary. One task at a time, autonomous progressive planning across authorized scope. Resume with operation cwal alone.
+Read bounded task workflow/v2/tasks/V3-P001-R6-BUDGET-SYNC.md. Do not read full historical task unless necessary. One task at a time, autonomous progressive planning across authorized scope. Resume with operation cwal alone.

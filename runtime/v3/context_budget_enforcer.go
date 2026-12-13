@@ -63,6 +63,16 @@ func (cbe *ContextBudgetEnforcer) SetTelemetryKnown(known bool) {
 	cbe.budget.UnknownTelemetry = !known
 }
 
+// SetBudgetTargets updates the budget enforcer's target and warning thresholds.
+// This allows command-line configuration to affect telemetry budget evaluation.
+func (cbe *ContextBudgetEnforcer) SetBudgetTargets(targetTokens, warningTokens int) {
+	cbe.mu.Lock()
+	defer cbe.mu.Unlock()
+	
+	cbe.budget.TargetTokens = targetTokens
+	cbe.budget.WarningTokens = warningTokens
+}
+
 // TrackSessionOccupancy tracks token occupancy for a session.
 func (cbe *ContextBudgetEnforcer) TrackSessionOccupancy(sessionID string, promptTokens, completionTokens int) error {
 	cbe.mu.Lock()

@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 61
+Checkpoint: 62
 Date: 2026-12-13
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-OCCUPANCY-OVERFLOW
+CURRENT: V3-P001-R6-SESSION-OUTCOME
 Status: COMPLETE
-Baseline: 374131e (CP60)
+Baseline: 61cea76 (CP61)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP62 session outcome validation complete. Added validation that export.Info.Outcome is terminal ("completed" or "interrupted") before extracting completed-request telemetry. Non-terminal outcomes (running, error, unknown, empty) now rejected with explicit INVALID error. Test coverage: 4 non-terminal outcomes rejected, 2 terminal outcomes accepted. Updated all existing test exports to include outcome field. 19 focused tests pass with race detection (1.019s), full suite passes (11.704s). Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP61 occupancy overflow protection complete. Added integer overflow detection before computing PromptOccupancy in GetCompletedRequestTelemetryAt. Uses maxInt constant to check if InputTokens + CacheReadTokens would overflow, then checks if the sum plus CacheWriteTokens would overflow. Returns explicit INVALID error on overflow. Test coverage: MaxInt-1 boundary values prove overflow detection; large but valid values (1 billion each) accepted correctly. 15 focused tests pass with race detection (1.011s), full suite passes (8.942s). Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
@@ -16,4 +18,4 @@ CP59 owner clarification: autonomous execution covers the approved runtime-first
 
 ## Next exact action
 Autonomously analyze remaining CP56 telemetry/runtime defects against roadmap and promote next small independently useful corrective unit via PLAN.md. Prioritize remaining telemetry validity checks, schema compatibility, delayed feedback integration and fail-closed live occupancy tests as evidence warrants. Do not wait for missing MT02–MT07 text or routine approval; use own task IDs and evidence, never assert unseen review. Preserve independent readiness gates.
-Read bounded task workflow/v2/tasks/V3-P001-R6-OCCUPANCY-OVERFLOW.md. Do not read full historical task unless necessary. One task at a time, autonomous progressive planning across authorized scope. Resume with operation cwal alone.
+Read bounded task workflow/v2/tasks/V3-P001-R6-SESSION-OUTCOME.md. Do not read full historical task unless necessary. One task at a time, autonomous progressive planning across authorized scope. Resume with operation cwal alone.

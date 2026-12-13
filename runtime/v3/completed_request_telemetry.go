@@ -107,6 +107,13 @@ func (a *OpenCodeAdapter) GetCompletedRequestTelemetryAt(
 		return nil, fmt.Errorf("INVALID completed-request telemetry: requested session %s does not match exported session %s", sessionID, export.Info.ID)
 	}
 
+	// Validate that session has a terminal outcome before extracting telemetry.
+	// Non-terminal sessions (running, error, etc.) may have incomplete or unreliable
+	// provider finish usage in their messages.
+	if export.Info.Outcome != "completed" && export.Info.Outcome != "interrupted" {
+		return nil, fmt.Errorf("INVALID completed-request telemetry for session %s: session outcome is %q, expected terminal outcome (completed or interrupted)", sessionID, export.Info.Outcome)
+	}
+
 	telemetry := &CompletedRequestTelemetry{
 		SessionID: attributedSessionID,
 		Scope:     CompletedRequestScope,

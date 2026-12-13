@@ -416,6 +416,16 @@ func (w *Watchdog) RecordCommandForMonitoring(record CommandRecord) {
 	w.cycleDetector.RecordCommand(record)
 }
 
+// CycleDetector returns the cycle detector for testing and verification.
+func (w *Watchdog) CycleDetector() *CycleDetector {
+	return w.cycleDetector
+}
+
+// NoProgressDetector returns the no-progress detector for testing and verification.
+func (w *Watchdog) NoProgressDetector() *NoProgressDetector {
+	return w.noProgressDet
+}
+
 // GetNegativeControlTests returns test cases for productive repeated work.
 func (w *Watchdog) GetNegativeControlTests() []NegativeControlTest {
 	return []NegativeControlTest{

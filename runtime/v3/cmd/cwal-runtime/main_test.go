@@ -277,3 +277,40 @@ func TestCurrentTaskParsingIntegration(t *testing.T) {
 
 	t.Logf("Extracted CURRENT task: %s", taskID)
 }
+
+// TestWatchdogIntegrationInRuntime tests that watchdog monitoring is integrated into the runtime execution pipeline.
+func TestWatchdogIntegrationInRuntime(t *testing.T) {
+	// Create a runtime instance with test configuration
+	config := &RuntimeConfig{
+		PackageID:       "V3-P001",
+		Branch:          "v3-preparation",
+		TrustedUpstream: "origin/v3-preparation",
+		TargetTokens:    20000,
+		WarningTokens:   16000,
+		MaxRetries:      3,
+		DryRun:          true, // Use dry run to avoid actual execution
+		Verbose:         false,
+		SessionID:       "test-session-123",
+	}
+
+	runtime, err := NewRuntime(config)
+	if err != nil {
+		t.Fatalf("Failed to create runtime: %v", err)
+	}
+
+	// Verify watchdog is initialized
+	if runtime.watchdog == nil {
+		t.Fatal("Expected watchdog to be initialized in runtime")
+	}
+
+	// Verify watchdog has required components
+	if runtime.watchdog.CycleDetector() == nil {
+		t.Error("Expected watchdog to have cycle detector")
+	}
+
+	if runtime.watchdog.NoProgressDetector() == nil {
+		t.Error("Expected watchdog to have no-progress detector")
+	}
+
+	t.Log("Watchdog integration verified: runtime has watchdog with cycle detection and progress tracking")
+}

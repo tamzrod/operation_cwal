@@ -347,6 +347,12 @@ func (r *Runtime) executeMicrotask() error {
 		return fmt.Errorf("context budget exceeded or unknown for session %s", sessionID)
 	}
 
+	// Monitor session for loops and no-progress conditions using watchdog
+	log.Printf("Monitoring session %s for loop detection and progress tracking", sessionID)
+	if err := r.watchdog.MonitorSession(sessionID); err != nil {
+		return fmt.Errorf("watchdog monitoring failed for session %s: %w", sessionID, err)
+	}
+
 	log.Printf("Microtask execution completed with session %s", sessionID)
 	return nil
 }

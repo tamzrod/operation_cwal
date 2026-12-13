@@ -1,6 +1,7 @@
 package v3
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os/exec"
@@ -11,6 +12,7 @@ import (
 // CommandRunner is the interface for executing commands (for testing).
 type CommandRunner interface {
 	Run(command string) (string, error)
+	RunContext(ctx context.Context, command string) (string, error)
 }
 
 // OpenCodeAdapter provides integration with OpenCode v2.2.5 API.
@@ -124,6 +126,23 @@ func (a *OpenCodeAdapter) runCommand(args ...string) (string, error) {
 	return string(output), nil
 }
 
+// runCommandContext executes a command with context support using the injected runner or real exec.
+func (a *OpenCodeAdapter) runCommandContext(ctx context.Context, args ...string) (string, error) {
+	if a.commandRunner != nil {
+		// Use injected runner for testing with context
+		cmdStr := strings.Join(append([]string{"opencode"}, args...), " ")
+		return a.commandRunner.RunContext(ctx, cmdStr)
+	}
+	
+	// Use real command execution with context
+	cmd := exec.CommandContext(ctx, "opencode", args...)
+	output, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return string(output), nil
+}
+
 // DiscoverService discovers the OpenCode background service URL.
 func (a *OpenCodeAdapter) DiscoverService() error {
 	cmd := exec.Command("opencode", "service", "status")
@@ -163,8 +182,8 @@ func (a *OpenCodeAdapter) IsManagedSession(sessionID string) bool {
 
 // GetActiveSessions returns the list of currently active sessions from the API.
 // This is the authoritative source of current session activity.
-func (a *OpenCodeAdapter) GetActiveSessions() ([]string, error) {
-	output, err := a.runCommand("api", "GET", "/api/session/active")
+func (a *OpenCodeAdapter) GetActiveSessions(ctx context.Context) ([]string, error) {
+	output, err := a.runCommandContext(ctx, "api", "GET", "/api/session/active")
 	if err != nil {
 		return nil, fmt.Errorf("failed to get active sessions: %w", err)
 	}
@@ -183,8 +202,8 @@ func (a *OpenCodeAdapter) GetActiveSessions() ([]string, error) {
 }
 
 // IsSessionActive checks if a specific session is currently active.
-func (a *OpenCodeAdapter) IsSessionActive(sessionID string) (bool, error) {
-	activeSessions, err := a.GetActiveSessions()
+func (a *OpenCodeAdapter) IsSessionActive(ctx context.Context, sessionID string) (bool, error) {
+	activeSessions, err := a.GetActiveSessions(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -223,19 +242,19 @@ func (a *OpenCodeAdapter) ListSessions() ([]string, error) {
 }
 
 // ExportSession exports a session by ID.
-func (a *OpenCodeAdapter) ExportSession(sessionID string) (*SessionExport, error) {
+func (a *OpenCodeAdapter) ExportSession(ctx context.Context, sessionID string) (*SessionExport, error) {
 	// Use the injected command runner if available (for testing)
 	var output []byte
 	var err error
 	
 	if a.commandRunner != nil {
 		cmdStr := fmt.Sprintf("opencode session export %s", sessionID)
-		outputStr, cmdErr := a.commandRunner.Run(cmdStr)
+		outputStr, cmdErr := a.commandRunner.RunContext(ctx, cmdStr)
 		output = []byte(outputStr)
 		err = cmdErr
 	} else {
-		// Use real command execution
-		cmd := exec.Command("opencode", "session", "export", sessionID)
+		// Use real command execution with context
+		cmd := exec.CommandContext(ctx, "opencode", "session", "export", sessionID)
 		output, err = cmd.Output()
 	}
 	
@@ -258,8 +277,8 @@ func (a *OpenCodeAdapter) ExportSession(sessionID string) (*SessionExport, error
 
 // GetSessionContextOccupancy returns the actual context occupancy for a session.
 // This distinguishes cumulative token counts from actual context occupancy.
-func (a *OpenCodeAdapter) GetSessionContextOccupancy(sessionID string) (int, error) {
-	export, err := a.ExportSession(sessionID)
+func (a *OpenCodeAdapter) GetSessionContextOccupancy(ctx context.Context, sessionID string) (int, error) {
+	export, err := a.ExportSession(ctx, sessionID)
 	if err != nil {
 		return 0, err
 	}
@@ -296,9 +315,9 @@ func (a *OpenCodeAdapter) GetSessionContextOccupancy(sessionID string) (int, err
 }
 
 // IsSessionQuiescent checks if a session is quiescent (idle and stable).
-func (a *OpenCodeAdapter) IsSessionQuiescent(sessionID string) (bool, error) {
+func (a *OpenCodeAdapter) IsSessionQuiescent(ctx context.Context, sessionID string) (bool, error) {
 	// First check if the session is active using the authoritative API
-	isActive, err := a.IsSessionActive(sessionID)
+	isActive, err := a.IsSessionActive(ctx, sessionID)
 	if err != nil {
 		return false, fmt.Errorf("failed to check if session %s is active: %w", sessionID, err)
 	}
@@ -309,7 +328,7 @@ func (a *OpenCodeAdapter) IsSessionQuiescent(sessionID string) (bool, error) {
 	}
 
 	// Get session export for additional verification
-	export, err := a.ExportSession(sessionID)
+	export, err := a.ExportSession(ctx, sessionID)
 	if err != nil {
 		return false, fmt.Errorf("failed to export session %s: %w", sessionID, err)
 	}
@@ -328,8 +347,8 @@ func (a *OpenCodeAdapter) IsSessionQuiescent(sessionID string) (bool, error) {
 }
 
 // GetSessionTokens returns token usage for a session.
-func (a *OpenCodeAdapter) GetSessionTokens(sessionID string) (*TokenInfo, error) {
-	export, err := a.ExportSession(sessionID)
+func (a *OpenCodeAdapter) GetSessionTokens(ctx context.Context, sessionID string) (*TokenInfo, error) {
+	export, err := a.ExportSession(ctx, sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -339,8 +358,8 @@ func (a *OpenCodeAdapter) GetSessionTokens(sessionID string) (*TokenInfo, error)
 
 // VerifyQuiescence verifies that a session is quiescent before state transition.
 // This should be called before CHECKPOINT_PUBLISH to ensure no active processing.
-func (a *OpenCodeAdapter) VerifyQuiescence(sessionID string) error {
-	quiescent, err := a.IsSessionQuiescent(sessionID)
+func (a *OpenCodeAdapter) VerifyQuiescence(ctx context.Context, sessionID string) error {
+	quiescent, err := a.IsSessionQuiescent(ctx, sessionID)
 	if err != nil {
 		return fmt.Errorf("failed to verify quiescence: %w", err)
 	}
@@ -354,9 +373,9 @@ func (a *OpenCodeAdapter) VerifyQuiescence(sessionID string) error {
 
 // CheckContextBudget checks if a session's token usage is within budget.
 // Returns true if within budget, false if exceeded or unknown.
-func (a *OpenCodeAdapter) CheckContextBudget(sessionID string) (bool, error) {
+func (a *OpenCodeAdapter) CheckContextBudget(ctx context.Context, sessionID string) (bool, error) {
 	// Get actual context occupancy instead of cumulative tokens
-	contextOccupancy, err := a.GetSessionContextOccupancy(sessionID)
+	contextOccupancy, err := a.GetSessionContextOccupancy(ctx, sessionID)
 	if err != nil {
 		return false, err
 	}
@@ -378,14 +397,14 @@ func (a *OpenCodeAdapter) CheckContextBudget(sessionID string) (bool, error) {
 
 // InterruptSession interrupts a session using the verified native API.
 // This is restricted to explicitly managed session IDs only.
-func (a *OpenCodeAdapter) InterruptSession(sessionID string) error {
+func (a *OpenCodeAdapter) InterruptSession(ctx context.Context, sessionID string) error {
 	// Check if the session is explicitly managed
 	if !a.IsManagedSession(sessionID) {
 		return fmt.Errorf("session %s is not explicitly managed, cannot interrupt", sessionID)
 	}
 
-	// Use the verified native API endpoint
-	output, err := a.runCommand("api", "POST", fmt.Sprintf("/api/session/%s/interrupt", sessionID))
+	// Use the verified native API endpoint with context
+	output, err := a.runCommandContext(ctx, "api", "POST", fmt.Sprintf("/api/session/%s/interrupt", sessionID))
 	if err != nil {
 		return fmt.Errorf("failed to interrupt session %s: %w", sessionID, err)
 	}
@@ -406,7 +425,7 @@ func (a *OpenCodeAdapter) InterruptSession(sessionID string) error {
 	// that the managed session is no longer active, using bounded verification
 	maxAttempts := 3
 	for attempt := 0; attempt < maxAttempts; attempt++ {
-		isActive, err := a.IsSessionActive(sessionID)
+		isActive, err := a.IsSessionActive(ctx, sessionID)
 		if err != nil {
 			return fmt.Errorf("failed to verify session %s is inactive after interrupt: %w", sessionID, err)
 		}
@@ -421,8 +440,13 @@ func (a *OpenCodeAdapter) InterruptSession(sessionID string) error {
 			return fmt.Errorf("session %s still active after interrupt acknowledgement (verified %d times)", sessionID, maxAttempts)
 		}
 
-		// Brief pause before retry (bounded verification)
-		time.Sleep(100 * time.Millisecond)
+		// Brief pause before retry (bounded verification) with context support
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("interrupt verification cancelled for session %s: %w", sessionID, ctx.Err())
+		case <-time.After(100 * time.Millisecond):
+			// Continue to next attempt
+		}
 	}
 
 	return nil
@@ -443,7 +467,8 @@ func (a *OpenCodeAdapter) ValidateIntegration() error {
 	}
 
 	// Check if we can get active sessions (authoritative source)
-	_, err = a.GetActiveSessions()
+	ctx := context.Background()
+	_, err = a.GetActiveSessions(ctx)
 	if err != nil {
 		return fmt.Errorf("active sessions check failed: %w", err)
 	}

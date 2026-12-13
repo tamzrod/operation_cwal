@@ -1,6 +1,7 @@
 package v3
 
 import (
+	"context"
 	"testing"
 )
 
@@ -45,7 +46,8 @@ func TestOpenCodeAdapterActiveSessions(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 
 	// Test active sessions retrieval (authoritative source)
-	activeSessions, err := adapter.GetActiveSessions()
+	ctx := context.Background()
+	activeSessions, err := adapter.GetActiveSessions(ctx)
 	if err != nil {
 		t.Logf("Active sessions check failed: %v", err)
 		return
@@ -94,8 +96,9 @@ func TestOpenCodeAdapterInterruptRestriction(t *testing.T) {
 
 	// Test interrupt restriction - should fail for unmanaged sessions
 	unmanagedSessionID := "unmanaged-session"
+	ctx := context.Background()
 	
-	err := adapter.InterruptSession(unmanagedSessionID)
+	err := adapter.InterruptSession(ctx, unmanagedSessionID)
 	if err == nil {
 		t.Error("Expected error when trying to interrupt unmanaged session")
 	} else {
@@ -105,7 +108,7 @@ func TestOpenCodeAdapterInterruptRestriction(t *testing.T) {
 	// Add as managed and test (this will likely fail due to API, but should not fail due to restriction)
 	adapter.AddManagedSession(unmanagedSessionID)
 	
-	err = adapter.InterruptSession(unmanagedSessionID)
+	err = adapter.InterruptSession(ctx, unmanagedSessionID)
 	// We expect this to fail due to API issues in test environment, but not due to restriction
 	if err != nil && err.Error() == "session unmanaged-session is not explicitly managed, cannot interrupt" {
 		t.Error("Expected different error for managed session")
@@ -126,7 +129,8 @@ func TestOpenCodeAdapterContextOccupancy(t *testing.T) {
 
 	// Test context occupancy extraction on first session
 	sessionID := sessions[0]
-	occupancy, err := adapter.GetSessionContextOccupancy(sessionID)
+	ctx := context.Background()
+	occupancy, err := adapter.GetSessionContextOccupancy(ctx, sessionID)
 	if err != nil {
 		t.Logf("Context occupancy extraction failed: %v", err)
 		return
@@ -147,7 +151,8 @@ func TestOpenCodeAdapterQuiescenceCheck(t *testing.T) {
 
 	// Test quiescence check on first session
 	sessionID := sessions[0]
-	quiescent, err := adapter.IsSessionQuiescent(sessionID)
+	ctx := context.Background()
+	quiescent, err := adapter.IsSessionQuiescent(ctx, sessionID)
 	if err != nil {
 		t.Logf("Quiescence check failed: %v", err)
 		return
@@ -178,9 +183,10 @@ func TestOpenCodeAdapterNegativeTests(t *testing.T) {
 	adapter := NewOpenCodeAdapter(controller)
 
 	// Test that unimplemented functionality fails explicitly
+	ctx := context.Background()
 	
 	// 1. Test interrupting non-existent session
-	err := adapter.InterruptSession("non-existent-session")
+	err := adapter.InterruptSession(ctx, "non-existent-session")
 	if err == nil {
 		t.Error("Expected error for non-existent session interrupt")
 	} else {
@@ -188,7 +194,7 @@ func TestOpenCodeAdapterNegativeTests(t *testing.T) {
 	}
 
 	// 2. Test getting context occupancy for non-existent session
-	_, err = adapter.GetSessionContextOccupancy("non-existent-session")
+	_, err = adapter.GetSessionContextOccupancy(ctx, "non-existent-session")
 	if err == nil {
 		t.Error("Expected error for non-existent session context occupancy")
 	} else {
@@ -196,7 +202,7 @@ func TestOpenCodeAdapterNegativeTests(t *testing.T) {
 	}
 
 	// 3. Test quiescence check for non-existent session
-	_, err = adapter.IsSessionQuiescent("non-existent-session")
+	_, err = adapter.IsSessionQuiescent(ctx, "non-existent-session")
 	if err == nil {
 		t.Error("Expected error for non-existent session quiescence check")
 	} else {

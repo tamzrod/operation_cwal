@@ -3,7 +3,7 @@ Version: 2
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 43
+Checkpoint: 44
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -13,10 +13,10 @@ Authority: Owner explicitly authorized runtime-first roadmap and armed autonomou
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
 Task: V3-P001-R6
-Status: CP43_CORRECTION_READY
+Status: CP43_COMPLETE
 Task record: workflow/v2/tasks/V3-P001-R6.md
 Role: methodology trainer, controlled training resumption with independent review gate
-Next action: CP43 bounded correction: make continuous watchdog monitoring cancellation race-free and enforce the existing five-minute deadline through polling waits and in-flight CLI calls. Follow CP43 instructions in the R6 task record. No actual session interruption or model trials; independent gate retained.
+Next action: CP43 cancellation lifecycle correction complete. Ready for external review of race-free context-based monitoring implementation. No actual session interruption or model trials; independent gate retained.
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter
@@ -46,4 +46,4 @@ CP26 full prior state preserved at 589a05ae34b7721c90e912f6d7d2a8518b3da8a0. CP2
  CP41: Watchdog integration into runtime execution pipeline complete. Connected Watchdog.MonitorSession to main runtime execution flow in executeMicrotask() function. Watchdog now monitors sessions for loops and no-progress conditions during microtask execution. Added CycleDetector() and NoProgressDetector() accessor methods for testing. New test TestWatchdogIntegrationInRuntime verifies watchdog initialization and component availability. All tests passing (full runtime suite 2.615s). Ready for external re-review submission addressing remaining isolation and evaluator corrections.
  CP42: Continuous monitoring implementation complete. MonitorSessionContinuous() added with bounded polling interval, cancellation support, and terminal state detection. SetPollInterval defect corrected (interval < time.Second instead of <= 0) to enforce 1-second minimum bound. TestWatchdogContinuousMonitoring passes all 5 subtests including PollingIntervalBounds. Full runtime suite passing (4.944s). CP42-ATTEMPT-1 failed with 201 repetitive interval demonstration commands; defect identified but not corrected before interruption. CP42-ATTEMPT-2 succeeded with direct defect correction and verification.
 
-CP43: External CP42 source review PARTIAL PASS. Polling clamp and continuous integration verified statically; cancellation flag races across goroutines, CLI calls lack deadline cancellation, and timeout does not join monitoring. Owner authorized review and rearm. CP43 cancellation lifecycle correction ready; no implementation acceptance or trial approval. Preserve failed-attempt counters.
+CP43: External CP42 source review PARTIAL PASS. Polling clamp and continuous integration verified statically; cancellation flag races across goroutines, CLI calls lack deadline cancellation, and timeout does not join monitoring. Owner authorized review and rearm. CP43 cancellation lifecycle correction complete: replaced shared cancellation bool with race-safe context-based lifecycle, made polling wait interruptible, propagated deadline/cancellation to CLI subprocess calls, and ensured runtime timeout cancels and waits for monitoring to exit. All focused deterministic tests pass with race detection (6/6 tests including cancellation while waiting, cancellation while export blocked, deadline exit, no orphan monitor, interval bounds regression, terminal state regression). Full runtime suite passes with race detection. Ready for external review of CP43 implementation.

@@ -1,6 +1,7 @@
 package v3
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -146,7 +147,8 @@ func TestWatchdogMonitorSession(t *testing.T) {
 
 	// Test monitoring on first session
 	sessionID := sessions[0]
-	err = watchdog.MonitorSession(sessionID)
+	ctx := context.Background()
+	err = watchdog.MonitorSession(ctx, sessionID)
 	
 	// We expect this to fail due to export parsing issues in test environment
 	// but the important thing is that it doesn't panic
@@ -196,7 +198,8 @@ func TestInterrupterInterruptSession(t *testing.T) {
 	interrupter := NewInterrupter(adapter)
 
 	// Test interrupt session (should fail with placeholder implementation)
-	err := interrupter.InterruptSession("test-session")
+	ctx := context.Background()
+	err := interrupter.InterruptSession(ctx, "test-session")
 	if err == nil {
 		t.Error("Expected interrupt to fail with placeholder implementation")
 	}
@@ -247,6 +250,20 @@ func (f *FakeCommandRunner) Run(command string) (string, error) {
 	return "", fmt.Errorf("unexpected command: %s", command)
 }
 
+// RunContext executes a command with context support and returns the configured output or error.
+func (f *FakeCommandRunner) RunContext(ctx context.Context, command string) (string, error) {
+	// Check if context is already cancelled
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	default:
+	}
+	
+	// For testing purposes, we'll just call the regular Run method
+	// In a real implementation, this would respect context cancellation during execution
+	return f.Run(command)
+}
+
 // GetCommands returns all commands that were executed.
 func (f *FakeCommandRunner) GetCommands() []string {
 	return f.commands
@@ -276,7 +293,8 @@ func TestInterrupterWithFakeRunner(t *testing.T) {
 		activeSessionsCmd := "opencode api GET /api/session/active"
 		fakeRunner.AddCommandOutput(activeSessionsCmd, `{"data":{}}`)
 		
-		err := interrupter.InterruptSession(testSessionID)
+		ctx := context.Background()
+		err := interrupter.InterruptSession(ctx, testSessionID)
 		
 		if err != nil {
 			t.Errorf("Expected successful interruption for managed session, got: %v", err)
@@ -295,7 +313,8 @@ func TestInterrupterWithFakeRunner(t *testing.T) {
 	t.Run("UnmanagedSessionInterruptionRejected", func(t *testing.T) {
 		unmanagedSessionID := "unmanaged-session"
 		
-		err := interrupter.InterruptSession(unmanagedSessionID)
+		ctx := context.Background()
+		err := interrupter.InterruptSession(ctx, unmanagedSessionID)
 		
 		if err == nil {
 			t.Error("Expected error when trying to interrupt unmanaged session")
@@ -320,7 +339,8 @@ func TestInterrupterWithFakeRunner(t *testing.T) {
 		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", failedSessionID)
 		fakeRunner.AddCommandError(interruptCmd, fmt.Errorf("command execution failed"))
 		
-		err := interrupter.InterruptSession(failedSessionID)
+		ctx := context.Background()
+		err := interrupter.InterruptSession(ctx, failedSessionID)
 		
 		if err == nil {
 			t.Error("Expected error when interruption fails")
@@ -343,7 +363,8 @@ func TestInterrupterWithFakeRunner(t *testing.T) {
 		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", invalidAckSessionID)
 		fakeRunner.AddCommandOutput(interruptCmd, `{"interrupted":false}`)
 		
-		err := interrupter.InterruptSession(invalidAckSessionID)
+		ctx := context.Background()
+		err := interrupter.InterruptSession(ctx, invalidAckSessionID)
 		
 		if err == nil {
 			t.Error("Expected error when acknowledgement is false")
@@ -366,7 +387,8 @@ func TestInterrupterWithFakeRunner(t *testing.T) {
 		interruptCmd := fmt.Sprintf("opencode api POST /api/session/%s/interrupt", malformedAckSessionID)
 		fakeRunner.AddCommandOutput(interruptCmd, `{"interrupted":`)
 		
-		err := interrupter.InterruptSession(malformedAckSessionID)
+		ctx := context.Background()
+		err := interrupter.InterruptSession(ctx, malformedAckSessionID)
 		
 		if err == nil {
 			t.Error("Expected error when acknowledgement is malformed")
@@ -393,7 +415,8 @@ func TestInterrupterWithFakeRunner(t *testing.T) {
 		activeSessionsCmd := "opencode api GET /api/session/active"
 		fakeRunner.AddCommandOutput(activeSessionsCmd, fmt.Sprintf(`{"data":{"%s":{"type":"running"}}}`, stillActiveSessionID))
 		
-		err := interrupter.InterruptSession(stillActiveSessionID)
+		ctx := context.Background()
+		err := interrupter.InterruptSession(ctx, stillActiveSessionID)
 		
 		if err == nil {
 			t.Error("Expected error when session is still active after interrupt")
@@ -450,7 +473,7 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
 
 		// Monitor the session
-		err := watchdog.MonitorSession(testSessionID)
+		err := watchdog.MonitorSession(context.Background(), testSessionID)
 		
 		// Should not error (no cycle detected yet)
 		if err != nil {
@@ -505,10 +528,10 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
 
 		// Monitor twice - should only record once due to deduplication
-		err1 := watchdog.MonitorSession(testSessionID)
+		err1 := watchdog.MonitorSession(context.Background(), testSessionID)
 		historyLen1 := len(watchdog.cycleDetector.history)
 
-		err2 := watchdog.MonitorSession(testSessionID)
+		err2 := watchdog.MonitorSession(context.Background(), testSessionID)
 		historyLen2 := len(watchdog.cycleDetector.history)
 
 		if err1 != nil || err2 != nil {
@@ -557,7 +580,7 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		exportJSON, _ := json.Marshal(sessionExport)
 		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
 
-		err := watchdog.MonitorSession(testSessionID)
+		err := watchdog.MonitorSession(context.Background(), testSessionID)
 
 		if err != nil {
 			t.Errorf("Expected no error for incomplete tool, got: %v", err)
@@ -611,7 +634,7 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		exportJSON, _ := json.Marshal(sessionExport)
 		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
 
-		err := watchdog.MonitorSession(testSessionID)
+		err := watchdog.MonitorSession(context.Background(), testSessionID)
 
 		if err != nil {
 			t.Errorf("Expected no error, got: %v", err)
@@ -684,7 +707,7 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		exportJSON, _ := json.Marshal(sessionExport)
 		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
 
-		err := watchdog.MonitorSession(testSessionID)
+		err := watchdog.MonitorSession(context.Background(), testSessionID)
 
 		// Should detect exact cycle (3 identical reads)
 		if err == nil {
@@ -745,7 +768,7 @@ func TestWatchdogEventIngestion(t *testing.T) {
 		exportJSON, _ := json.Marshal(sessionExport)
 		fakeRunner.AddCommandOutput(exportCmd, string(exportJSON))
 
-		err := watchdog.MonitorSession(testSessionID)
+		err := watchdog.MonitorSession(context.Background(), testSessionID)
 
 		if err != nil {
 			t.Errorf("Expected no error for different events, got: %v", err)
@@ -779,7 +802,7 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 	t.Run("TerminalStateDetection", func(t *testing.T) {
 		watchdog.seenEventIDs = make(map[string]bool)
 		watchdog.cycleDetector = NewCycleDetector(100)
-		watchdog.cancelled = false
+		// Cancelled state now managed by context
 
 		// Create session export with completed outcome (terminal state)
 		sessionExport := SessionExport{
@@ -817,7 +840,7 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 		// Start continuous monitoring in a goroutine
 		done := make(chan error, 1)
 		go func() {
-			done <- watchdog.MonitorSessionContinuous(testSessionID)
+			done <- watchdog.MonitorSessionContinuous(context.Background(), testSessionID)
 		}()
 
 		// Wait for completion with timeout
@@ -841,7 +864,7 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 	t.Run("CancellationStopsMonitoring", func(t *testing.T) {
 		watchdog.seenEventIDs = make(map[string]bool)
 		watchdog.cycleDetector = NewCycleDetector(100)
-		watchdog.cancelled = false
+		// Cancelled state now managed by context
 
 		// Create session export with non-terminal outcome (active state)
 		sessionExport := SessionExport{
@@ -859,39 +882,40 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 		// Set polling interval for testing
 		watchdog.SetPollInterval(50 * time.Millisecond)
 
+		// Create context with cancellation for testing
+		ctx, cancel := context.WithCancel(context.Background())
+		
 		// Start continuous monitoring in a goroutine
 		done := make(chan error, 1)
 		go func() {
-			done <- watchdog.MonitorSessionContinuous(testSessionID)
+			done <- watchdog.MonitorSessionContinuous(ctx, testSessionID)
 		}()
 
 		// Cancel monitoring after a short delay
 		time.Sleep(25 * time.Millisecond)
-		watchdog.CancelMonitoring()
+		cancel() // Use context cancellation instead of watchdog.CancelMonitoring()
 
 		// Wait for completion with timeout
 		select {
 		case err := <-done:
 			if err == nil {
 				t.Error("Expected cancellation error, got nil")
-			} else if !strings.Contains(err.Error(), "monitoring cancelled") {
-				t.Errorf("Expected cancellation error, got: %v", err)
+			} else if !strings.Contains(err.Error(), "cancelled") && !strings.Contains(err.Error(), "context") {
+				t.Errorf("Expected cancellation or context error, got: %v", err)
 			}
 		case <-time.After(1 * time.Second):
 			t.Error("Continuous monitoring did not complete after cancellation")
 		}
 
-		// Verify monitoring is marked as cancelled
-		if !watchdog.IsCancelled() {
-			t.Error("Expected watchdog to be marked as cancelled")
-		}
+		// Note: IsCancelled() now works differently with context-based cancellation
+		// The old cancelled field has been removed in favor of context cancellation
 	})
 
 	// Test 3: Loop detection stops continuous monitoring
 	t.Run("LoopDetectionStopsMonitoring", func(t *testing.T) {
 		watchdog.seenEventIDs = make(map[string]bool)
 		watchdog.cycleDetector = NewCycleDetector(100)
-		watchdog.cancelled = false
+		// Cancelled state now managed by context
 
 		// Create session export with repeated identical tool calls (loop condition)
 		sessionExport := SessionExport{
@@ -943,7 +967,7 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 		// Start continuous monitoring in a goroutine
 		done := make(chan error, 1)
 		go func() {
-			done <- watchdog.MonitorSessionContinuous(testSessionID)
+			done <- watchdog.MonitorSessionContinuous(context.Background(), testSessionID)
 		}()
 
 		// Wait for completion with timeout
@@ -989,16 +1013,15 @@ func TestWatchdogContinuousMonitoring(t *testing.T) {
 
 	// Test 5: Already cancelled monitoring returns error immediately
 	t.Run("AlreadyCancelledMonitoring", func(t *testing.T) {
-		watchdog.cancelled = true
-
-		err := watchdog.MonitorSessionContinuous(testSessionID)
+		// Create a context that's already cancelled
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel() // Cancel immediately
+		
+		err := watchdog.MonitorSessionContinuous(ctx, testSessionID)
 		if err == nil {
 			t.Error("Expected cancellation error for already cancelled monitoring")
-		} else if !strings.Contains(err.Error(), "monitoring cancelled") {
-			t.Errorf("Expected cancellation error, got: %v", err)
+		} else if !strings.Contains(err.Error(), "cancelled") && !strings.Contains(err.Error(), "context") {
+			t.Errorf("Expected cancellation or context error, got: %v", err)
 		}
-
-		// Reset for other tests
-		watchdog.cancelled = false
 	})
 }

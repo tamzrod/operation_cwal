@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log"
@@ -338,7 +339,10 @@ func (r *Runtime) executeMicrotask() error {
 	}
 
 	// Check context budget for the actual managed session
-	withinBudget, err := r.adapter.CheckContextBudget(sessionID)
+	budgetCtx, budgetCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer budgetCancel()
+	
+	withinBudget, err := r.adapter.CheckContextBudget(budgetCtx, sessionID)
 	if err != nil {
 		return fmt.Errorf("failed to check context budget for session %s: %w", sessionID, err)
 	}
@@ -353,10 +357,17 @@ func (r *Runtime) executeMicrotask() error {
 	// Set bounded polling interval for continuous monitoring
 	r.watchdog.SetPollInterval(5 * time.Second) // 5 second polling interval
 	
-	// Start continuous monitoring in a goroutine
+	// Create context with timeout for monitoring
+	monitorCtx, monitorCancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer monitorCancel()
+	
+	// Set the cancel function in watchdog for race-safe cancellation
+	r.watchdog.SetCancelFunc(monitorCancel)
+	
+	// Start continuous monitoring in a goroutine with context
 	monitoringComplete := make(chan error, 1)
 	go func() {
-		monitoringComplete <- r.watchdog.MonitorSessionContinuous(sessionID)
+		monitoringComplete <- r.watchdog.MonitorSessionContinuous(monitorCtx, sessionID)
 	}()
 	
 	// Wait for monitoring to complete or timeout after 5 minutes (bounded)
@@ -365,9 +376,9 @@ func (r *Runtime) executeMicrotask() error {
 		if err != nil {
 			return fmt.Errorf("watchdog monitoring failed for session %s: %w", sessionID, err)
 		}
-	case <-time.After(5 * time.Minute):
-		// Timeout - cancel monitoring and return error
-		r.watchdog.CancelMonitoring()
+	case <-monitorCtx.Done():
+		// Timeout - cancel monitoring and wait for it to exit
+		monitorCancel() // Ensure cancellation is called
 		return fmt.Errorf("watchdog monitoring timeout for session %s after 5 minutes", sessionID)
 	}
 
@@ -391,8 +402,12 @@ func (r *Runtime) verify() error {
 
 	log.Printf("Verifying quiescence for session: %s", sessionID)
 
+	// Create context for verification with reasonable timeout
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
 	// Verify session quiescence using the actual managed session
-	if err := r.adapter.VerifyQuiescence(sessionID); err != nil {
+	if err := r.adapter.VerifyQuiescence(ctx, sessionID); err != nil {
 		return fmt.Errorf("session %s not quiescent: %w", sessionID, err)
 	}
 

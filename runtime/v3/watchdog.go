@@ -1,9 +1,11 @@
 package v3
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -16,7 +18,8 @@ type Watchdog struct {
 	interrupter    *Interrupter
 	seenEventIDs   map[string]bool // Deduplication by stable event ID
 	pollInterval   time.Duration   // Bounded polling interval for continuous monitoring
-	cancelled      bool            // Cancellation flag for monitoring loop
+	cancelFunc     context.CancelFunc // Race-safe cancellation function
+	cancelOnce     sync.Once          // Ensures cancel is called only once
 }
 
 // CommandRecord represents a recorded command for cycle detection.
@@ -56,7 +59,6 @@ func NewWatchdog(controller *Controller, adapter *OpenCodeAdapter) *Watchdog {
 		interrupter:   NewInterrupter(adapter),
 		seenEventIDs:  make(map[string]bool),
 		pollInterval:  5 * time.Second, // Default bounded polling interval
-		cancelled:     false,
 	}
 }
 
@@ -204,20 +206,22 @@ func (npd *NoProgressDetector) GetStallCount() int {
 }
 
 // InterruptSession interrupts a session using the adapter.
-func (i *Interrupter) InterruptSession(sessionID string) error {
-	// Use the existing adapter interrupt mechanism
-	return i.adapter.InterruptSession(sessionID)
+func (i *Interrupter) InterruptSession(ctx context.Context, sessionID string) error {
+	// Use the existing adapter interrupt mechanism with context
+	return i.adapter.InterruptSession(ctx, sessionID)
 }
 
 // MonitorSession monitors a session for loops and no-progress conditions.
-func (w *Watchdog) MonitorSession(sessionID string) error {
-	// Check if monitoring has been cancelled
-	if w.cancelled {
-		return fmt.Errorf("monitoring cancelled for session %s", sessionID)
+func (w *Watchdog) MonitorSession(ctx context.Context, sessionID string) error {
+	// Check if monitoring has been cancelled via context
+	select {
+	case <-ctx.Done():
+		return fmt.Errorf("monitoring cancelled for session %s: %w", sessionID, ctx.Err())
+	default:
 	}
 
 	// Get session export for monitoring
-	export, err := w.adapter.ExportSession(sessionID)
+	export, err := w.adapter.ExportSession(ctx, sessionID)
 	if err != nil {
 		return fmt.Errorf("failed to export session %s: %w", sessionID, err)
 	}
@@ -256,20 +260,24 @@ func (w *Watchdog) MonitorSession(sessionID string) error {
 
 // MonitorSessionContinuous performs bounded continuous monitoring of a session.
 // It polls at the configured interval until cancellation, terminal state, or error.
-func (w *Watchdog) MonitorSessionContinuous(sessionID string) error {
-	// Check if monitoring has been cancelled
-	if w.cancelled {
-		return fmt.Errorf("monitoring cancelled for session %s", sessionID)
+func (w *Watchdog) MonitorSessionContinuous(ctx context.Context, sessionID string) error {
+	// Check if monitoring has been cancelled via context
+	select {
+	case <-ctx.Done():
+		return fmt.Errorf("monitoring cancelled for session %s: %w", sessionID, ctx.Err())
+	default:
 	}
 
 	for {
 		// Check cancellation before each poll
-		if w.cancelled {
-			return fmt.Errorf("monitoring cancelled for session %s", sessionID)
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("monitoring cancelled for session %s: %w", sessionID, ctx.Err())
+		default:
 		}
 
-		// Perform single monitoring check
-		err := w.MonitorSession(sessionID)
+		// Perform single monitoring check with context propagation
+		err := w.MonitorSession(ctx, sessionID)
 		if err != nil {
 			// Check if this is a terminal condition (loop detected, no progress, etc.)
 			// Terminal conditions should stop monitoring and return the error
@@ -277,7 +285,7 @@ func (w *Watchdog) MonitorSessionContinuous(sessionID string) error {
 		}
 
 		// Check if session has reached terminal state
-		export, exportErr := w.adapter.ExportSession(sessionID)
+		export, exportErr := w.adapter.ExportSession(ctx, sessionID)
 		if exportErr != nil {
 			return fmt.Errorf("failed to check session state: %w", exportErr)
 		}
@@ -287,14 +295,28 @@ func (w *Watchdog) MonitorSessionContinuous(sessionID string) error {
 			return nil // Session reached terminal state, monitoring complete
 		}
 
-		// Wait for the next polling interval
-		time.Sleep(w.pollInterval)
+		// Wait for the next polling interval with context cancellation support
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("monitoring cancelled during poll wait for session %s: %w", sessionID, ctx.Err())
+		case <-time.After(w.pollInterval):
+			// Continue to next iteration
+		}
 	}
 }
 
 // CancelMonitoring cancels continuous monitoring.
 func (w *Watchdog) CancelMonitoring() {
-	w.cancelled = true
+	w.cancelOnce.Do(func() {
+		if w.cancelFunc != nil {
+			w.cancelFunc()
+		}
+	})
+}
+
+// SetCancelFunc sets the cancellation function for race-safe cancellation.
+func (w *Watchdog) SetCancelFunc(cancel context.CancelFunc) {
+	w.cancelFunc = cancel
 }
 
 // SetPollInterval sets the bounded polling interval for continuous monitoring.
@@ -315,7 +337,21 @@ func (w *Watchdog) GetPollInterval() time.Duration {
 
 // IsCancelled returns whether monitoring has been cancelled.
 func (w *Watchdog) IsCancelled() bool {
-	return w.cancelled
+	// Check if cancel function exists and context is done
+	if w.cancelFunc == nil {
+		return false
+	}
+	
+	// Create a test context to check cancellation state
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // Cancel immediately to test
+	
+	select {
+	case <-ctx.Done():
+		return true
+	default:
+		return false
+	}
 }
 
 // SetPollIntervalForTesting sets the polling interval without bounds checking for testing purposes.

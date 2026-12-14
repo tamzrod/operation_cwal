@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 109
+Checkpoint: 110
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R7-HARNESS-REQUEST-COMPOSITION (COMPLETE)
+CURRENT: V3-P001-R7-ALLOCATION-PLACEMENT-EVALUATION (COMPLETE)
 Status: READY_FOR_NEXT
-Baseline: ee83648
+Baseline: a21d74d
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP110 R7.4 allocation and placement evaluation complete. Implemented PlacementEvaluator with deterministic scoring based on relevance, access frequency, modification frequency, dependency validity, retrieval cost and mandatory constraints. Tested hypotheses: stable operational prefix placement (validated) and frequently modified material near tail (validated). Integrated with R4 budget enforcement (20K project target, 16K warning). Five placement strategies implemented: RelevanceFirst, StablePrefix, FrequentlyModifiedTail, MandatoryFirst, and Balanced. Comprehensive test coverage: 7 test functions covering basic evaluation framework, stable prefix hypothesis, frequently modified tail hypothesis, mandatory constraint preservation, budget integration, combined physical limits, and edge cases (empty set, all mandatory, nil inputs, invalid entries). All focused tests pass (7/7); full race suite passes (runtime/v3 6.314s, cmd/cwal-runtime 7.237s); go vet clean. Key findings: stable operational context benefits from prefix placement for cache reuse; frequently modified project context should be placed near tail to minimize cache invalidation; mandatory constraints must always be preserved regardless of other factors. Attempt 1/1, failures 0; parent R7 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 CP109 R7.5 harness request-composition integration complete. Discovered OpenCode v2.2.5 composition capabilities through source inspection at pinned commit 9bbb8ce18c80f099e0e448775f59d965ead40a21. Documented two-phase context resolution (select → load), cache-friendly instruction ordering (stable-to-volatile), and base transcript construction. Confirmed OpenCode provides structured logical composition but no arbitrary physical cache control APIs. Implemented CompositionValidator integrating working-set delta planning with OpenCode's request composition model. Validator checks entry type support, mandatory constraints, and REPLACE operation warnings. 9 comprehensive tests cover basic validation, unsupported types, mandatory removal (UNRESOLVED action), replace warnings, nil inputs, unsupported operations documentation, report formatting, valid types, and incremental planner integration. All focused tests pass (9/9, 0.003s); full race suite passes (runtime/v3 6.602s, cmd/cwal-runtime 7.303s); go vet clean. Key finding: existing instruction ordering is already cache-friendly; mandatory removal handled by delta planner as UNRESOLVED not REMOVE. Attempt 1/1, failures 0; parent R7 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 

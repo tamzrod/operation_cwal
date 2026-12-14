@@ -61,6 +61,8 @@ func NewProvenanceStore(basePath string) *ProvenanceStore {
 
 // RecordAttemptStart persists bounded attempt provenance before mutations begin.
 // Returns the provenance record and any error encountered.
+// If an attempt with the same ID already exists, this method is idempotent:
+// it returns the existing record if the identity matches, or fails if there's a conflict.
 func (ps *ProvenanceStore) RecordAttemptStart(
 	attemptID, taskID, packageID string,
 	checkpoint int,
@@ -79,6 +81,19 @@ func (ps *ProvenanceStore) RecordAttemptStart(
 	}
 	if writerID == "" {
 		return nil, fmt.Errorf("writer ID cannot be empty")
+	}
+	
+	// Check if attempt already exists
+	existing, err := ps.LoadAttemptProvenance(attemptID)
+	if err == nil {
+		// Attempt exists - verify identity matches (idempotent replay)
+		if existing.TaskID != taskID || existing.PackageID != packageID || 
+		   existing.Checkpoint != checkpoint || existing.WriterID != writerID {
+			return nil, fmt.Errorf("conflicting identity for attempt %s: existing task=%q package=%q checkpoint=%d writer=%q",
+				attemptID, existing.TaskID, existing.PackageID, existing.Checkpoint, existing.WriterID)
+		}
+		// Identity matches - return existing record (idempotent)
+		return existing, nil
 	}
 	
 	now := time.Now().UTC()

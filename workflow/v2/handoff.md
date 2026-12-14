@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 92
+Checkpoint: 93
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-BOOTSTRAP-IDENTITY-VERIFICATION
+CURRENT: V3-P001-R6-BOOTSTRAP-CONFIG-VALIDATION
 Status: COMPLETE
-Baseline: 78f0f2a (CP91; CP92 tested against this revision)
+Baseline: 1f21fdb (CP92; CP93 tested against this revision)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP93 bootstrap configuration validation complete. Bootstrap now validates configuration before any Git or filesystem work. `Bootstrap(ctx, nil)` previously dereferenced the config while resolving the trusted upstream and panicked; zero or inverted token thresholds were accepted and distorted budget evaluation. `validateBootstrapConfig` now rejects nil config, empty/whitespace package ID, non-positive target or warning tokens, and warning >= target with a precise BLOCKED reason. Added table-driven tests plus a nil-config production-path guard and an invalid-config guard run in a non-repository temp directory, proving validation precedes Git access. Focused run passes (0.007s); full race suite passes (`runtime/v3` 7.154s, `cmd/cwal-runtime` 7.192s); `go vet` clean. No Git mutation, live sessions, model launches or self-certification; readiness gates retained.
 
 CP92 verified bootstrap repository identity complete. Bootstrap no longer reports the configured trusted upstream as evidence. It resolves the actual upstream ref (`git rev-parse --abbrev-ref --symbolic-full-name @{upstream}`), blocks when a configured upstream cannot be resolved, blocks on branch or upstream mismatch with a precise reason, and reports the resolved ref. Local-only work remains valid when no trusted upstream is configured. Added table-driven identity tests covering matching identity, branch mismatch, upstream mismatch, unresolved configured upstream, local-only, unconstrained and nil inputs. Focused run passes (1.012s); full race suite passes (`runtime/v3` 6.240s, `cmd/cwal-runtime` 7.208s); `go vet` clean. No Git mutation, live sessions, model launches or self-certification; readiness gates retained.
 
@@ -17,7 +19,7 @@ CP90 unknown-attribution capacity accounting complete. Fixed the accounting path
 CP89 context usage measurement infrastructure complete. Implemented `extractContextAttribution()` function in bootstrap.go to extract completed-request telemetry and attempt attribution to operational vs project context categories. Added comprehensive test suite (4/4 tests passing) verifying attribution behavior with unknown telemetry, valid telemetry, documentation, and integration with context accounting evaluation. Current implementation conservatively reports UNKNOWN when attribution is ambiguous, preserving fail-closed behavior. Framework supports future enhancement paths: tool usage pattern analysis, explicit context markers, message content classification, and incremental attribution. Full race-enabled suite passes (6.286s). Attempt 1/1, failures 0; parent R7 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining R7 work includes actual selective load/unload and ICC retrieval with measured correctness/cost; reference validation is not a claim that content was loaded. Elaborate and size one bounded slice at the next checkpoint. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
+CP93 config validation is complete and does not change READY policy or threshold values. Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining R7 work includes actual selective load/unload and ICC retrieval with measured correctness/cost; reference validation is not a claim that content was loaded. Elaborate and size one bounded slice at the next checkpoint. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
 
 ## Earlier reported evidence (historical, not next actions)
 

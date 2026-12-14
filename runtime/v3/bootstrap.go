@@ -58,6 +58,16 @@ type BootstrapConfig struct {
 // Bootstrap performs deterministic bootstrap integration and assembles execution packet.
 // This function resolves authorized execution state without intermediate LLM reasoning.
 func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, error) {
+	// Phase 0: Validate configuration before any Git or filesystem work. This
+	// keeps a nil or incoherent config from panicking or silently distorting
+	// the budget gate.
+	if err := validateBootstrapConfig(config); err != nil {
+		return &BootstrapPacket{
+			Status: "BLOCKED",
+			Reason: err.Error(),
+		}, nil
+	}
+
 	packet := &BootstrapPacket{
 		Freshness:      time.Now(),
 		ContextPayload: make(map[string]interface{}),
@@ -530,6 +540,30 @@ func resolveBootstrapUpstream() (string, error) {
 	}
 
 	return upstream, nil
+}
+
+// validateBootstrapConfig rejects nil or incoherent bootstrap configuration
+// before any Git or filesystem work. A precise error lets the caller report an
+// actionable BLOCKED packet instead of panicking on a nil config or silently
+// distorting the budget gate with non-positive or inverted thresholds.
+func validateBootstrapConfig(config *BootstrapConfig) error {
+	if config == nil {
+		return fmt.Errorf("bootstrap config is nil")
+	}
+	if strings.TrimSpace(config.PackageID) == "" {
+		return fmt.Errorf("bootstrap package ID is empty")
+	}
+	if config.TargetTokens <= 0 {
+		return fmt.Errorf("bootstrap target tokens must be positive: %d", config.TargetTokens)
+	}
+	if config.WarningTokens <= 0 {
+		return fmt.Errorf("bootstrap warning tokens must be positive: %d", config.WarningTokens)
+	}
+	if config.WarningTokens >= config.TargetTokens {
+		return fmt.Errorf("bootstrap warning tokens (%d) must be below target tokens (%d)",
+			config.WarningTokens, config.TargetTokens)
+	}
+	return nil
 }
 
 // validateBootstrapIdentity compares verified checkout identity with the

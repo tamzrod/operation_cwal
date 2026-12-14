@@ -61,7 +61,7 @@ Working-plan integration: at a safe checkpoint, assess and stage this requiremen
 
 V3-P001 development governance is V3; V2 frozen at CP121. Active control: workflow/v3/state.md and versions/v3/ROUTER.md, EXECUTE.md. No handoff lifecycle. V2 ICC library reuse allowed.
 
-CP123 published partial path wiring and reported passing tests, then repeated unchanged verification instead of advancing. CP124 prioritizes deterministic checkpoint continuation and progress-aware loop detection using existing runtime components. After correction, resume isolated migration validation, remaining CP121 defects, clean-exit and independent adoption obligations. No repeat of unchanged successful checks without a concrete evidence gap. Preserve CP59 scope, counters, single writer, resource bounds and frozen research gates. No live trials or authority expansion.
+CP125 published transition helpers and tests, followed by V3 fixture migration and handoff cleanup through a2285cb. A subsequent session repeated handoff-reference searches until the server guard stopped it. CP126 prioritizes canonical state validation and idempotent attempt registration: existing validator still requires duplicate task Status absent from actual V3 task records. Preserve intentional absent/stale-handoff regression tests; no further reference counting without concrete dependency evidence. Transition integration, scoped publication, isolated bare-command/clean-exit fixtures and independent adoption remain open. Preserve CP59 scope, counters, single writer, resource bounds and frozen research gates. No live trials or authority expansion.
 
 ## Ordered phases
 | Phase | Work | Acceptance |

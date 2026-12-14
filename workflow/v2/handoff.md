@@ -5,7 +5,7 @@ Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6-TELEMETRY-INTEGRATION-COVERAGE
 Status: COMPLETE
-Baseline: f4458dc (CP77)
+Baseline: 72cb908 (CP78)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
 CP78 telemetry execution integration coverage complete. Extended `telemetry_execution_integration_test.go` with three new test cases verifying the complete delayed-feedback integration path in `executeMicrotask()`: (1) within-budget telemetry (9000 tokens) passes both budget gate and delayed-feedback evaluation, allowing execution to proceed to monitoring; (2) stale telemetry (age > 60s) is correctly identified as non-enforceable and doesn't block execution; (3) missing telemetry (no completed assistant messages) is correctly identified as non-enforceable and doesn't block execution. The tests use a goroutine with 2-second timeout to verify budget gate behavior without waiting for full monitoring completion, avoiding production code changes while providing valuable integration coverage. All new tests pass (6.006s), full race-enabled suite passes (7.028s), `go vet` and `gofmt` clean. This verifies CP72's consolidation (single telemetry instance for both budget gate and delayed-feedback evaluation) works correctly across all telemetry states. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.

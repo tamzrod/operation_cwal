@@ -47,12 +47,9 @@ func TestBootstrapCleanSynchronizedState(t *testing.T) {
 			t.Error("Freshness timestamp is zero")
 		}
 		
-		// Verify context payload has required references
+		// Verify context payload has required references (state-only continuation: no handoff_file)
 		if _, ok := packet.ContextPayload["state_file"]; !ok {
 			t.Error("Context payload missing state_file reference")
-		}
-		if _, ok := packet.ContextPayload["handoff_file"]; !ok {
-			t.Error("Context payload missing handoff_file reference")
 		}
 		if _, ok := packet.ContextPayload["task_record"]; !ok {
 			t.Error("Context payload missing task_record reference")
@@ -351,15 +348,14 @@ func TestBootstrapCapacityInfoStructure(t *testing.T) {
 	}
 }
 
-// TestBootstrapContextPayload tests context payload assembly.
+// TestBootstrapContextPayload tests context payload assembly (state-only continuation).
 func TestBootstrapContextPayload(t *testing.T) {
 	payload := make(map[string]interface{})
 	payload["state_file"] = "workflow/v3/state.md"
-	payload["handoff_file"] = "workflow/v3/handoff.md"
 	payload["task_record"] = "workflow/v3/tasks/TEST-TASK.md"
 	payload["roadmap"] = "planning/V3-RUNTIME-FIRST-ROADMAP.md"
 	
-	requiredKeys := []string{"state_file", "handoff_file", "task_record", "roadmap"}
+	requiredKeys := []string{"state_file", "task_record", "roadmap"}
 	
 	for _, key := range requiredKeys {
 		if _, ok := payload[key]; !ok {

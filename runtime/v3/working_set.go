@@ -60,7 +60,7 @@ const (
 	// EntryTypeDocument represents documentation or reference material
 	EntryTypeDocument
 	
-	// EntryTypeWorkflow represents workflow state, handoff, or authority records
+	// EntryTypeWorkflow represents workflow state or authority records
 	EntryTypeWorkflow
 )
 

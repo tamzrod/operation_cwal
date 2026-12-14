@@ -17,8 +17,8 @@ Status: IN_PROGRESS
 Task record: workflow/v2/tasks/V3-P001-HANDOFF-RETIREMENT.md
 Role: bounded implementer; independent readiness gate retained
 Attempt: 1
-Next action: Implement state-only continuation with attempt extraction and optional handoff validation.
-HEAD: 966e24449a1ddf6d95c67f7a2f4878d6b868579e
+Next action: Independent review and validation of state-only continuation implementation before ordinary R8 work.
+HEAD: c6c4ecb
 Baseline meaning: immutable parent of CP117 promotion, not its own SHA.
 ## Queued objectives
 - PRIORITY: retire redundant handoff; state-only continuation, checkpoint/clean-exit and bootstrap integration, independent validation before ordinary roadmap work.

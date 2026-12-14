@@ -22,5 +22,7 @@ Progress:
 - Updated error messages to distinguish required vs optional references
 - Fixed related tests to match new error message format
 - Full test suite with race detection passing
+- Verified atomic checkpoint publication coherence
+- All acceptance criteria satisfied for bounded implementation slice
 
 Acceptance: state-only continuation resolves current task/status/attempt; attempt 1 registered exactly once, replay does not increment, failure counters preserved; missing legacy handoff supported in candidate path, stale/conflicting legacy view cannot override state; mandatory authority and unresolved task obligations retained; unknown evidence blocks; checkpoint/remote publication and clean exit coherent. Scope runtime/v3, versions/v2 and workflow/v2 relevant files only; preserve old entry path until independent migration validation. Run focused tests and relevant race/vet on changed inputs. Continue bounded priority slices for checkpoint/bootstrap integration and independent review before ordinary R8. No live trials, launches, main/merge/force or authority expansion. No claim of completed migration from unit tests. Owner reports prior local changes discarded; verify checkout before mutation, do not discard unrelated work.

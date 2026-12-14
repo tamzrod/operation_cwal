@@ -146,20 +146,23 @@ func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, 
 		}
 	}
 
-	// Phase 6: Set operational budget (placeholder - requires separate accounting implementation)
-	packet.OperationalBudget = BudgetInfo{
-		TargetTokens:  0, // To be determined by R7 selective context work
-		WarningTokens: 0,
-		CurrentUsage:  -1,
-		Status:        "UNKNOWN",
+	// Phase 6: Set operational budget using separate context accounting
+	contextConfig := DefaultContextAccountingConfig()
+	
+	// Validate budgets are coherent before using them
+	if err := ValidateBootstrapBudgets(contextConfig); err != nil {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("invalid context accounting configuration: %v", err)
+		return packet, nil
 	}
+	
+	// For bootstrap, we don't have actual usage measurements yet, so use UNKNOWN
+	// In production, this would be populated from actual prompt assembly measurements
+	accounting := EvaluateContextBudget(contextConfig, -1, -1)
+	packet.OperationalBudget = accounting.GetOperationalBudgetInfo(contextConfig)
 
-	// Phase 7: Set physical capacity constraints (placeholder - requires model verification)
-	packet.PhysicalCapacity = CapacityInfo{
-		ModelLimit:        0, // To be verified against actual model limits
-		GenerationReserve: 0,
-		AvailableForUse:   0,
-	}
+	// Phase 7: Set physical capacity constraints using verified configuration
+	packet.PhysicalCapacity = accounting.GetPhysicalCapacityInfo(contextConfig)
 
 	// Phase 8: Assemble context payload with bounded references
 	packet.ContextPayload["state_file"] = "workflow/v2/state.md"

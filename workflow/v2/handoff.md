@@ -1,12 +1,20 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 83
+Checkpoint: 85
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-ORCHESTRATION-TESTS
-Status: COMPLETE
-Baseline: f26f41c (CP82)
+CURRENT: V3-P001-R6-CHECKPOINT-CONSISTENCY
+Status: IN_PROGRESS
+Baseline: fa3e13b02a535614d6698b0e2448ff3cac51964e (CP84 published state)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP85 metadata recovery complete by owner authorization. CP81–CP84 implementation commits retained; reconstructed missing standalone checkpoint records from published commits, not newly executed tests. CP84 reported CLI coverage 66.2%, full race-enabled suite 7.208s; independent rerun NOT_RUN. CP84-RESUME-LOOP-1 FAILED: owner stopped session ses_d8d7a86ffffeYR4nTa05Tms7MK after transcript interval 11:07:59–11:20:08 PHT on 2026-12-14. Repeated equivalent Git/status/checkpoint queries after confirming clean synchronized fa3e13b and conflicting metadata (state header CP76, pointer CP71, handoff CP83, standalone records through CP80, actual implementation CP84). No new implementation checkpoint observed in supplied transcript. Raw transcript remains local. Count this once as a failed R6 continuation, not a failure of the completed CP84 child. Parent R6 failures 6; new child attempts 0, failures 0. R6 remains unaccepted.
+
+## Next exact action
+Implement a bounded deterministic checkpoint consistency preflight and publication regression: one authoritative CURRENT/checkpoint identity across state, task, handoff and checkpoint record; fail closed once on mismatch. Then continue autonomous acceptance-driven corrections, especially bootstrap integration and separate context accounting, under the existing roadmap.
+Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
+
+## Earlier reported evidence (historical, not next actions)
 
 CP83 Orchestration test coverage complete. Improved test coverage for the main orchestration functions in `runtime/v3/cmd/cwal-runtime/main.go` from 48.6% to 58.3%. Created comprehensive test suite `orchestration_test.go` with 2 test functions covering: (1) TestRunOrchestration - tests Run() function with dry run mode, without session ID, and with session ID, verifying proper phase execution and error handling; (2) TestRunPhaseSequence - tests that Run executes phases in correct order with mocked components. All tests pass deterministically without external dependencies, race detection enabled (7.213s), existing tests continue to pass. Coverage improved from 48.6% to 58.3%, representing significant progress toward better test coverage of the orchestration logic. The tests verify that dry run mode completes successfully with all component validations passing, while normal execution modes properly handle missing dependencies and Git failures gracefully. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
@@ -48,6 +56,3 @@ CP60 identity regression follow-up complete. Empty requested session ID now reje
 
 CP59 owner clarification: autonomous execution covers the approved runtime-first roadmap, not just one prewritten microtask. Supersedes CP57/CP58 slice-only and missing-review-text stopping restrictions. Under PLAN/EXECUTE, the implementer is authorized to analyze remaining in-scope defects, progressively elaborate, size, promote and execute successive independently testable microtasks, run deterministic tests, publish coherent non-force checkpoints on v3-preparation, and continue without routine owner review. Missing full Codex MT02–MT07 text does not prohibit independently deriving bounded corrective tasks from current source and roadmap; do not claim such tasks reproduce unseen review. Preserve independent role/readiness gates, frozen criteria, no live trials/child launches/live controls/unrelated sessions/permission escalation/main/PR/merge/force. Existing 20K target, 16K warning, single writer, supervised bounds, owner-managed fresh context and maximum split depth remain. Stop only genuine blocker, authority/independent gate, resource limit or completion; checkpoint and resume fresh when needed.
 
-## Next exact action
-Autonomously analyze remaining CP56 telemetry/runtime defects against roadmap and promote next small independently useful corrective unit via PLAN.md. Candidates from source review: delayed-feedback integration coverage. Session export shape verification complete (CP71); budget enforcer `TrackSessionOccupancy` semantics complete (CP70); watchdog event-schema alignment with the pinned v2.2.5 export format complete (CP69). Do not wait for missing MT02–MT07 text or routine approval; use own task IDs and evidence, never assert unseen review. Preserve independent readiness gates.
-Read the bounded task record for the promoted unit once written. Do not read full historical task unless necessary. One task at a time, autonomous progressive planning across authorized scope. Resume with operation cwal alone.

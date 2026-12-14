@@ -102,4 +102,4 @@ Improve test coverage for core execution flow functions in `runtime/v3/cmd/cwal-
 
 ## Next Action
 
-Begin Phase 1: Analyze current test gaps by reviewing existing tests for loadCurrentTask, checkAuthority, verify, and checkpointAndPublish functions.
+COMPLETE at CP84 (db9308c). Reported CLI coverage 66.2%; full suite 7.208s. Independent rerun NOT_RUN. No repeat of completed phases. Continue via authoritative CURRENT in state.md.

@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 124
+Checkpoint: 125
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -16,9 +16,9 @@ Task: V3-P001-CHECKPOINT-CONTINUATION
 Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-CHECKPOINT-CONTINUATION.md
 Role: bounded implementer
-Attempt: 0
-Next action: Inspect existing checkpoint advancement and watchdog progress logic; implement a bounded transition regression for the CP123 verification loop before broader migration work.
-HEAD: 203a2dcbf0d5b766f2113e95ecaac4a99194a9e8
+Attempt: 1
+Next action: Verify clean tree and remote SHA, then publish code/state/checkpoint/evidence together.
+HEAD: ea8b8b1d74fb9b8a0246d547bd5f4bf65e028bf7
 Baseline meaning: immutable parent of CP124 promotion.
 ## Queued objectives
 - PRIORITY: checkpoint-to-next-action transition and repeated-verification prevention; then resume V3-native migration validation and unresolved clean-exit obligations.
@@ -33,14 +33,14 @@ Baseline meaning: immutable parent of CP124 promotion.
 Queue is not execution authority; promote bounded slices under versions/v3/EXECUTE.md within recorded scope.
 ## Failure accounting
 Package failed attempts: UNKNOWN historical; 2 newly reconciled CP53 attempts recorded; preserve prior records.
-Current task failed attempts: 0
+Current task failed attempts: 0 (attempt 1 registered, in progress)
 Parent R6 failed attempts: 6 (five preserved plus CP84-RESUME-LOOP-1; no reset)
 Current child attempts: 0; register unique attempt before execution. Current R7 continuation failures: 1 newly recorded at CP103; historical R7 count not reconciled.
 Attempt IDs/outcomes: prior detailed ledger preserved at immutable CP115 state; consult matching attempt only before counting/replaying. Owner interruption of post-CP115 corrective session: UNKNOWN local outcome, not counted as a completed failed attempt pending reconciliation.
 Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 integration pending dependencies; MT09 metadata reconciliation recorded. Prior detailed lineage in CP115 state.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP124.md
+Checkpoint record: workflow/v3/checkpoints/CP125.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP121 V2 control snapshot preserved at f57aaf5836c06d9e4d8a461c658cc2b4423030f8; owner authorizes V3 governance migration at CP122. Owner reports CP123 looping execution stopped; local quiescence and overlay unverified. Reconcile before edits. Prior corrective attempt outcome unknown; no failure inferred. CP123 interruption is not a completed failed attempt; preserve counters. Migration attempt registration was not demonstrated (state remained 0). CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

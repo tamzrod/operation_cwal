@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 76
+Checkpoint: 77
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-ADAPTER-COMMAND-RUNNER-CONSISTENCY
+CURRENT: V3-P001-R6-WATCHDOG-MONITORING-REFACTOR
 Status: COMPLETE
-Baseline: 4ff37e6 (CP75)
+Baseline: be8215d (CP76)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP77 watchdog monitoring refactoring complete. Eliminated code duplication in `Watchdog.MonitorSession` by delegating to the existing `monitorSessionWithExport` helper function. The original `MonitorSession` function (72 lines) duplicated the entire monitoring logic from `monitorSessionWithExport`: event ingestion, progress tracking with activity fingerprint, no-progress detection, exact cycle detection, ten-command cycle detection, and normalized repetition detection. Refactored `MonitorSession` now performs only context cancellation check, session export, and delegation to the shared helper, reducing the function to 26 lines. The refactoring preserves all existing behavior: same monitoring logic, same error types and messages, same progress tracking. Session ID is properly set on any `LoopDetectionError` returned by the helper (which sets it to empty string since it doesn't know the session ID). All existing tests pass (full race-enabled suite: 6.241s + 1.016s). This improvement makes the code more maintainable and reduces the risk of inconsistencies if monitoring logic needs to change in the future. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP76 adapter command runner consistency complete. Fixed inconsistent command execution pattern in `OpenCodeAdapter` where `DiscoverService` and `ListSessions` used `exec.Command` directly instead of the injected command runner abstraction. Refactored both methods to follow the same dependency injection pattern as `ExportSession`, `runCommand`, and `runCommandContext`: check for injected command runner first, fall back to `exec.Command` for production use. Created comprehensive test suite `opencode_adapter_command_runner_test.go` with 4 test functions verifying mock runner usage and fallback behavior. All existing tests continue to pass (5.044s full suite). This improvement enables proper testing of service discovery and session listing code paths that were previously untestable due to the broken abstraction pattern. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 

@@ -237,59 +237,13 @@ func (w *Watchdog) MonitorSession(ctx context.Context, sessionID string) error {
 		return fmt.Errorf("failed to export session %s: %w", sessionID, err)
 	}
 
-	// Extract completed tool events and feed new events into cycle detector
-	newEvents := w.ingestEvents(export.Messages)
-
-	// Record progress only on observable activity. Absence of a detected cycle
-	// is not progress; resetting unconditionally here made the no-progress
-	// threshold unreachable in continuous monitoring. The first observation
-	// establishes a baseline and is not itself treated as continued progress.
-	fingerprint := sessionActivityFingerprint(export)
-	if newEvents > 0 {
-		w.noProgressDet.RecordProgress()
-	}
-	if w.lastActivityFingerprint != "" && fingerprint != w.lastActivityFingerprint {
-		w.noProgressDet.RecordProgress()
-	}
-	w.lastActivityFingerprint = fingerprint
-
-	// Check for no-progress condition
-	if w.noProgressDet.CheckNoProgress() {
-		return &LoopDetectionError{
-			SessionID: sessionID,
-			Detection: "no_progress",
-			Details:   fmt.Sprintf("no progress for %v (stall count: %d)", w.noProgressDet.threshold, w.noProgressDet.GetStallCount()),
+	// Delegate to shared monitoring logic
+	if err := w.monitorSessionWithExport(export); err != nil {
+		// Set the session ID on the error if it's a LoopDetectionError
+		if loopErr, ok := err.(*LoopDetectionError); ok && loopErr.SessionID == "" {
+			loopErr.SessionID = sessionID
 		}
-	}
-
-	// Check for exact cycle repetition
-	exactCycle, _ := w.cycleDetector.DetectExactCycle()
-	if exactCycle {
-		return &LoopDetectionError{
-			SessionID: sessionID,
-			Detection: "exact_cycle",
-			Details:   "exact command cycle detected",
-		}
-	}
-
-	// Check for 10-command cycle
-	tenCycle, _ := w.cycleDetector.DetectTenCommandCycle()
-	if tenCycle {
-		return &LoopDetectionError{
-			SessionID: sessionID,
-			Detection: "ten_command_cycle",
-			Details:   "10-command cycle detected",
-		}
-	}
-
-	// Check for normalized repetition
-	normalizedRepetition, _ := w.cycleDetector.DetectNormalizedRepetition()
-	if normalizedRepetition {
-		return &LoopDetectionError{
-			SessionID: sessionID,
-			Detection: "normalized_repetition",
-			Details:   "normalized read-only repetition detected",
-		}
+		return err
 	}
 
 	// If we get here, no issues detected

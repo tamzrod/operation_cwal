@@ -5,7 +5,7 @@ Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6-CHECKPOINT-CONSISTENCY
 Status: COMPLETE
-Baseline: 276e1e7 (CP85 recovery baseline)
+Baseline: 1548dce (CP86 checkpoint consistency validation complete)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
 CP86 checkpoint consistency validation complete. Implemented bounded deterministic preflight that ensures one authoritative CURRENT/checkpoint identity across state.md, task record, and handoff.md before execution or publication. New `ValidateCheckpointConsistency()` function performs fail-closed validation with precise error reporting (field, expected, actual, file). Regression tests cover coherent metadata, checkpoint mismatch (CP84-RESUME-LOOP-1 style), missing task records, CURRENT task mismatches, and invalid checkpoint numbers. All focused tests pass (10/10, 0.004s); full race-enabled suite passes (6.180s + 7.193s). This prevents recurrence of metadata reconciliation loops by rejecting contradictory records before execution rather than discovering conflicts through repeated queries. Attempt 1/1, failures 0; parent R6 failures 6 preserved. No live sessions, model launches or self-certification; independent readiness gates retained.

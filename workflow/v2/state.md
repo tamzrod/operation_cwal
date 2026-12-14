@@ -17,7 +17,7 @@ Status: COMPLETE
 Task record: workflow/v2/tasks/V3-P001-R6-CHECKPOINT-CONSISTENCY.md
 Role: bounded corrective implementer; independent readiness gate retained
 Next action: Continue autonomous acceptance-driven corrections under the existing roadmap, particularly bootstrap integration validation and separate context accounting implementation.
-HEAD: 276e1e7 (CP85 recovery baseline)
+HEAD: 1548dce (CP86 checkpoint consistency validation complete)
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

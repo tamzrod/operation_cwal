@@ -13,12 +13,12 @@ Authority: CP59 owner clarification: autonomous execution covers the approved ru
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
 Task: V3-P001-PUBLICATION-CORRECTION
-Status: IN_PROGRESS
+Status: COMPLETED
 Task record: workflow/v3/tasks/V3-P001-PUBLICATION-CORRECTION.md
 Role: bounded implementer
 Attempt: 1
-Next action: Add isolated bare-remote regression test for unrelated staged files, then correct scoped publication and actual remote SHA verification in checkpoint_transition.go.
-HEAD: eb4fb2a11b04fb77aade1e72d7de04541f46ea63
+Next action: Implement mandatory attempt identity registration on armed bootstrap (including missing/partial identities, baseline lookup failure and replay), then wire existing verification/transition helpers into actual controller/bootstrap execution and deterministic next-task selection.
+HEAD: 3f1ce699ccc3f19ebffcc7cd7433a402fbbf01ac
 Baseline meaning: immutable parent of CP132 promotion.
 ## Queued objectives
 - PRIORITY: correct R5 scoped publication and actual remote verification; then R1 mandatory registration and deterministic next-task advancement, isolated bare-command integration and independent adoption.
@@ -26,7 +26,7 @@ Baseline meaning: immutable parent of CP132 promotion.
 - R2 OpenCode API adapter
 - R3 Independent watchdog and loop detection
 - R4 Context budget and fresh-session recovery
-- R5 Atomic checkpoint and publication: implemented CP130-131; correction and independent validation pending
+- R5 Atomic checkpoint and publication: implemented CP130-131; correction completed at 3f1ce69
 - R6 Resume controlled methodology training
 - R7 Selective context and ICC intelligence
 - R8 Recursive learning and cross-harness validation (deferred until priority work closes)

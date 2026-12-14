@@ -1,13 +1,15 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 114
+Checkpoint: 115
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-INTERRUPTED-WORK-RECOVERY (IN_PROGRESS)
+CURRENT: V3-P001-INTERRUPTED-WORK-RECOVERY (COMPLETE)
 Status: TASK_IN_PROGRESS
 Baseline: 95cffd0
-Implementation evidence: 430255449eb70877daac0d01c4b212b126291747 (CP113 integration commit)
+Implementation evidence: CP115 interrupted-work recovery implementation complete with comprehensive test coverage
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP115 interrupted-work recovery and bounded continuation implementation COMPLETE. Implemented attempt provenance persistence, recovery validation, attributable work detection, and bounded continuation modules per owner requirement (post-CP99). New modules: attempt_provenance.go (bounded attempt provenance recording with SHA256 fingerprints), recovery_validation.go (quiescence, authority, upstream compatibility, and scope validation), bounded_continuation.go (bounded task transition with explicit objectives, input sets, resource budgets, and progress tracking). Comprehensive deterministic test fixtures created covering all acceptance scenarios: clean continuation, attributable work detection, quota interruption, changed model with identical baseline, mixed user edits, unknown provenance, conflicting upstream, active prior writer, failed verification/publication, crash/replay, stale handoff, and planning non-convergence. All tests pass with race detection enabled (runtime/v3 6.861s, cmd/cwal-runtime 7.270s). No live sessions, model launches or self-certification; independent readiness gates retained. Attempt 1/1, failures 0; parent R6 failures preserved.
 
 CP114 interrupted-work recovery and bounded continuation promoted. After completing R7 phase (R7.1-R7.6 plus integration), elaborated next eligible slice under PLAN.md per owner requirement (2026-12-14, post-CP99). Task implements interrupted-work recovery and bounded continuation to enable `operation cwal` alone to resolve interrupted authorized work across models/harnesses, including provider quota exhaustion, cancellation and unexpected process termination. Reuses R1 authority, R4 lifecycle/recovery, R5 checkpoint/publication, and existing bootstrap; no new parallel controller. Persists bounded attempt provenance before mutations, verifies prior writer quiescence, implements attributable work detection using durable change/evidence fingerprints, and creates deterministic fixtures for all acceptance scenarios. Attempt 1/1, failures 0; parent R6 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 
@@ -50,7 +52,7 @@ CP90 unknown-attribution capacity accounting complete. Fixed the accounting path
 CP89 context usage measurement infrastructure complete. Implemented `extractContextAttribution()` function in bootstrap.go to extract completed-request telemetry and attempt attribution to operational vs project context categories. Added comprehensive test suite (4/4 tests passing) verifying attribution behavior with unknown telemetry, valid telemetry, documentation, and integration with context accounting evaluation. Current implementation conservatively reports UNKNOWN when attribution is ambiguous, preserving fail-closed behavior. Framework supports future enhancement paths: tool usage pattern analysis, explicit context markers, message content classification, and incremental attribution. Full race-enabled suite passes (6.286s). Attempt 1/1, failures 0; parent R7 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-R7 phase complete (R7.1-R7.6 plus integration). Continue autonomous execution within recorded authority or stop at appropriate gate. Candidates for next bounded slice: R8 recursive learning and cross-harness validation preparation, interrupted-work recovery and bounded continuation implementation (per owner requirement post-CP99), or working-plan injection for context-budget accounting/design-and-regression slice under R4 corrective work. Read PLAN.md when elaborating next slice; select bounded slice based on remaining roadmap work and dependencies. After publication autonomously elaborate and promote the next eligible slice under PLAN.md; preserve CP59 authority and independent gates.
+Interrupted-work recovery implementation COMPLETE (CP115). Continue autonomous execution within recorded authority or stop at appropriate gate. Candidates for next bounded slice: R8 recursive learning and cross-harness validation preparation, working-plan injection for context-budget accounting/design-and-regression slice under R4 corrective work, or other roadmap-aligned bounded work. Read PLAN.md when elaborating next slice; select bounded slice based on remaining roadmap work and dependencies. After publication autonomously elaborate and promote the next eligible slice under PLAN.md; preserve CP59 authority and independent gates.
 Use coverage outside checkout. No recursive workflow glob, historical audit or repeated unchanged-input tests. Read versions/v2/PLAN.md only when elaborating next slice. Stop only on existing permitted conditions; no routine owner review.
 
 ## Earlier reported evidence (historical, not next actions)

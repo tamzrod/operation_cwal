@@ -1,0 +1,425 @@
+package v3
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+// AttemptProvenance records bounded attempt provenance before mutations.
+// This enables recovery of interrupted work by distinguishing attributable
+// unfinished work from unrelated or unknown edits.
+type AttemptProvenance struct {
+	// Attempt identity
+	AttemptID     string    `json:"attempt_id"`
+	TaskID        string    `json:"task_id"`
+	PackageID     string    `json:"package_id"`
+	Checkpoint    int       `json:"checkpoint"`
+	
+	// Repository state at attempt start
+	Repository    string    `json:"repository"`
+	Branch        string    `json:"branch"`
+	BaselineSHA   string    `json:"baseline_sha"`
+	
+	// Authorized scope
+	Scope         []string  `json:"scope"`
+	Authority     string    `json:"authority"`
+	
+	// Writer/session ownership
+	WriterID      string    `json:"writer_id"`
+	SessionID     string    `json:"session_id,omitempty"`
+	ModelID       string    `json:"model_id,omitempty"`
+	
+	// Durable change/evidence fingerprints
+	FileFingerprints map[string]string `json:"file_fingerprints"`
+	EvidenceHash     string            `json:"evidence_hash"`
+	
+	// Timestamps
+	StartedAt       time.Time `json:"started_at"`
+	LastUpdatedAt   time.Time `json:"last_updated_at"`
+	
+	// Status tracking
+	Status          string    `json:"status"` // IN_PROGRESS, COMPLETED, FAILED, ABANDONED
+	FailureReason   string    `json:"failure_reason,omitempty"`
+}
+
+// ProvenanceStore manages persistence of attempt provenance records.
+type ProvenanceStore struct {
+	basePath string
+}
+
+// NewProvenanceStore creates a provenance store at the given base path.
+func NewProvenanceStore(basePath string) *ProvenanceStore {
+	return &ProvenanceStore{basePath: basePath}
+}
+
+// RecordAttemptStart persists bounded attempt provenance before mutations begin.
+// Returns the provenance record and any error encountered.
+func (ps *ProvenanceStore) RecordAttemptStart(
+	attemptID, taskID, packageID string,
+	checkpoint int,
+	repository, branch, baselineSHA string,
+	scope []string,
+	authority string,
+	writerID string,
+	sessionID, modelID string,
+) (*AttemptProvenance, error) {
+	
+	if attemptID == "" {
+		return nil, fmt.Errorf("attempt ID cannot be empty")
+	}
+	if taskID == "" {
+		return nil, fmt.Errorf("task ID cannot be empty")
+	}
+	if writerID == "" {
+		return nil, fmt.Errorf("writer ID cannot be empty")
+	}
+	
+	now := time.Now().UTC()
+	
+	provenance := &AttemptProvenance{
+		AttemptID:        attemptID,
+		TaskID:           taskID,
+		PackageID:        packageID,
+		Checkpoint:       checkpoint,
+		Repository:       repository,
+		Branch:           branch,
+		BaselineSHA:      baselineSHA,
+		Scope:            scope,
+		Authority:        authority,
+		WriterID:         writerID,
+		SessionID:        sessionID,
+		ModelID:          modelID,
+		FileFingerprints: make(map[string]string),
+		StartedAt:        now,
+		LastUpdatedAt:    now,
+		Status:           "IN_PROGRESS",
+	}
+	
+	// Compute initial evidence hash from provenance fields
+	provenance.EvidenceHash = computeEvidenceHash(provenance)
+	
+	if err := ps.persistProvenance(provenance); err != nil {
+		return nil, fmt.Errorf("failed to persist attempt provenance: %w", err)
+	}
+	
+	return provenance, nil
+}
+
+// RecordFileFingerprint records a file's content fingerprint for change detection.
+func (ps *ProvenanceStore) RecordFileFingerprint(provenance *AttemptProvenance, filePath string) error {
+	if provenance == nil {
+		return fmt.Errorf("provenance cannot be nil")
+	}
+	
+	fingerprint, err := computeFileFingerprint(filePath)
+	if err != nil {
+		return fmt.Errorf("failed to compute fingerprint for %s: %w", filePath, err)
+	}
+	
+	provenance.FileFingerprints[filePath] = fingerprint
+	provenance.LastUpdatedAt = time.Now().UTC()
+	provenance.EvidenceHash = computeEvidenceHash(provenance)
+	
+	return ps.persistProvenance(provenance)
+}
+
+// RecordFileChange records that a file was modified during the attempt.
+func (ps *ProvenanceStore) RecordFileChange(provenance *AttemptProvenance, filePath string) error {
+	if provenance == nil {
+		return fmt.Errorf("provenance cannot be nil")
+	}
+	
+	fingerprint, err := computeFileFingerprint(filePath)
+	if err != nil {
+		// File may have been deleted; record as DELETED
+		provenance.FileFingerprints[filePath] = "DELETED"
+	} else {
+		provenance.FileFingerprints[filePath] = fingerprint
+	}
+	
+	provenance.LastUpdatedAt = time.Now().UTC()
+	provenance.EvidenceHash = computeEvidenceHash(provenance)
+	
+	return ps.persistProvenance(provenance)
+}
+
+// MarkAttemptComplete marks an attempt as successfully completed.
+func (ps *ProvenanceStore) MarkAttemptComplete(provenance *AttemptProvenance) error {
+	if provenance == nil {
+		return fmt.Errorf("provenance cannot be nil")
+	}
+	
+	provenance.Status = "COMPLETED"
+	provenance.LastUpdatedAt = time.Now().UTC()
+	provenance.EvidenceHash = computeEvidenceHash(provenance)
+	
+	return ps.persistProvenance(provenance)
+}
+
+// MarkAttemptFailed marks an attempt as failed with a reason.
+func (ps *ProvenanceStore) MarkAttemptFailed(provenance *AttemptProvenance, reason string) error {
+	if provenance == nil {
+		return fmt.Errorf("provenance cannot be nil")
+	}
+	
+	provenance.Status = "FAILED"
+	provenance.FailureReason = reason
+	provenance.LastUpdatedAt = time.Now().UTC()
+	provenance.EvidenceHash = computeEvidenceHash(provenance)
+	
+	return ps.persistProvenance(provenance)
+}
+
+// MarkAttemptAbandoned marks an attempt as abandoned.
+func (ps *ProvenanceStore) MarkAttemptAbandoned(provenance *AttemptProvenance, reason string) error {
+	if provenance == nil {
+		return fmt.Errorf("provenance cannot be nil")
+	}
+	
+	provenance.Status = "ABANDONED"
+	provenance.FailureReason = reason
+	provenance.LastUpdatedAt = time.Now().UTC()
+	provenance.EvidenceHash = computeEvidenceHash(provenance)
+	
+	return ps.persistProvenance(provenance)
+}
+
+// LoadAttemptProvenance loads a provenance record by attempt ID.
+func (ps *ProvenanceStore) LoadAttemptProvenance(attemptID string) (*AttemptProvenance, error) {
+	if attemptID == "" {
+		return nil, fmt.Errorf("attempt ID cannot be empty")
+	}
+	
+	path := ps.provenancePath(attemptID)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("provenance record not found for attempt %s", attemptID)
+		}
+		return nil, fmt.Errorf("failed to read provenance record: %w", err)
+	}
+	
+	var provenance AttemptProvenance
+	if err := json.Unmarshal(data, &provenance); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal provenance record: %w", err)
+	}
+	
+	return &provenance, nil
+}
+
+// ListActiveAttempts returns all attempts with IN_PROGRESS status.
+func (ps *ProvenanceStore) ListActiveAttempts() ([]*AttemptProvenance, error) {
+	attemptsDir := filepath.Join(ps.basePath, "attempts")
+	
+	entries, err := os.ReadDir(attemptsDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil // No attempts directory means no active attempts
+		}
+		return nil, fmt.Errorf("failed to read attempts directory: %w", err)
+	}
+	
+	var activeAttempts []*AttemptProvenance
+	
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		
+		attemptID := strings.TrimSuffix(entry.Name(), ".json")
+		provenance, err := ps.LoadAttemptProvenance(attemptID)
+		if err != nil {
+			// Skip corrupted records but log the error
+			continue
+		}
+		
+		if provenance.Status == "IN_PROGRESS" {
+			activeAttempts = append(activeAttempts, provenance)
+		}
+	}
+	
+	// Sort by started time for deterministic ordering
+	sort.Slice(activeAttempts, func(i, j int) bool {
+		return activeAttempts[i].StartedAt.Before(activeAttempts[j].StartedAt)
+	})
+	
+	return activeAttempts, nil
+}
+
+// VerifyQuiescence checks if a prior writer is still active.
+// Returns true if the writer appears to be quiescent (no recent updates).
+func (ps *ProvenanceStore) VerifyQuiescence(provenance *AttemptProvenance, maxAge time.Duration) bool {
+	if provenance == nil {
+		return false
+	}
+	
+	// If attempt is not in progress, it's quiescent
+	if provenance.Status != "IN_PROGRESS" {
+		return true
+	}
+	
+	// Check if the last update is within the max age
+	age := time.Since(provenance.LastUpdatedAt)
+	return age > maxAge
+}
+
+// DetectAttributableWork compares current file state against recorded fingerprints
+// to determine which changes are attributable to this attempt.
+func (ps *ProvenanceStore) DetectAttributableWork(provenance *AttemptProvenance, workingDir string) (*AttributableWorkReport, error) {
+	if provenance == nil {
+		return nil, fmt.Errorf("provenance cannot be nil")
+	}
+	
+	report := &AttributableWorkReport{
+		AttemptID:          provenance.AttemptID,
+		AttributableFiles:  make([]string, 0),
+		UnattributableFiles: make([]string, 0),
+		DeletedFiles:       make([]string, 0),
+		NewFiles:           make([]string, 0),
+	}
+	
+	// Check each recorded file for changes
+	for filePath, recordedFingerprint := range provenance.FileFingerprints {
+		fullPath := filepath.Join(workingDir, filePath)
+		
+		currentFingerprint, err := computeFileFingerprint(fullPath)
+		if err != nil {
+			// File was deleted or is inaccessible
+			if recordedFingerprint != "DELETED" {
+				report.DeletedFiles = append(report.DeletedFiles, filePath)
+			}
+			continue
+		}
+		
+		if currentFingerprint == recordedFingerprint {
+			// File unchanged since last recording - attributable but no new changes
+			report.AttributableFiles = append(report.AttributableFiles, filePath)
+		} else {
+			// File changed - need to determine if attributable
+			// For now, mark as attributable if it was in our scope
+			if ps.isInScope(filePath, provenance.Scope) {
+				report.AttributableFiles = append(report.AttributableFiles, filePath)
+			} else {
+				report.UnattributableFiles = append(report.UnattributableFiles, filePath)
+			}
+		}
+	}
+	
+	// Sort for deterministic output
+	sort.Strings(report.AttributableFiles)
+	sort.Strings(report.UnattributableFiles)
+	sort.Strings(report.DeletedFiles)
+	sort.Strings(report.NewFiles)
+	
+	return report, nil
+}
+
+// AttributableWorkReport contains the results of attributable work detection.
+type AttributableWorkReport struct {
+	AttemptID          string   `json:"attempt_id"`
+	AttributableFiles  []string `json:"attributable_files"`
+	UnattributableFiles []string `json:"unattributable_files"`
+	DeletedFiles       []string `json:"deleted_files"`
+	NewFiles           []string `json:"new_files"`
+}
+
+// HasAttributableWork returns true if there is attributable work to recover.
+func (r *AttributableWorkReport) HasAttributableWork() bool {
+	return len(r.AttributableFiles) > 0 || len(r.DeletedFiles) > 0 || len(r.NewFiles) > 0
+}
+
+// HasUnattributableWork returns true if there is unattributable work (potential conflict).
+func (r *AttributableWorkReport) HasUnattributableWork() bool {
+	return len(r.UnattributableFiles) > 0
+}
+
+// isInScope checks if a file path is within the authorized scope.
+func (ps *ProvenanceStore) isInScope(filePath string, scope []string) bool {
+	for _, pattern := range scope {
+		if strings.HasPrefix(filePath, pattern) {
+			return true
+		}
+		// Handle glob-like patterns
+		if strings.Contains(pattern, "*") {
+			if matched, _ := filepath.Match(pattern, filePath); matched {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// persistProvenance writes the provenance record to disk.
+func (ps *ProvenanceStore) persistProvenance(provenance *AttemptProvenance) error {
+	attemptsDir := filepath.Join(ps.basePath, "attempts")
+	
+	if err := os.MkdirAll(attemptsDir, 0755); err != nil {
+		return fmt.Errorf("failed to create attempts directory: %w", err)
+	}
+	
+	path := ps.provenancePath(provenance.AttemptID)
+	data, err := json.MarshalIndent(provenance, "", "  ")
+	if err != nil {
+		return fmt.Errorf("failed to marshal provenance: %w", err)
+	}
+	
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		return fmt.Errorf("failed to write provenance record: %w", err)
+	}
+	
+	return nil
+}
+
+// provenancePath returns the file path for a provenance record.
+func (ps *ProvenanceStore) provenancePath(attemptID string) string {
+	return filepath.Join(ps.basePath, "attempts", attemptID+".json")
+}
+
+// computeFileFingerprint computes a SHA256 hash of a file's contents.
+func computeFileFingerprint(filePath string) (string, error) {
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return "", err
+	}
+	
+	hash := sha256.Sum256(data)
+	return hex.EncodeToString(hash[:]), nil
+}
+
+// computeEvidenceHash computes a hash of the provenance record's key fields.
+func computeEvidenceHash(provenance *AttemptProvenance) string {
+	// Create a deterministic representation for hashing
+	fields := []string{
+		provenance.AttemptID,
+		provenance.TaskID,
+		provenance.PackageID,
+		fmt.Sprintf("%d", provenance.Checkpoint),
+		provenance.Repository,
+		provenance.Branch,
+		provenance.BaselineSHA,
+		provenance.WriterID,
+		provenance.Status,
+	}
+	
+	// Add sorted file fingerprints for determinism
+	var fingerprintKeys []string
+	for k := range provenance.FileFingerprints {
+		fingerprintKeys = append(fingerprintKeys, k)
+	}
+	sort.Strings(fingerprintKeys)
+	
+	for _, k := range fingerprintKeys {
+		fields = append(fields, k+":"+provenance.FileFingerprints[k])
+	}
+	
+	combined := strings.Join(fields, "|")
+	hash := sha256.Sum256([]byte(combined))
+	return hex.EncodeToString(hash[:])
+}

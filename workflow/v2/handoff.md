@@ -1,17 +1,17 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 88
+Checkpoint: 89
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-BOOTSTRAP-ENTRY-POINT-VALIDATION
+CURRENT: V3-P001-R7-CONTEXT-USAGE-MEASUREMENT
 Status: COMPLETE
 Baseline: 64f16eb (CP88 bootstrap entry-point validation complete)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
-CP88 bootstrap entry-point validation complete. Implemented deterministic fixture-based validation tests for the bootstrap entry point as specified in the V3-RUNTIME-FIRST-ROADMAP.md owner requirement (post-CP79). New `runtime/v3/bootstrap_fixture_test.go` provides comprehensive mock-based test coverage using MockCommandRunner to simulate Git and file operations without actual repository dependency. Tests cover all required scenarios: clean synchronized state (READY), dirty/diverged/behind/ahead repository states (BLOCKED), no upstream configured (valid local-only work), missing/unavailable repository (BLOCKED), authority validation (all levels), budget scenarios (within budget, warning, tripped), missing/stale telemetry (UNKNOWN, non-blocking), and missing/invalid state content (BLOCKED). All fixture tests pass (14/14, 0.005s); full race-enabled suite passes (6.593s). Attempt 1/1, failures 0; parent R6 failures 6 preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
+CP89 context usage measurement infrastructure complete. Implemented `extractContextAttribution()` function in bootstrap.go to extract completed-request telemetry and attempt attribution to operational vs project context categories. Added comprehensive test suite (4/4 tests passing) verifying attribution behavior with unknown telemetry, valid telemetry, documentation, and integration with context accounting evaluation. Current implementation conservatively reports UNKNOWN when attribution is ambiguous, preserving fail-closed behavior. Framework supports future enhancement paths: tool usage pattern analysis, explicit context markers, message content classification, and incremental attribution. Full race-enabled suite passes (6.286s). Attempt 1/1, failures 0; parent R7 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-Continue autonomous acceptance-driven corrections under the existing roadmap. Bootstrap entry-point validation is now complete with comprehensive deterministic fixture tests. Remaining priorities include R7 objectives (selective context and ICC intelligence) and any other in-scope corrective work as specified in the roadmap. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
+Continue autonomous acceptance-driven corrections under the existing roadmap. Context usage measurement infrastructure is now in place with attribution framework. Remaining priorities include further R7 objectives (selective context and ICC intelligence) and any other in-scope corrective work as specified in the roadmap. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
 
 ## Earlier reported evidence (historical, not next actions)
 

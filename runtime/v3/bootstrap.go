@@ -156,9 +156,10 @@ func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, 
 		return packet, nil
 	}
 	
-	// For bootstrap, we don't have actual usage measurements yet, so use UNKNOWN
-	// In production, this would be populated from actual prompt assembly measurements
-	accounting := EvaluateContextBudget(contextConfig, -1, -1)
+	// Extract telemetry for context attribution
+	operationalUsage, projectUsage := extractContextAttribution(ctx, config)
+	
+	accounting := EvaluateContextBudget(contextConfig, operationalUsage, projectUsage)
 	packet.OperationalBudget = accounting.GetOperationalBudgetInfo(contextConfig)
 
 	// Phase 7: Set physical capacity constraints using verified configuration
@@ -175,6 +176,45 @@ func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, 
 	packet.Reason = ""
 
 	return packet, nil
+}
+
+// extractContextAttribution attempts to attribute completed-request telemetry tokens
+// to operational vs project context categories. Returns (operationalUsage, projectUsage)
+// where -1 indicates UNKNOWN when attribution is not possible.
+//
+// Attribution methodology:
+// - Completed-request telemetry provides total prompt occupancy but not category breakdown
+// - Without message-level content analysis or explicit instrumentation, we cannot reliably
+//   separate operational from project tokens
+// - Conservative approach: report UNKNOWN for both categories when attribution is unavailable
+// - Future enhancement: implement content-based attribution using tool patterns, file paths,
+//   or explicit context markers
+func extractContextAttribution(ctx context.Context, config *BootstrapConfig) (operationalUsage int, projectUsage int) {
+	// Create controller and adapter for telemetry extraction
+	controller := NewController(config.PackageID)
+	adapter := NewOpenCodeAdapter(controller)
+	
+	// Extract completed-request telemetry
+	telemetry, err := adapter.GetCompletedRequestTelemetry(ctx, config.SessionID)
+	if err != nil || telemetry == nil {
+		// Telemetry unavailable - report UNKNOWN for both categories
+		return -1, -1
+	}
+	
+	// Current limitation: completed-request telemetry provides total occupancy only.
+	// Without message-level content analysis or explicit context markers, we cannot
+	// reliably attribute tokens to operational vs project categories.
+	//
+	// Conservative approach: report UNKNOWN for both categories rather than guessing.
+	// This preserves fail-closed behavior and avoids false precision.
+	//
+	// Future enhancement paths:
+	// 1. Analyze tool usage patterns (ICC navigation = operational, source edits = project)
+	// 2. Track explicit context markers in prompt assembly
+	// 3. Use message content classification to separate categories
+	// 4. Implement incremental attribution as context is loaded/unloaded
+	
+	return -1, -1
 }
 
 // RepositoryInfo holds repository identity information.

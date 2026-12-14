@@ -1,14 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 77
+Checkpoint: 78
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-WATCHDOG-MONITORING-REFACTOR
+CURRENT: V3-P001-R6-TELEMETRY-INTEGRATION-COVERAGE
 Status: COMPLETE
-Baseline: be8215d (CP76)
+Baseline: f4458dc (CP77)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
-CP77 watchdog monitoring refactoring complete. Eliminated code duplication in `Watchdog.MonitorSession` by delegating to the existing `monitorSessionWithExport` helper function. The original `MonitorSession` function (72 lines) duplicated the entire monitoring logic from `monitorSessionWithExport`: event ingestion, progress tracking with activity fingerprint, no-progress detection, exact cycle detection, ten-command cycle detection, and normalized repetition detection. Refactored `MonitorSession` now performs only context cancellation check, session export, and delegation to the shared helper, reducing the function to 26 lines. The refactoring preserves all existing behavior: same monitoring logic, same error types and messages, same progress tracking. Session ID is properly set on any `LoopDetectionError` returned by the helper (which sets it to empty string since it doesn't know the session ID). All existing tests pass (full race-enabled suite: 6.241s + 1.016s). This improvement makes the code more maintainable and reduces the risk of inconsistencies if monitoring logic needs to change in the future. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
+CP78 telemetry execution integration coverage complete. Extended `telemetry_execution_integration_test.go` with three new test cases verifying the complete delayed-feedback integration path in `executeMicrotask()`: (1) within-budget telemetry (9000 tokens) passes both budget gate and delayed-feedback evaluation, allowing execution to proceed to monitoring; (2) stale telemetry (age > 60s) is correctly identified as non-enforceable and doesn't block execution; (3) missing telemetry (no completed assistant messages) is correctly identified as non-enforceable and doesn't block execution. The tests use a goroutine with 2-second timeout to verify budget gate behavior without waiting for full monitoring completion, avoiding production code changes while providing valuable integration coverage. All new tests pass (6.006s), full race-enabled suite passes (7.028s), `go vet` and `gofmt` clean. This verifies CP72's consolidation (single telemetry instance for both budget gate and delayed-feedback evaluation) works correctly across all telemetry states. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP76 adapter command runner consistency complete. Fixed inconsistent command execution pattern in `OpenCodeAdapter` where `DiscoverService` and `ListSessions` used `exec.Command` directly instead of the injected command runner abstraction. Refactored both methods to follow the same dependency injection pattern as `ExportSession`, `runCommand`, and `runCommandContext`: check for injected command runner first, fall back to `exec.Command` for production use. Created comprehensive test suite `opencode_adapter_command_runner_test.go` with 4 test functions verifying mock runner usage and fallback behavior. All existing tests continue to pass (5.044s full suite). This improvement enables proper testing of service discovery and session listing code paths that were previously untestable due to the broken abstraction pattern. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 

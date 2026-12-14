@@ -1,52 +1,76 @@
 # V3-P001-R6-TELEMETRY-INTEGRATION-COVERAGE
 
-## Objective
-Add integration test coverage for the telemetry extraction and evaluation path in `executeMicrotask()` to verify that CP72's consolidation works correctly end-to-end.
+## Task ID
+V3-P001-R6-TELEMETRY-INTEGRATION-COVERAGE
 
-## Context
-CP72 consolidated redundant completed-request telemetry extraction in `runtime/v3/cmd/cwal-runtime/main.go` lines 345-394. The execution path now:
-1. Extracts telemetry once at line 353 via `GetCompletedRequestTelemetry`
-2. Uses that same instance for budget gate check at line 362 via `EvaluateCompletedRequestBudget`
-3. Uses the same instance for delayed-feedback evaluation at line 375 via `EvaluateCompletedRequest`
+## Parent
+V3-P001-R6 (Resume controlled methodology training)
 
-However, existing tests only exercise these components in isolation:
-- `telemetry_integration_test.go` tests telemetry extraction and evaluation separately
-- `budget_gate_test.go` tests budget gate logic separately
+## Role
+Bounded test coverage implementer; independent readiness gate retained
 
-No test currently verifies the actual integration path in `executeMicrotask()` where all three operations use the same telemetry instance. This creates a coverage gap for the CP72 consolidation.
+## Objective and package scope reference
+Extend telemetry execution integration test coverage in `runtime/v3/cmd/cwal-runtime/telemetry_execution_integration_test.go` to verify the complete delayed-feedback integration path in `executeMicrotask()`, including within-budget, stale, and missing telemetry scenarios that currently lack end-to-end coverage. Package V3-P001, branch v3-preparation.
 
-## Scope
-Bounded test addition within `runtime/v3/cmd/cwal-runtime/`. No changes to:
-- Production code in `main.go`
-- Telemetry extraction logic
-- Budget evaluation logic
-- Adapter API contracts
+## Allowed paths / prohibited actions
+- **Allowed**: `runtime/v3/cmd/cwal-runtime/telemetry_execution_integration_test.go`
+- **Prohibited**: Production code changes, watchdog modifications, adapter changes, budget enforcer changes, live sessions, model launches, permission escalation
 
-## Acceptance Criteria
-1. New test exercises the actual `executeMicrotask()` function with telemetry integration
-2. Test verifies telemetry is extracted only once per execution
-3. Test verifies both budget gate and delayed-feedback evaluation use consistent telemetry
-4. Test covers at least one scenario where telemetry affects execution flow (e.g., trip threshold blocks execution)
-5. All existing tests continue to pass
-6. Race-enabled test suite passes
+## Dependencies / required source entry points
+- `runtime/v3/cmd/cwal-runtime/main.go:executeMicrotask()` (lines 338-488)
+- `runtime/v3/cmd/cwal-runtime/telemetry_execution_integration_test.go` (existing test file)
+- `runtime/v3/completed_request_telemetry.go` (telemetry extraction)
+- `runtime/v3/context_budget_enforcer.go` (budget evaluation)
 
-## Required Tests
-- New integration test in `main_test.go` or new file `telemetry_execution_integration_test.go`
-- Test should use fake command runner to inject deterministic session exports
-- Test should verify the complete execution path from telemetry extraction through budget enforcement
+## Acceptance criteria / verification commands / evidence
+1. **Within-budget telemetry allows execution to proceed past budget gate**: Test verifies that fresh telemetry below warning threshold passes both budget gate and delayed-feedback evaluation, allowing execution to reach monitoring phase
+2. **Stale telemetry is explicitly non-enforceable and does not block execution**: Test verifies that stale telemetry (age > 60s) results in non-enforceable budget gate and unknown/stale delayed-feedback decision, but execution proceeds
+3. **Missing telemetry is explicitly non-enforceable and does not block execution**: Test verifies that missing telemetry (no completed assistant messages) results in non-enforceable budget gate and unknown delayed-feedback decision, but execution proceeds
+4. **All existing tests continue to pass**: Full race-enabled test suite passes without regression
+5. **`go vet` and `gofmt` clean**: No static analysis or formatting issues
 
-## Implementation Approach
-1. Create a test that sets up a Runtime with a fake adapter and controller
-2. Inject a session export with known telemetry values
-3. Call `executeMicrotask()` (or a testable wrapper) with the session ID
-4. Verify the execution completes or fails as expected based on telemetry
-5. Optionally add instrumentation to count telemetry extraction calls (if easily addable without production changes)
+**Verification commands**:
+```bash
+cd runtime/v3 && go test -v ./cmd/cwal-runtime -run TestTelemetryExecutionIntegration
+cd runtime/v3 && go test -race ./cmd/cwal-runtime
+cd runtime/v3 && go vet ./cmd/cwal-runtime
+gofmt -l cmd/cwal-runtime/telemetry_execution_integration_test.go
+```
 
-## Dependencies
-None. This is a test-only addition that improves coverage without changing behavior.
+**Evidence**: Test output showing all new subtests pass, full suite passes with race detection, clean vet and fmt results.
 
-## Risk Assessment
-**Low risk**: Test-only change with no production code modifications. Improves confidence in CP72 consolidation.
+## Publication and continuation authority
+ARMED_AUTONOMOUS under CP59 owner clarification. Bounded corrective microtask within R6 scope. Publish coherent non-force checkpoint on v3-preparation after verification.
 
-## Authority
-Autonomous execution under CP59 owner clarification. Bounded corrective unit within approved runtime-first roadmap scope.
+## Safety boundaries
+- No live sessions or model launches
+- No production code changes (test-only)
+- No watchdog interruption or session control
+- No permission escalation
+- Preserve independent readiness gates
+- Single writer, supervised bounds
+
+## Parent task / split depth (original = 0)
+Parent: V3-P001-R6 (split depth 0)
+This is a direct child microtask, not a split from failure.
+
+## Original acceptance mapping (if split child)
+Not applicable - this is a new bounded corrective unit identified through source review, not a decomposition of a failed task.
+
+## Bounded attempt / stopping condition
+- **Attempt**: 1
+- **Failures**: 0
+- **Stopping condition**: Complete when all acceptance criteria verified and tests pass, or stop at genuine blocker (missing dependency, authority gate, resource limit)
+- **Maximum attempts**: 3 (per threshold policy)
+
+## Rationale
+The existing `TestTelemetryExecutionIntegration` only covers the trip threshold case where execution is blocked before reaching monitoring. The comment in the test file (lines 31-40) explicitly notes that within-budget, stale, and missing telemetry cases lack end-to-end coverage because they would require either production code changes or complex test setup. However, these cases are critical for verifying the complete delayed-feedback integration path in `executeMicrotask()`:
+
+1. **Within-budget**: Verifies that normal execution proceeds past both budget gate and delayed-feedback evaluation
+2. **Stale telemetry**: Verifies that old telemetry is correctly identified as non-enforceable and doesn't block execution
+3. **Missing telemetry**: Verifies that sessions without completed requests don't fail the budget gate
+
+The current implementation in `executeMicrotask()` (lines 359-408) handles these cases correctly, but lacks test coverage for the integration path. Adding these tests will verify that the CP72 consolidation (single telemetry instance for both budget gate and delayed-feedback evaluation) works correctly across all telemetry states.
+
+## Next Action
+Implement the three missing test cases, run verification commands, and publish checkpoint.

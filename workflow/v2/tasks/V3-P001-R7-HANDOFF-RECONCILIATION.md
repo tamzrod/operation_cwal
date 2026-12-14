@@ -1,10 +1,12 @@
 # Dynamic handoff reconciliation — priority corrective slice
-Status: IN_PROGRESS
+Status: SUPERSEDED
 Task: V3-P001-R7-HANDOFF-RECONCILIATION
 Checkpoint: 116
 Parent: R7.2/R7.3; R1/R5 integration dependencies
 Authority: CP59 and owner-approved CP116 priority
 Baseline: 789e80091b1213f855101c31e198da6f4697976a
+
+Owner CP117 supersedes this design; do not execute. Historical scope below retained for evidence only.
 
 ## Objective
 Reuse existing working-set delta logic to produce a bounded, relevance-driven turnover from prior entries and current task facts. Handoff conveys current responsibility, condition, unresolved obligations, relevant dependencies and next action. Resolved or irrelevant history is removed from active context, never destroyed.

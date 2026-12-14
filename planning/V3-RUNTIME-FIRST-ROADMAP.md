@@ -57,11 +57,9 @@ Working-plan integration: at a safe checkpoint, assess and stage this requiremen
 
 **Working-plan integration and safety:** Elaborate and size one bounded slice at a time under existing CP59 authority and PLAN.md; stage R7 work in existing phase order after applicable R6 correction/independent gates, not by interrupting CURRENT or promoting a parallel task. Acceptance-critical R4/R5 corrections remain in their existing scope. Preserve V1/V2 compatibility, single writer, failure accounting, bounded attempts, existing guards, frozen ICC-P004 and RL protocols/scoring, separate independent evaluation and migration requirements. This clarification authorizes roadmap refinement and bounded in-scope product work at the appropriate phase, not new live trials, automatic child/model launches, custom engine changes, permission expansion, main/PR/merge/force, or modifying frozen research instruments/results. Do not turn proposed research comparisons into current execution authority.
 
-## Owner priority — state-only continuation
+## Owner priority — V3 governance
 
-Retire independently maintained handoff. State owns CURRENT/status/attempt/authority/counters; task records own progress, unresolved obligations and next action; ICC retrieves relevant knowledge; Git preserves history. No separate handoff engine. Reuse existing counters and attempt identity, not failure count as attempt ordinal.
-
-Priority: finish state-only checkpoint and bootstrap paths, replace obsolete V2 operating instructions in candidate, remove legacy file after independent migration validation. CP121 independent source review found remaining defects; CURRENT corrective task defines exact acceptance. Continue bounded corrective development autonomously; independent acceptance applies to migration/adoption, not every intermediate development slice. Preserve CP59, single writer, dirty-tree protection, clean-exit finalization, resource bounds and frozen gates. No live trials, main/merge/force or authority expansion. Resume ordinary roadmap after priority closure.
+Owner explicitly migrated V3-P001 development governance to V3 at CP122. Freeze V2 governance and control records at CP121; no backward compatibility requirement for V3 development. Active state: workflow/v3/state.md. Active instructions: versions/v3/ROUTER.md and EXECUTE.md. No handoff lifecycle. V2 ICC library reuse allowed. Finish CP121 review defects in V3-native runtime, verify isolated state-only execution, replay, checkpoint and clean exit; independently validate before runtime adoption. CP59 scope, counters, resource bounds and frozen research gates preserved. No live trials or authority expansion.
 
 ## Ordered phases
 | Phase | Work | Acceptance |

@@ -12,12 +12,12 @@ Research baseline: 589a05ae34b7721c90e912f6d7d2a8518b3da8a0
 Authority: CP59 owner clarification: autonomous execution covers the approved runtime-first roadmap, not just one prewritten microtask. Supersedes CP57/CP58 slice-only and missing-review-text stopping restrictions. Under PLAN/EXECUTE, the implementer is authorized to analyze remaining in-scope defects, progressively elaborate, size, promote and execute successive independently testable microtasks, run deterministic tests, publish coherent non-force checkpoints on v3-preparation, and continue without routine owner review. Missing full Codex MT02–MT07 text does not prohibit independently deriving bounded corrective tasks from current source and roadmap; do not claim such tasks reproduce unseen review. Preserve independent role/readiness gates, frozen criteria, no live trials/child launches/live controls/unrelated sessions/permission escalation/main/PR/merge/force. Existing 20K target, 16K warning, single writer, supervised bounds, owner-managed fresh context and maximum split depth remain. Stop only genuine blocker, authority/independent gate, resource limit or completion; checkpoint and resume fresh when needed. Prior authority preserved at CP58 and earlier commits.
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
-Task: V3-P001-R7-SELECTIVE-RETRIEVAL-FOUNDATIONS
+Task: V3-P001-R7-INDEPENDENT-EVALUATION
 Status: COMPLETE
-Task record: workflow/v2/tasks/V3-P001-R7-SELECTIVE-RETRIEVAL-FOUNDATIONS.md
+Task record: workflow/v2/tasks/V3-P001-R7-INDEPENDENT-EVALUATION.md
 Role: bounded implementer; independent readiness gate retained
-Next action: Elaborate next eligible R7 slice under PLAN.md. Candidates: true incremental delta computation optimization, R7.6 independent evaluation, or integration of corrected query engine with runtime. Preserve CP59 authority and independent gates.
-HEAD: 7b07b5b
+Next action: R7 phase complete. All R7 slices (R7.1-R7.6) implemented and evaluated. Next eligible work: R8 recursive learning and cross-harness validation, or integration of corrected query engine with runtime, or WORK_PACKAGE_READY declaration if R7 acceptance criteria met. Preserve CP59 authority and independent gates.
+HEAD: ce8d17b
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

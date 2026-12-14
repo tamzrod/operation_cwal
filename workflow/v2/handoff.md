@@ -5,7 +5,7 @@ Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R7-DELTA-RECONCILIATION
 Status: COMPLETE
-Baseline: (to be updated after commit)
+Baseline: 4dae65ebe7d8aba11ccacb7cd6d841c47a8b6e0e
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
 CP104 working-set delta planner complete. Implemented pure deterministic delta planner over supplied prior and desired logical working-set snapshots with explicit ADD, REMOVE, RETAIN, REPLACE, REVALIDATE, and UNRESOLVED categories. Delta planner enforces mandatory constraints (no silent removal/downgrade), handles validity state changes, produces deterministic ordering by ID, and prevents input snapshot mutation. Comprehensive test coverage: 14/14 focused tests pass, full race suite passes (runtime/v3 6.242s, cmd/cwal-runtime 7.301s), go vet clean. No physical cache or prompt mutation; logical planning only. Limitations documented: no actual ICC source validation, no prompt residency verification, no engine cache effects. Next eligible slices: integration with context attribution, budget-aware planning, incremental planning for large working sets, or validation integration. Attempt 1/1, failures 0; parent R7 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.

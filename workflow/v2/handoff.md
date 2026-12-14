@@ -5,7 +5,7 @@ Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: (none — elaborating next eligible R7 slice)
 Status: READY_FOR_NEXT
-Baseline: (to be updated after commit)
+Baseline: f2abaa1c37bd4094ab0fb3c5587fdc87a42b7479
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
 CP105 budget-aware working-set planning complete. Implemented budget-aware planner integrating delta reconciliation with context budget enforcement. PlanBudgetAwareExecution accepts delta plan, current state, and budget config; produces deterministic ordered load/unload sequences respecting category budgets (operational 8K, project 20K) and mandatory constraints. Unresolved entries block planning with explicit reasons. Execution order: unloads first, then retains, then loads. Comprehensive test coverage: 13/13 focused tests pass, full race suite passes (runtime/v3 6.297s, cmd/cwal-runtime 7.272s), go vet clean. No physical cache or prompt mutation; logical planning only. Limitations documented: no actual ICC source validation, no incremental planning for large working sets, replace operation treats as load. Next eligible slices: validation integration to replace WorkingSet.ValidateEntry placeholder, incremental planning for large working sets, or harness request-composition integration (R7.5). Attempt 1/1, failures 0; parent R7 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.

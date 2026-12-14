@@ -1,6 +1,8 @@
 package v3
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -200,15 +202,27 @@ func TestWorkingSetListEntries(t *testing.T) {
 }
 
 func TestWorkingSetValidateEntry(t *testing.T) {
+	tmpDir := t.TempDir()
+	
+	// Create a test file for validation
+	testContent := "test content"
+	testPath := filepath.Join(tmpDir, "test.md")
+	err := os.WriteFile(testPath, []byte(testContent), 0644)
+	if err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
+	
 	ws := NewWorkingSet()
 
 	// Test valid entry
 	validEntry := &WorkingSetEntry{
 		ID:          "valid-entry",
-		Fingerprint: ComputeFingerprint("content"),
-		Valid:       ValidityValid,
+		Type:        EntryTypeDocument,
+		Fingerprint: ComputeFingerprint(testContent),
+		SourcePath:  testPath,
+		Valid:       ValidityUnknown,
 	}
-	err := ws.ValidateEntry(validEntry)
+	err = ws.ValidateEntry(validEntry)
 	if err != nil {
 		t.Errorf("unexpected error for valid entry: %v", err)
 	}
@@ -216,7 +230,9 @@ func TestWorkingSetValidateEntry(t *testing.T) {
 	// Test invalid entry
 	invalidEntry := &WorkingSetEntry{
 		ID:          "invalid-entry",
-		Fingerprint: ComputeFingerprint("content"),
+		Type:        EntryTypeDocument,
+		Fingerprint: ComputeFingerprint(testContent),
+		SourcePath:  testPath,
 		Valid:       ValidityInvalid,
 	}
 	err = ws.ValidateEntry(invalidEntry)
@@ -232,18 +248,39 @@ func TestWorkingSetValidateEntry(t *testing.T) {
 }
 
 func TestWorkingSetValidateAll(t *testing.T) {
+	tmpDir := t.TempDir()
+	
+	// Create test files
+	validContent := "valid content"
+	validPath := filepath.Join(tmpDir, "valid.md")
+	err := os.WriteFile(validPath, []byte(validContent), 0644)
+	if err != nil {
+		t.Fatalf("Failed to create valid file: %v", err)
+	}
+	
+	invalidContent := "invalid content"
+	invalidPath := filepath.Join(tmpDir, "invalid.md")
+	err = os.WriteFile(invalidPath, []byte(invalidContent), 0644)
+	if err != nil {
+		t.Fatalf("Failed to create invalid file: %v", err)
+	}
+	
 	ws := NewWorkingSet()
 
 	// Add mix of valid and invalid entries
 	validEntry := &WorkingSetEntry{
 		ID:          "valid",
-		Fingerprint: ComputeFingerprint("v"),
-		Valid:       ValidityValid,
+		Type:        EntryTypeDocument,
+		Fingerprint: ComputeFingerprint(validContent),
+		SourcePath:  validPath,
+		Valid:       ValidityUnknown,
 	}
 	invalidEntry := &WorkingSetEntry{
 		ID:          "invalid",
-		Fingerprint: ComputeFingerprint("i"),
-		Valid:       ValidityInvalid,
+		Type:        EntryTypeDocument,
+		Fingerprint: ComputeFingerprint(invalidContent),
+		SourcePath:  invalidPath,
+		Valid:       ValidityInvalid, // Marked as invalid
 	}
 
 	ws.AddEntry(validEntry)

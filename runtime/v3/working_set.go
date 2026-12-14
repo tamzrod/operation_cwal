@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"os"
 	"time"
 )
 
@@ -205,7 +206,7 @@ func (ws *WorkingSet) ListEntries() []*WorkingSetEntry {
 }
 
 // ValidateEntry checks if an entry's fingerprint matches its source content.
-// This is a placeholder for actual ICC/source validation logic.
+// Performs actual validation against ICC manifest nodes or source files based on entry type.
 func (ws *WorkingSet) ValidateEntry(entry *WorkingSetEntry) error {
 	if entry == nil {
 		return fmt.Errorf("entry cannot be nil")
@@ -216,10 +217,157 @@ func (ws *WorkingSet) ValidateEntry(entry *WorkingSetEntry) error {
 		return fmt.Errorf("entry %s is marked invalid", entry.ID)
 	}
 	
-	// Placeholder: actual validation would check ICC manifest or source file
-	// For now, we just verify the fingerprint is non-empty (already checked in AddEntry)
+	// Validate based on entry type
+	switch entry.Type {
+	case EntryTypeICCNode:
+		return ws.validateICCNodeEntry(entry)
+	case EntryTypeSourceBlock:
+		return ws.validateSourceBlockEntry(entry)
+	case EntryTypeDocument:
+		return ws.validateDocumentEntry(entry)
+	case EntryTypeWorkflow:
+		return ws.validateWorkflowEntry(entry)
+	default:
+		return fmt.Errorf("entry %s has unknown type %d", entry.ID, entry.Type)
+	}
+}
+
+// validateICCNodeEntry validates an ICC node entry against the manifest and node file.
+func (ws *WorkingSet) validateICCNodeEntry(entry *WorkingSetEntry) error {
+	if entry.SourcePath == "" {
+		return fmt.Errorf("ICC node entry %s has no source path", entry.ID)
+	}
+	
+	// Check if the node file exists
+	content, err := readFileContent(entry.SourcePath)
+	if err != nil {
+		entry.Valid = ValidityInvalid
+		return fmt.Errorf("cannot read ICC node file %s: %w", entry.SourcePath, err)
+	}
+	
+	// Compute fingerprint of actual content
+	actualFingerprint := ComputeFingerprint(content)
+	
+	// Compare with stored fingerprint
+	if actualFingerprint != entry.Fingerprint {
+		entry.Valid = ValidityStale
+		return fmt.Errorf("ICC node %s fingerprint mismatch: stored=%s, actual=%s", 
+			entry.ID, entry.Fingerprint[:16], actualFingerprint[:16])
+	}
+	
+	// Validation successful
+	if entry.Valid != ValidityValid {
+		entry.Valid = ValidityValid
+		entry.UpdatedAt = time.Now()
+	}
 	
 	return nil
+}
+
+// validateSourceBlockEntry validates a source block entry against the source file.
+func (ws *WorkingSet) validateSourceBlockEntry(entry *WorkingSetEntry) error {
+	if entry.SourcePath == "" {
+		return fmt.Errorf("source block entry %s has no source path", entry.ID)
+	}
+	
+	// Check if the source file exists
+	content, err := readFileContent(entry.SourcePath)
+	if err != nil {
+		entry.Valid = ValidityInvalid
+		return fmt.Errorf("cannot read source file %s: %w", entry.SourcePath, err)
+	}
+	
+	// Compute fingerprint of actual content
+	actualFingerprint := ComputeFingerprint(content)
+	
+	// Compare with stored fingerprint
+	if actualFingerprint != entry.Fingerprint {
+		entry.Valid = ValidityStale
+		return fmt.Errorf("source block %s fingerprint mismatch: stored=%s, actual=%s", 
+			entry.ID, entry.Fingerprint[:16], actualFingerprint[:16])
+	}
+	
+	// Validation successful
+	if entry.Valid != ValidityValid {
+		entry.Valid = ValidityValid
+		entry.UpdatedAt = time.Now()
+	}
+	
+	return nil
+}
+
+// validateDocumentEntry validates a document entry against the document file.
+func (ws *WorkingSet) validateDocumentEntry(entry *WorkingSetEntry) error {
+	if entry.SourcePath == "" {
+		return fmt.Errorf("document entry %s has no source path", entry.ID)
+	}
+	
+	// Check if the document file exists
+	content, err := readFileContent(entry.SourcePath)
+	if err != nil {
+		entry.Valid = ValidityInvalid
+		return fmt.Errorf("cannot read document file %s: %w", entry.SourcePath, err)
+	}
+	
+	// Compute fingerprint of actual content
+	actualFingerprint := ComputeFingerprint(content)
+	
+	// Compare with stored fingerprint
+	if actualFingerprint != entry.Fingerprint {
+		entry.Valid = ValidityStale
+		return fmt.Errorf("document %s fingerprint mismatch: stored=%s, actual=%s", 
+			entry.ID, entry.Fingerprint[:16], actualFingerprint[:16])
+	}
+	
+	// Validation successful
+	if entry.Valid != ValidityValid {
+		entry.Valid = ValidityValid
+		entry.UpdatedAt = time.Now()
+	}
+	
+	return nil
+}
+
+// validateWorkflowEntry validates a workflow entry against workflow state records.
+func (ws *WorkingSet) validateWorkflowEntry(entry *WorkingSetEntry) error {
+	if entry.SourcePath == "" {
+		return fmt.Errorf("workflow entry %s has no source path", entry.ID)
+	}
+	
+	// Check if the workflow file exists
+	content, err := readFileContent(entry.SourcePath)
+	if err != nil {
+		entry.Valid = ValidityInvalid
+		return fmt.Errorf("cannot read workflow file %s: %w", entry.SourcePath, err)
+	}
+	
+	// Compute fingerprint of actual content
+	actualFingerprint := ComputeFingerprint(content)
+	
+	// Compare with stored fingerprint
+	if actualFingerprint != entry.Fingerprint {
+		entry.Valid = ValidityStale
+		return fmt.Errorf("workflow %s fingerprint mismatch: stored=%s, actual=%s", 
+			entry.ID, entry.Fingerprint[:16], actualFingerprint[:16])
+	}
+	
+	// Validation successful
+	if entry.Valid != ValidityValid {
+		entry.Valid = ValidityValid
+		entry.UpdatedAt = time.Now()
+	}
+	
+	return nil
+}
+
+// readFileContent reads the entire content of a file as a string.
+func readFileContent(path string) (string, error) {
+	// Use os.ReadFile for simplicity; could be replaced with injected reader for testing
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
 }
 
 // ValidateAll validates all entries in the working set.

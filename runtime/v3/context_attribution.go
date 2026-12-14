@@ -25,7 +25,7 @@ const (
 
 // Operational context indicators: CWAL principles, authority, methodology, ICC navigation
 var operationalToolNames = map[string]bool{
-	"read":     true, // Reading state, handoff, authority files
+	"read":     true, // Reading state, authority files
 	"glob":     true, // Finding workflow files
 	"grep":     true, // Searching for patterns in workflow docs
 	"list":     true, // Listing directory contents
@@ -40,14 +40,13 @@ var projectToolNames = map[string]bool{
 	"execute": true, // Executing code
 }
 
-// Operational file path patterns (workflow, state, handoff, planning)
+// Operational file path patterns (workflow, state, planning)
 var operationalPathPatterns = []string{
 	"workflow/v3/",
 	"workflow/v2/",
 	"workflow/v1/",
 	"planning/",
 	"state.md",
-	"handoff.md",
 	"AGENTS.md",
 	"ROUTER.md",
 	"PLAN.md",

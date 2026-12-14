@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 97
+Checkpoint: 98
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-BOOTSTRAP-REMOTE-IDENTITY
+CURRENT: V3-P001-R6-BOOTSTRAP-BUDGET-VALIDATION
 Status: COMPLETE
-Baseline: fcf993c (CP96; CP97 tested against this revision)
+Baseline: 8fa4f33 (CP97; CP98 tested against this revision)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP98 bootstrap budget validation complete. Phase 6 previously built `DefaultContextAccountingConfig()`, so a caller-supplied project target/warning was never the budget under validation, and `ValidateBootstrapBudgets` always enforced combined capacity against the default 128000/4000 model limit even when that limit is an unverified planning placeholder (CP90). Phase 6 now derives the accounting configuration from the bootstrap config (operational defaults preserved, project target/warning from the caller), and the combined-capacity check applies only when capacity is verified; coherence checks always run. Added four deterministic tests: configured threshold propagation, unverified capacity not gating, verified capacity gating, and the production bootstrap path with a 200000/160000 budget reaching READY with capacity UNKNOWN. Regression at baseline `fcf993c`: the unverified-capacity test fails with `combined budget 208000 exceeds physical capacity 124000`. Focused race run passes (1.056s); full race suite passes (`runtime/v3` 6.634s, `cmd/cwal-runtime` 7.176s); `go vet` clean. No threshold or READY-policy change, capacity certification, Git mutation, live sessions, model launches or self-certification; readiness gates retained.
 
 CP97 bootstrap remote identity parsing complete. The previous slash-splitting parser attached the host to the owner for scp-like SSH remotes (`git@github.com:tamzrod/operation_cwal.git` became `git@github.com:tamzrod/operation_cwal`) and mishandled credentialed or bare remotes. Added `parseBootstrapRepositoryName` for scheme URLs, scp-like SSH, credentials, trailing slashes, `.git` suffixes, and plain paths, with precise errors for empty or path-less remotes. Added 11 table-driven cases. Focused run passes (0.156s); full race suite passes (`runtime/v3` 6.452s, `cmd/cwal-runtime` 7.187s); `go vet` clean. No READY-policy change, Git mutation, live sessions, model launches or self-certification; readiness gates retained.
 
@@ -27,7 +29,7 @@ CP90 unknown-attribution capacity accounting complete. Fixed the accounting path
 CP89 context usage measurement infrastructure complete. Implemented `extractContextAttribution()` function in bootstrap.go to extract completed-request telemetry and attempt attribution to operational vs project context categories. Added comprehensive test suite (4/4 tests passing) verifying attribution behavior with unknown telemetry, valid telemetry, documentation, and integration with context accounting evaluation. Current implementation conservatively reports UNKNOWN when attribution is ambiguous, preserving fail-closed behavior. Framework supports future enhancement paths: tool usage pattern analysis, explicit context markers, message content classification, and incremental attribution. Full race-enabled suite passes (6.286s). Attempt 1/1, failures 0; parent R7 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-CP97 corrects reported repository identity without changing READY policy or threshold values. Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining R7 work includes actual selective load/unload and ICC retrieval with measured correctness/cost; reference validation is not a claim that content was loaded. Elaborate and size one bounded slice at the next checkpoint. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
+CP98 aligns bootstrap budget validation with the configured budget and keeps unverified capacity non-enforcing. Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining R7 work includes actual selective load/unload and ICC retrieval with measured correctness/cost; reference validation is not a claim that content was loaded. The bootstrap entry point still has no production CLI wiring; size that integration as one bounded slice if it becomes the highest-value gap. Elaborate and size one bounded slice at the next checkpoint. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
 
 ## Earlier reported evidence (historical, not next actions)
 

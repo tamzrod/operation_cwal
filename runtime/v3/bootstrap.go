@@ -206,8 +206,10 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 		}
 	}
 
-	// Phase 6: Set operational budget using separate context accounting
-	contextConfig := DefaultContextAccountingConfig()
+	// Phase 6: Set operational budget using separate context accounting. The
+	// project budget must come from the configured thresholds; the package
+	// defaults are only a fallback for fields the caller did not set.
+	contextConfig := newBootstrapContextAccountingConfig(config)
 	
 	// Validate budgets are coherent before using them
 	if err := ValidateBootstrapBudgets(contextConfig); err != nil {
@@ -572,6 +574,22 @@ func checkBootstrapBudget(ctx context.Context, config *BootstrapConfig, taskID s
 	}
 	
 	return info, nil
+}
+
+// newBootstrapContextAccountingConfig derives the separate context accounting
+// configuration from the bootstrap configuration. The operational budget keeps
+// the conservative package defaults; the project budget must reflect the
+// configured target and warning instead of the defaults, otherwise a custom
+// bootstrap budget would be validated and reported against thresholds the
+// caller never set. Physical capacity stays unverified (CP90): it is a planning
+// placeholder until measured against the actual engine.
+func newBootstrapContextAccountingConfig(config *BootstrapConfig) *ContextAccountingConfig {
+	contextConfig := DefaultContextAccountingConfig()
+	if config != nil {
+		contextConfig.ProjectTargetTokens = config.TargetTokens
+		contextConfig.ProjectWarningTokens = config.WarningTokens
+	}
+	return contextConfig
 }
 
 // bootstrapTaskIDPattern constrains CURRENT task identifiers before they are

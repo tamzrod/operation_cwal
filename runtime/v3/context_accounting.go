@@ -190,7 +190,11 @@ func (ca *ContextAccounting) GetPhysicalCapacityInfo(config *ContextAccountingCo
 	return info
 }
 
-// ValidateBootstrapBudgets validates that bootstrap budgets are coherent and fit physical capacity.
+// ValidateBootstrapBudgets validates that bootstrap budgets are coherent. The
+// combined physical capacity check applies only to verified capacity: an
+// unverified model limit is a planning placeholder (CP90), so using it to
+// reject a configured budget would turn unknown evidence into an enforcement
+// bound.
 func ValidateBootstrapBudgets(config *ContextAccountingConfig) error {
 	if config.OperationalTargetTokens <= 0 {
 		return fmt.Errorf("operational target tokens must be positive, got %d", config.OperationalTargetTokens)
@@ -216,6 +220,12 @@ func ValidateBootstrapBudgets(config *ContextAccountingConfig) error {
 	
 	if config.GenerationReserve < 0 {
 		return fmt.Errorf("generation reserve cannot be negative, got %d", config.GenerationReserve)
+	}
+	
+	if !config.PhysicalCapacityVerified {
+		// Capacity is unknown; coherence has been validated above and an
+		// unverified placeholder must not gate a configured budget.
+		return nil
 	}
 	
 	return ValidateCombinedCapacity(config)

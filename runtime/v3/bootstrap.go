@@ -3,7 +3,10 @@ package v3
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -167,11 +170,14 @@ func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, 
 	// Phase 7: Set physical capacity constraints using verified configuration
 	packet.PhysicalCapacity = accounting.GetPhysicalCapacityInfo(contextConfig)
 
-	// Phase 8: Assemble context payload with bounded references
-	packet.ContextPayload["state_file"] = "workflow/v2/state.md"
-	packet.ContextPayload["handoff_file"] = "workflow/v2/handoff.md"
-	packet.ContextPayload["task_record"] = fmt.Sprintf("workflow/v2/tasks/%s.md", currentTask)
-	packet.ContextPayload["roadmap"] = "planning/V3-RUNTIME-FIRST-ROADMAP.md"
+	// Phase 8: Assemble context payload with verified bounded references
+	payload, err := assembleBootstrapContextPayload(currentTask)
+	if err != nil {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("context payload unavailable: %v", err)
+		return packet, nil
+	}
+	packet.ContextPayload = payload
 
 	// All checks passed - READY status
 	packet.Status = "READY"
@@ -441,4 +447,54 @@ func checkBootstrapBudget(ctx context.Context, config *BootstrapConfig, taskID s
 	}
 	
 	return info, nil
+}
+
+// bootstrapTaskIDPattern constrains CURRENT task identifiers before they are
+// joined into a task-record path, preventing path traversal from state content.
+var bootstrapTaskIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// bootstrapContextReference identifies one bounded context reference.
+type bootstrapContextReference struct {
+	Key  string
+	Path string
+}
+
+// assembleBootstrapContextPayload validates the bounded context references
+// instead of emitting unconditional paths. A READY packet therefore cannot
+// point at missing, empty, or unsafe references. Observed byte sizes are
+// reported; the reference bodies are deliberately not loaded or claimed as
+// model context.
+func assembleBootstrapContextPayload(currentTask string) (map[string]interface{}, error) {
+	if !bootstrapTaskIDPattern.MatchString(currentTask) {
+		return nil, fmt.Errorf("invalid CURRENT task identifier %q", currentTask)
+	}
+
+	references := []bootstrapContextReference{
+		{Key: "state_file", Path: filepath.Join("workflow", "v2", "state.md")},
+		{Key: "handoff_file", Path: filepath.Join("workflow", "v2", "handoff.md")},
+		{Key: "task_record", Path: filepath.Join("workflow", "v2", "tasks", currentTask+".md")},
+		{Key: "roadmap", Path: filepath.Join("planning", "V3-RUNTIME-FIRST-ROADMAP.md")},
+	}
+
+	payload := make(map[string]interface{}, len(references)*2)
+	for _, ref := range references {
+		info, err := os.Stat(ref.Path)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil, fmt.Errorf("missing context reference %s: %s", ref.Key, ref.Path)
+			}
+			return nil, fmt.Errorf("cannot verify context reference %s: %w", ref.Key, err)
+		}
+		if info.IsDir() {
+			return nil, fmt.Errorf("context reference %s is a directory: %s", ref.Key, ref.Path)
+		}
+		if info.Size() == 0 {
+			return nil, fmt.Errorf("context reference %s is empty: %s", ref.Key, ref.Path)
+		}
+
+		payload[ref.Key] = filepath.ToSlash(ref.Path)
+		payload[ref.Key+"_bytes"] = info.Size()
+	}
+
+	return payload, nil
 }

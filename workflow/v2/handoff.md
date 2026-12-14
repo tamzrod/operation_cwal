@@ -1,19 +1,21 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 90
+Checkpoint: 91
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R4-UNKNOWN-CAPACITY-ACCOUNTING
+CURRENT: V3-P001-R7-VERIFIED-CONTEXT-PAYLOAD
 Status: COMPLETE
-Baseline: 900b190 (CP89 metadata; CP90 tested against this revision)
+Baseline: e4a2474 (CP90; CP91 tested against this revision)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP91 verified bootstrap context payload complete. Bootstrap Phase 8 no longer emits unconditional reference paths. `assembleBootstrapContextPayload` validates that state, handoff, the CURRENT task record and the roadmap each exist as a non-empty regular file before READY; CURRENT task identifiers are constrained to prevent path traversal; observed byte sizes are reported while reference bodies are not loaded or claimed as model context. Added 5 deterministic tests covering present references with measured sizes, missing task record, empty handoff, directory reference and unsafe task IDs. Focused race run 5/5 pass (1.013s); full race suite passes (`runtime/v3` 6.267s, `cmd/cwal-runtime` 7.205s); `go vet` clean. No live sessions, model launches or self-certification; readiness gates retained.
 
 CP90 unknown-attribution capacity accounting complete. Fixed the accounting path so unknown operational or project attribution cannot be converted into a fabricated combined total or inflated free physical capacity. `EvaluateContextBudget(config, -1, -1)` previously produced `CombinedUsage=-2` and `PhysicalCapacityRemaining=124002`, exceeding the configured 124000-token available capacity; all unknown cases now report `-1` (UNKNOWN). Added `PhysicalCapacityVerified` to the accounting config and `Verified`/`Status` to the bootstrap packet's `CapacityInfo`; unverified placeholder limits now expose `available_for_use = -1` instead of certified headroom. Added 6 deterministic regression tests (`context_capacity_accounting_test.go`) and updated the verified-path capacity test. Focused race run 7/7 pass (1.038s); full race suite passes (`runtime/v3` 6.485s, `cmd/cwal-runtime` 7.193s); `go vet` clean. No live sessions, model launches or self-certification; readiness gates retained.
 
 CP89 context usage measurement infrastructure complete. Implemented `extractContextAttribution()` function in bootstrap.go to extract completed-request telemetry and attempt attribution to operational vs project context categories. Added comprehensive test suite (4/4 tests passing) verifying attribution behavior with unknown telemetry, valid telemetry, documentation, and integration with context accounting evaluation. Current implementation conservatively reports UNKNOWN when attribution is ambiguous, preserving fail-closed behavior. Framework supports future enhancement paths: tool usage pattern analysis, explicit context markers, message content classification, and incremental attribution. Full race-enabled suite passes (6.286s). Attempt 1/1, failures 0; parent R7 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-Continue autonomous acceptance-driven corrections under the existing roadmap. R7 selective context/ICC retrieval and remaining acceptance-critical corrective slices are the next eligible work; elaborate and size one bounded slice at the next checkpoint. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
+Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining R7 work includes actual selective load/unload and ICC retrieval with measured correctness/cost; reference validation is not a claim that content was loaded. Elaborate and size one bounded slice at the next checkpoint. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
 
 ## Earlier reported evidence (historical, not next actions)
 

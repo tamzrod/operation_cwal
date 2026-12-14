@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 104
+Checkpoint: 105
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R7-DELTA-RECONCILIATION
-Status: COMPLETE
-Baseline: 4dae65ebe7d8aba11ccacb7cd6d841c47a8b6e0e
+CURRENT: (none — elaborating next eligible R7 slice)
+Status: READY_FOR_NEXT
+Baseline: (to be updated after commit)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP105 budget-aware working-set planning complete. Implemented budget-aware planner integrating delta reconciliation with context budget enforcement. PlanBudgetAwareExecution accepts delta plan, current state, and budget config; produces deterministic ordered load/unload sequences respecting category budgets (operational 8K, project 20K) and mandatory constraints. Unresolved entries block planning with explicit reasons. Execution order: unloads first, then retains, then loads. Comprehensive test coverage: 13/13 focused tests pass, full race suite passes (runtime/v3 6.297s, cmd/cwal-runtime 7.272s), go vet clean. No physical cache or prompt mutation; logical planning only. Limitations documented: no actual ICC source validation, no incremental planning for large working sets, replace operation treats as load. Next eligible slices: validation integration to replace WorkingSet.ValidateEntry placeholder, incremental planning for large working sets, or harness request-composition integration (R7.5). Attempt 1/1, failures 0; parent R7 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 CP104 working-set delta planner complete. Implemented pure deterministic delta planner over supplied prior and desired logical working-set snapshots with explicit ADD, REMOVE, RETAIN, REPLACE, REVALIDATE, and UNRESOLVED categories. Delta planner enforces mandatory constraints (no silent removal/downgrade), handles validity state changes, produces deterministic ordering by ID, and prevents input snapshot mutation. Comprehensive test coverage: 14/14 focused tests pass, full race suite passes (runtime/v3 6.242s, cmd/cwal-runtime 7.301s), go vet clean. No physical cache or prompt mutation; logical planning only. Limitations documented: no actual ICC source validation, no prompt residency verification, no engine cache effects. Next eligible slices: integration with context attribution, budget-aware planning, incremental planning for large working sets, or validation integration. Attempt 1/1, failures 0; parent R7 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 

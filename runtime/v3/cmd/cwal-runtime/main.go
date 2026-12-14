@@ -91,6 +91,20 @@ func parseFlags() *RuntimeConfig {
 
 // NewRuntime creates a new CWAL runtime instance.
 func NewRuntime(config *RuntimeConfig) (*Runtime, error) {
+	// Validate configuration parameters to fail fast on invalid inputs
+	if config.TargetTokens <= 0 {
+		return nil, fmt.Errorf("invalid target tokens: %d (must be positive)", config.TargetTokens)
+	}
+	if config.WarningTokens <= 0 {
+		return nil, fmt.Errorf("invalid warning tokens: %d (must be positive)", config.WarningTokens)
+	}
+	if config.WarningTokens >= config.TargetTokens {
+		return nil, fmt.Errorf("invalid warning tokens: %d (must be less than target tokens %d)", config.WarningTokens, config.TargetTokens)
+	}
+	if config.MaxRetries < 0 {
+		return nil, fmt.Errorf("invalid max retries: %d (must be non-negative)", config.MaxRetries)
+	}
+
 	runtime := &Runtime{
 		config:    config,
 		startTime: time.Now(),

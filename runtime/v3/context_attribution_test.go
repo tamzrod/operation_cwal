@@ -20,9 +20,9 @@ func TestAnalyzeSessionForAttribution_ClearOperational(t *testing.T) {
 				ID:   "msg1",
 				Type: "assistant",
 				Content: json.RawMessage(`[
-					{"type":"tool","id":"call1","name":"read","state":{"status":"completed","input":{"filePath":"workflow/v2/state.md"}}},
-					{"type":"tool","id":"call2","name":"read","state":{"status":"completed","input":{"filePath":"workflow/v2/handoff.md"}}},
-					{"type":"tool","id":"call3","name":"glob","state":{"status":"completed","input":{"pattern":"workflow/v2/tasks/*.md"}}}
+					{"type":"tool","id":"call1","name":"read","state":{"status":"completed","input":{"filePath":"workflow/v3/state.md"}}},
+					{"type":"tool","id":"call2","name":"read","state":{"status":"completed","input":{"filePath":"workflow/v3/handoff.md"}}},
+					{"type":"tool","id":"call3","name":"glob","state":{"status":"completed","input":{"pattern":"workflow/v3/tasks/*.md"}}}
 				]`),
 			},
 		},
@@ -194,10 +194,10 @@ func TestClassifyToolUsage_OperationalTools(t *testing.T) {
 		input    map[string]interface{}
 		expected string
 	}{
-		{"read", map[string]interface{}{"filePath": "workflow/v2/state.md"}, "operational"},
+		{"read", map[string]interface{}{"filePath": "workflow/v3/state.md"}, "operational"},
 		{"glob", map[string]interface{}{"pattern": "workflow/**/*.md"}, "operational"},
 		{"grep", map[string]interface{}{"pattern": "authority", "path": "planning/"}, "operational"},
-		{"list", map[string]interface{}{"path": "workflow/v2/tasks/"}, "operational"},
+		{"list", map[string]interface{}{"path": "workflow/v3/tasks/"}, "operational"},
 	}
 
 	for _, tt := range tests {
@@ -282,7 +282,7 @@ func TestMatchesAnyPattern(t *testing.T) {
 		text     string
 		expected bool
 	}{
-		{"workflow/v2/state.md", true},
+		{"workflow/v3/state.md", true},
 		{"planning/roadmap.md", true},
 		{"README.md", true},
 		{"src/main.go", false},

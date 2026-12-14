@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 107
+Checkpoint: 108
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R7-INCREMENTAL-PLANNING (COMPLETE)
-Status: READY_FOR_NEXT
-Baseline: f79f4dc
+CURRENT: V3-P001-R7-HARNESS-REQUEST-COMPOSITION (PROMOTED)
+Status: TASK_IN_PROGRESS
+Baseline: baf669b
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP108 promoted R7.5 harness request-composition integration. After completing incremental planning (CP107), elaborated next eligible R7 slice under PLAN.md. Task focuses on discovering OpenCode v2.2.5 prompt/request composition capabilities through source inspection, validating supported interfaces with deterministic fixtures, and integrating working-set delta planning with bootstrap context assembly where supported. Priorities: discovery and validation over implementation; explicit documentation of unsupported conditions is valid outcome. Dependencies: existing working-set planner (CP104/CP107), bootstrap integration (CP81-CP99), OpenCode adapter (R2), pinned upstream source. Attempt 1/1, failures 0; parent R7 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 CP107 incremental planning complete. Implemented IncrementalPlanner with state tracking, change detection, and idempotent replay support. Planner tracks last snapshots/plan, maintains per-entry change records (fingerprint, dependency hash, validity, mandatory flag), and bounded history for replay verification. Detects working set growth (ADD), shrinkage (REMOVE), and content changes (REPLACE/REVALIDATE). Idempotent replay returns same plan instance for identical inputs. Thread-safe with RWMutex; concurrent reads verified. 10 comprehensive tests cover basic planning, change detection, growth/shrinkage, idempotent replay, history bounds, reset, nil inputs, mandatory constraints, and concurrent access. All focused tests pass (10/10, 0.003s); full race suite passes (runtime/v3 6.477s, cmd/cwal-runtime 7.289s); go vet clean. Limitations: falls back to full PlanWorkingSetDelta for computation (state tracking only), in-memory state only, hash-based comparison. Next eligible slices: harness request-composition integration (R7.5), ICC manifest-based validation enhancement, or true incremental delta computation optimization. Attempt 1/1, failures 0; parent R7 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 
@@ -41,7 +43,7 @@ CP90 unknown-attribution capacity accounting complete. Fixed the accounting path
 CP89 context usage measurement infrastructure complete. Implemented `extractContextAttribution()` function in bootstrap.go to extract completed-request telemetry and attempt attribution to operational vs project context categories. Added comprehensive test suite (4/4 tests passing) verifying attribution behavior with unknown telemetry, valid telemetry, documentation, and integration with context accounting evaluation. Current implementation conservatively reports UNKNOWN when attribution is ambiguous, preserving fail-closed behavior. Framework supports future enhancement paths: tool usage pattern analysis, explicit context markers, message content classification, and incremental attribution. Full race-enabled suite passes (6.286s). Attempt 1/1, failures 0; parent R7 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-Implement a bounded pure working-set delta planner (add/remove/retain/replace/revalidate) over supplied snapshots. Read working_set.go and this task once; implement and test the actual planner. Do not re-run CP102 verification before changing inputs. After publication autonomously elaborate and promote the next eligible slice under PLAN.md; preserve CP59 authority and independent gates.
+Discover OpenCode v2.2.5 prompt/request composition capabilities through source inspection at `/tmp/opencode/cp54a/upstream/`. Document supported interfaces or explicit absence with evidence. If composition APIs exist, design integration between working-set delta planning (CP107) and bootstrap context assembly (CP99). Create deterministic fixtures for validation. Do not assume arbitrary KV-cache mutation or physical state transfer. After publication autonomously elaborate and promote the next eligible slice under PLAN.md; preserve CP59 authority and independent gates.
 Use coverage outside checkout. No recursive workflow glob, historical audit or repeated unchanged-input tests. Read versions/v2/PLAN.md only when elaborating next slice. Stop only on existing permitted conditions; no routine owner review.
 
 ## Earlier reported evidence (historical, not next actions)

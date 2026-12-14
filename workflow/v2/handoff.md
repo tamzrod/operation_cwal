@@ -1,17 +1,17 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 87
+Checkpoint: 88
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R4-SEPARATE-CONTEXT-ACCOUNTING
+CURRENT: V3-P001-R6-BOOTSTRAP-ENTRY-POINT-VALIDATION
 Status: COMPLETE
-Baseline: e14b755 (CP87 separate context accounting complete)
+Baseline: (pending commit)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
-CP87 separate context accounting complete. Implemented separately accounted operational and project context budgets with combined physical capacity constraints per post-CP77 owner clarification. New `runtime/v3/context_accounting.go` provides distinct tracking for operational (8K target, 6.4K warning) and project (20K target, 16K warning) budgets. Bootstrap() now populates actual budget and capacity values instead of placeholders. Comprehensive test suite covers different operational sizes, missing attribution, physical-capacity exhaustion, and validates project warning/trip behavior remains correct. All focused tests pass (18/18, 0.012s); bootstrap tests pass (10/10, 0.011s); full race-enabled suite passes (6.058s + 7.192s). Attempt 1/1, failures 0; parent R4 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.
+CP88 bootstrap entry-point validation complete. Implemented deterministic fixture-based validation tests for the bootstrap entry point as specified in the V3-RUNTIME-FIRST-ROADMAP.md owner requirement (post-CP79). New `runtime/v3/bootstrap_fixture_test.go` provides comprehensive mock-based test coverage using MockCommandRunner to simulate Git and file operations without actual repository dependency. Tests cover all required scenarios: clean synchronized state (READY), dirty/diverged/behind/ahead repository states (BLOCKED), no upstream configured (valid local-only work), missing/unavailable repository (BLOCKED), authority validation (all levels), budget scenarios (within budget, warning, tripped), missing/stale telemetry (UNKNOWN, non-blocking), and missing/invalid state content (BLOCKED). All fixture tests pass (14/14, 0.005s); full race-enabled suite passes (6.593s). Attempt 1/1, failures 0; parent R6 failures 6 preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-Continue autonomous acceptance-driven corrections under the existing roadmap. Bootstrap integration is now functional with separate context accounting; next priorities include bootstrap entry-point validation and remaining R4/R7 objectives as specified in the roadmap. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
+Continue autonomous acceptance-driven corrections under the existing roadmap. Bootstrap entry-point validation is now complete with comprehensive deterministic fixture tests. Remaining priorities include R7 objectives (selective context and ICC intelligence) and any other in-scope corrective work as specified in the roadmap. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
 
 ## Earlier reported evidence (historical, not next actions)
 

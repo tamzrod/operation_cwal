@@ -5,8 +5,10 @@ Parent: R6 (R5 corrective integration)
 Status: IN_PROGRESS
 Created: CP85
 Authority: CP59 and owner-approved CP85 recovery
-Attempt count: 0
+Attempt count: 1
 Failed attempts: 0
+Current attempt: CP85-ATTEMPT-1
+Status: COMPLETE
 Split depth: 3 (sibling, not further nested)
 
 ## Objective

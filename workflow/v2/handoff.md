@@ -1,18 +1,17 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 85
+Checkpoint: 86
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6-CHECKPOINT-CONSISTENCY
-Status: IN_PROGRESS
-Baseline: fa3e13b02a535614d6698b0e2448ff3cac51964e (CP84 published state)
+Status: COMPLETE
+Baseline: 276e1e7 (CP85 recovery baseline)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
-CP85 metadata recovery complete by owner authorization. CP81–CP84 implementation commits retained; reconstructed missing standalone checkpoint records from published commits, not newly executed tests. CP84 reported CLI coverage 66.2%, full race-enabled suite 7.208s; independent rerun NOT_RUN. CP84-RESUME-LOOP-1 FAILED: owner stopped session ses_d8d7a86ffffeYR4nTa05Tms7MK after transcript interval 11:07:59–11:20:08 PHT on 2026-12-14. Repeated equivalent Git/status/checkpoint queries after confirming clean synchronized fa3e13b and conflicting metadata (state header CP76, pointer CP71, handoff CP83, standalone records through CP80, actual implementation CP84). No new implementation checkpoint observed in supplied transcript. Raw transcript remains local. Count this once as a failed R6 continuation, not a failure of the completed CP84 child. Parent R6 failures 6; new child attempts 0, failures 0. R6 remains unaccepted.
+CP86 checkpoint consistency validation complete. Implemented bounded deterministic preflight that ensures one authoritative CURRENT/checkpoint identity across state.md, task record, and handoff.md before execution or publication. New `ValidateCheckpointConsistency()` function performs fail-closed validation with precise error reporting (field, expected, actual, file). Regression tests cover coherent metadata, checkpoint mismatch (CP84-RESUME-LOOP-1 style), missing task records, CURRENT task mismatches, and invalid checkpoint numbers. All focused tests pass (10/10, 0.004s); full race-enabled suite passes (6.180s + 7.193s). This prevents recurrence of metadata reconciliation loops by rejecting contradictory records before execution rather than discovering conflicts through repeated queries. Attempt 1/1, failures 0; parent R6 failures 6 preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-Implement a bounded deterministic checkpoint consistency preflight and publication regression: one authoritative CURRENT/checkpoint identity across state, task, handoff and checkpoint record; fail closed once on mismatch. Then continue autonomous acceptance-driven corrections, especially bootstrap integration and separate context accounting, under the existing roadmap.
-Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
+Continue autonomous acceptance-driven corrections under the existing roadmap, particularly bootstrap integration validation and separate context accounting implementation. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
 
 ## Earlier reported evidence (historical, not next actions)
 

@@ -17,7 +17,7 @@ Status: COMPLETE
 Task record: workflow/v2/tasks/V3-P001-R7-QUERY-ENGINE-INTEGRATION.md
 Role: bounded implementer; independent readiness gate retained
 Next action: R7 phase complete (R7.1-R7.6 plus integration). Continue autonomous execution within recorded authority or stop at appropriate gate. Candidates: R8 preparation, interrupted-work recovery implementation, or working-plan injection for context-budget accounting under R4 corrective work.
-HEAD: 9a17ccb
+HEAD: 396003d
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

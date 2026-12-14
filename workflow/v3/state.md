@@ -18,15 +18,15 @@ Task record: workflow/v3/tasks/V3-P001-TRANSITION-INTEGRATION.md
 Role: bounded implementer
 Attempt: 2
 Next action: Promote to next bounded objective in the V3 runtime-first roadmap queue.
-HEAD: b1dd6fbc5303691074f36d051610af0f42ce08de
-Baseline meaning: immutable parent of CP130 promotion.
+HEAD: 8657448becc3492e5809705e5f9a3bedcd0ac3f9
+Baseline meaning: immutable parent of CP131 promotion.
 ## Queued objectives
-- PRIORITY: canonical V3 state validation and idempotent attempt registration; then integrate checkpoint transition, scoped publication, isolated clean-exit/bare-command fixtures and independent adoption.
-- R1 Deterministic task state and authority
+- PRIORITY: canonical V3 state validation and idempotent attempt registration ✅; transition integration ✅; then scoped publication, isolated clean-exit/bare-command fixtures and independent adoption.
+- R1 Deterministic task state and authority ✅ (CP127-129)
 - R2 OpenCode API adapter
 - R3 Independent watchdog and loop detection
 - R4 Context budget and fresh-session recovery
-- R5 Atomic checkpoint and publication (including deferred clean-exit correction)
+- R5 Atomic checkpoint and publication ✅ (CP130-131)
 - R6 Resume controlled methodology training
 - R7 Selective context and ICC intelligence
 - R8 Recursive learning and cross-harness validation (deferred until priority work closes)

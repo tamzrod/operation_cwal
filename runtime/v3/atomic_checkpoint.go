@@ -24,13 +24,12 @@ type AtomicCheckpoint struct {
 	publishedCheckpoints map[int]string // checkpoint number -> SHA
 }
 
-// CheckpointData represents the coherent state/task/handoff data for a checkpoint.
+// CheckpointData represents the coherent state/task data for a checkpoint (state-only continuation).
 type CheckpointData struct {
 	CheckpointNumber int                    `json:"checkpoint_number"`
 	Timestamp        time.Time              `json:"timestamp"`
 	State            *PackageState          `json:"state"`
 	Task             *TaskInfo              `json:"task"`
-	Handoff          *HandoffInfo           `json:"handoff"`
 	GitSHA           string                 `json:"git_sha"`
 	RemoteSHA        string                 `json:"remote_sha"`
 	Files            []string               `json:"files"`
@@ -42,14 +41,6 @@ type TaskInfo struct {
 	ID          string `json:"id"`
 	Status      string `json:"status"`
 	Description string `json:"description"`
-}
-
-// HandoffInfo represents handoff information for checkpoint.
-type HandoffInfo struct {
-	Checkpoint    int    `json:"checkpoint"`
-	Date          string `json:"date"`
-	NextAction    string `json:"next_action"`
-	CurrentStatus string `json:"current_status"`
 }
 
 // ProgressDeduplicator prevents redundant checkpoint publications.
@@ -104,7 +95,7 @@ func NewCrashRecovery(maxAttempts int) *CrashRecovery {
 	}
 }
 
-// CreateAtomicCheckpoint creates an atomic checkpoint with coherent state/task/handoff.
+// CreateAtomicCheckpoint creates an atomic checkpoint with coherent state/task data (state-only continuation).
 func (ac *AtomicCheckpoint) CreateAtomicCheckpoint(checkpointNumber int, taskID, taskStatus, taskDescription, nextAction string) (*CheckpointData, error) {
 	ac.mu.Lock()
 	defer ac.mu.Unlock()
@@ -115,7 +106,7 @@ func (ac *AtomicCheckpoint) CreateAtomicCheckpoint(checkpointNumber int, taskID,
 		return nil, fmt.Errorf("checkpoint %d is a duplicate of previously published checkpoint", checkpointNumber)
 	}
 
-	// Gather coherent state/task/handoff data
+	// Gather coherent state/task data
 	state := ac.controller.State()
 	if state == nil {
 		return nil, fmt.Errorf("controller state is nil")
@@ -127,20 +118,12 @@ func (ac *AtomicCheckpoint) CreateAtomicCheckpoint(checkpointNumber int, taskID,
 		Description: taskDescription,
 	}
 
-	handoffInfo := &HandoffInfo{
-		Checkpoint:    checkpointNumber,
-		Date:          time.Now().Format("2006-01-02"),
-		NextAction:    nextAction,
-		CurrentStatus: taskStatus,
-	}
-
 	// Create checkpoint data
 	checkpointData := &CheckpointData{
 		CheckpointNumber: checkpointNumber,
 		Timestamp:        time.Now(),
 		State:            state,
 		Task:             taskInfo,
-		Handoff:          handoffInfo,
 		Metadata:         make(map[string]interface{}),
 	}
 
@@ -148,6 +131,7 @@ func (ac *AtomicCheckpoint) CreateAtomicCheckpoint(checkpointNumber int, taskID,
 	checkpointData.Metadata["package_id"] = state.PackageID
 	checkpointData.Metadata["authority"] = state.Authority.String()
 	checkpointData.Metadata["state"] = state.State.String()
+	checkpointData.Metadata["next_action"] = nextAction
 
 	return checkpointData, nil
 }
@@ -319,6 +303,12 @@ func (ac *AtomicCheckpoint) calculateCheckpointHashFromData(data *CheckpointData
 }
 
 func (ac *AtomicCheckpoint) createCommitMessage(data *CheckpointData) string {
+	nextAction := ""
+	if data.Metadata != nil {
+		if na, ok := data.Metadata["next_action"].(string); ok {
+			nextAction = na
+		}
+	}
 	return fmt.Sprintf("CP%d: Atomic checkpoint - %s\n\nTask: %s (%s)\nState: %s\nAuthority: %s\nNext: %s",
 		data.CheckpointNumber,
 		data.Timestamp.Format("2006-01-02 15:04:05"),
@@ -326,7 +316,7 @@ func (ac *AtomicCheckpoint) createCommitMessage(data *CheckpointData) string {
 		data.Task.Status,
 		data.State.State.String(),
 		data.State.Authority.String(),
-		data.Handoff.NextAction)
+		nextAction)
 }
 
 func (ac *AtomicCheckpoint) stageCheckpointFiles() error {

@@ -74,8 +74,9 @@ func TestAtomicCheckpointDataCreation(t *testing.T) {
 		t.Errorf("Expected task status 'TASK_IN_PROGRESS', got '%s'", checkpointData.Task.Status)
 	}
 
-	if checkpointData.Handoff.NextAction != "Next action description" {
-		t.Errorf("Expected next action 'Next action description', got '%s'", checkpointData.Handoff.NextAction)
+	// Verify next action is stored in metadata (state-only continuation)
+	if na, ok := checkpointData.Metadata["next_action"].(string); !ok || na != "Next action description" {
+		t.Errorf("Expected next action 'Next action description' in metadata, got '%v'", checkpointData.Metadata["next_action"])
 	}
 }
 

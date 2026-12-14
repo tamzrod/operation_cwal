@@ -17,9 +17,9 @@ Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-CHECKPOINT-CONTINUATION.md
 Role: bounded implementer
 Attempt: 1
-Next action: Verify clean tree and remote SHA, then publish code/state/checkpoint/evidence together.
-HEAD: ea8b8b1d74fb9b8a0246d547bd5f4bf65e028bf7
-Baseline meaning: immutable parent of CP124 promotion.
+Next action: Begin next bounded migration slice; resume V3-native migration validation and unresolved clean-exit obligations.
+HEAD: 1dbc9e0f59e4d5efec9103ecaf798ccd86dbd6b7
+Baseline meaning: immutable parent of CP125 promotion.
 ## Queued objectives
 - PRIORITY: checkpoint-to-next-action transition and repeated-verification prevention; then resume V3-native migration validation and unresolved clean-exit obligations.
 - R1 Deterministic task state and authority

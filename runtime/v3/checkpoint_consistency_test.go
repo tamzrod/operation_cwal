@@ -318,24 +318,6 @@ Status: IN_PROGRESS
 	}
 }
 
-// TestExtractHandoffCheckpoint tests checkpoint extraction from handoff content.
-func TestExtractHandoffCheckpoint(t *testing.T) {
-	content := `# CWAL V3 Handoff
-Package ID: V3-P001
-Checkpoint: 85
-Date: 2026-12-14
-`
-	
-	checkpoint, err := extractHandoffCheckpoint(content)
-	if err != nil {
-		t.Fatalf("extractHandoffCheckpoint() failed: %v", err)
-	}
-	
-	if checkpoint != 85 {
-		t.Errorf("Expected checkpoint 85, got %d", checkpoint)
-	}
-}
-
 // TestExtractRecordCheckpoint tests checkpoint extraction from CP*.md record.
 func TestExtractRecordCheckpoint(t *testing.T) {
 	tests := []struct {

@@ -170,45 +170,6 @@ func extractTaskStatus(content string) (string, error) {
 	return "", nil
 }
 
-// extractHandoffCheckpoint extracts the checkpoint number from handoff.md.
-func extractHandoffCheckpoint(content string) (int, error) {
-	lines := strings.Split(content, "\n")
-
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "Checkpoint:") {
-			parts := strings.SplitN(line, ":", 2)
-			if len(parts) == 2 {
-				numStr := strings.TrimSpace(parts[1])
-				num, err := strconv.Atoi(numStr)
-				if err != nil {
-					return 0, fmt.Errorf("invalid checkpoint number %q in handoff: %w", numStr, err)
-				}
-				return num, nil
-			}
-		}
-	}
-
-	return 0, fmt.Errorf("no checkpoint number found in handoff")
-}
-
-// extractHandoffCurrentTask extracts the CURRENT task from handoff.md.
-func extractHandoffCurrentTask(content string) string {
-	lines := strings.Split(content, "\n")
-
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "CURRENT:") {
-			parts := strings.SplitN(line, ":", 2)
-			if len(parts) == 2 {
-				return strings.TrimSpace(parts[1])
-			}
-		}
-	}
-
-	return ""
-}
-
 // ValidateCheckpointRecordConsistency validates that a standalone checkpoint record (CP*.md)
 // matches the authoritative state. This is an optional additional check for published checkpoints.
 func ValidateCheckpointRecordConsistency(workflowDir string, checkpointNumber int) error {

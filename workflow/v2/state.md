@@ -3,7 +3,7 @@ Version: 2
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 117
+Checkpoint: 120
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -18,8 +18,8 @@ Task record: workflow/v2/tasks/V3-P001-HANDOFF-RETIREMENT.md
 Role: bounded implementer; independent readiness gate retained
 Attempt: 1
 Next action: Independent review and validation of state-only continuation implementation before ordinary R8 work.
-HEAD: c6c4ecb
-Baseline meaning: immutable parent of CP117 promotion, not its own SHA.
+HEAD: f008917
+Baseline meaning: immutable parent of CP120 promotion, not its own SHA.
 ## Queued objectives
 - PRIORITY: retire redundant handoff; state-only continuation, checkpoint/clean-exit and bootstrap integration, independent validation before ordinary roadmap work.
 - R1 Deterministic task state and authority
@@ -40,8 +40,8 @@ Attempt IDs/outcomes: prior detailed ledger preserved at immutable CP115 state; 
 Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 integration pending dependencies; MT09 metadata reconciliation recorded. Prior detailed lineage in CP115 state.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Handoff: workflow/v2/handoff.md, checkpoint 117 (temporary compatibility view only; retirement pending).
-Checkpoint record: workflow/v2/checkpoints/CP117.md
+Handoff: workflow/v2/handoff.md, checkpoint 120 (temporary compatibility view only; retirement pending).
+Checkpoint record: workflow/v2/checkpoints/CP120.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP116 handoff reconciliation superseded by owner at CP117; no acceptance or failure inferred. Owner reports stopping ongoing work and discarding local changes; actual local state unverified. CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

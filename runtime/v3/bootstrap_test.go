@@ -78,7 +78,7 @@ func TestBootstrapPacketStructure(t *testing.T) {
 		Authority:  "ARMED_AUTONOMOUS",
 		Freshness:  time.Now(),
 		ContextPayload: map[string]interface{}{
-			"state_file": "workflow/v2/state.md",
+			"state_file": "workflow/v3/state.md",
 		},
 		OperationalBudget: BudgetInfo{
 			TargetTokens:  0,
@@ -354,9 +354,9 @@ func TestBootstrapCapacityInfoStructure(t *testing.T) {
 // TestBootstrapContextPayload tests context payload assembly.
 func TestBootstrapContextPayload(t *testing.T) {
 	payload := make(map[string]interface{})
-	payload["state_file"] = "workflow/v2/state.md"
-	payload["handoff_file"] = "workflow/v2/handoff.md"
-	payload["task_record"] = "workflow/v2/tasks/TEST-TASK.md"
+	payload["state_file"] = "workflow/v3/state.md"
+	payload["handoff_file"] = "workflow/v3/handoff.md"
+	payload["task_record"] = "workflow/v3/tasks/TEST-TASK.md"
 	payload["roadmap"] = "planning/V3-RUNTIME-FIRST-ROADMAP.md"
 	
 	requiredKeys := []string{"state_file", "handoff_file", "task_record", "roadmap"}
@@ -381,7 +381,7 @@ func BenchmarkBootstrapPacketCreation(b *testing.B) {
 			Authority:  "ARMED_AUTONOMOUS",
 			Freshness:  time.Now(),
 			ContextPayload: map[string]interface{}{
-				"state_file": "workflow/v2/state.md",
+				"state_file": "workflow/v3/state.md",
 			},
 			OperationalBudget: BudgetInfo{
 				TargetTokens:  0,

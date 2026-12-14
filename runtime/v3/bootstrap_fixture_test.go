@@ -55,7 +55,7 @@ func TestBootstrapFixtureCleanSynchronizedState(t *testing.T) {
 	mock.RegisterCommand("git rev-list --left-right --count HEAD@{upstream}...HEAD", MockCommandResult{
 		Output: "0\t0\n", // Synchronized
 	})
-	mock.RegisterCommand("cat workflow/v2/state.md", MockCommandResult{
+	mock.RegisterCommand("cat workflow/v3/state.md", MockCommandResult{
 		Output: `# CWAL V2 State
 Version: 2
 Package ID: V3-P001
@@ -350,7 +350,7 @@ func TestBootstrapFixtureAuthorityValidation(t *testing.T) {
 func TestBootstrapFixtureMissingStateFile(t *testing.T) {
 	mock := NewMockCommandRunner()
 	
-	mock.RegisterCommand("cat workflow/v2/state.md", MockCommandResult{
+	mock.RegisterCommand("cat workflow/v3/state.md", MockCommandResult{
 		Err: fmt.Errorf("no such file or directory"),
 	})
 
@@ -597,7 +597,7 @@ func checkBootstrapGitStatusWithMock(mock *MockCommandRunner) (*GitBootstrapStat
 }
 
 func readStateFileWithMock(mock *MockCommandRunner) (string, error) {
-	output, err := mock.Run("cat", "workflow/v2/state.md")
+	output, err := mock.Run("cat", "workflow/v3/state.md")
 	if err != nil {
 		return "", fmt.Errorf("failed to read state file: %w", err)
 	}

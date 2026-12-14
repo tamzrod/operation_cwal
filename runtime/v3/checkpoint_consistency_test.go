@@ -10,11 +10,11 @@ import (
 func TestValidateCheckpointConsistency_CoherentMetadata(t *testing.T) {
 	// Create temporary workflow directory structure
 	tmpDir := t.TempDir()
-	workflowDir := filepath.Join(tmpDir, "workflow", "v2")
+	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
 	
 	// Create state.md with coherent checkpoint identity
-	stateContent := `# CWAL V2 State
-Version: 2
+	stateContent := `# CWAL V3 State
+Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
@@ -36,7 +36,7 @@ Status: IN_PROGRESS
 	os.WriteFile(filepath.Join(tasksDir, "V3-P001-R6-CHECKPOINT-CONSISTENCY.md"), []byte(taskContent), 0644)
 	
 	// Create handoff.md with matching checkpoint
-	handoffContent := `# CWAL V2 Handoff
+	handoffContent := `# CWAL V3 Handoff
 Package ID: V3-P001
 Checkpoint: 85
 CURRENT: V3-P001-R6-CHECKPOINT-CONSISTENCY
@@ -57,10 +57,10 @@ Status: IN_PROGRESS
 // TestValidateCheckpointConsistency_CheckpointMismatch tests that checkpoint number mismatch is detected.
 func TestValidateCheckpointConsistency_CheckpointMismatch(t *testing.T) {
 	tmpDir := t.TempDir()
-	workflowDir := filepath.Join(tmpDir, "workflow", "v2")
+	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
 	
 	// State says checkpoint 85
-	stateContent := `# CWAL V2 State
+	stateContent := `# CWAL V3 State
 Checkpoint: 85
 
 ## CURRENT
@@ -77,7 +77,7 @@ Status: IN_PROGRESS
 	os.WriteFile(filepath.Join(tasksDir, "V3-P001-R6-CHECKPOINT-CONSISTENCY.md"), []byte(taskContent), 0644)
 	
 	// Handoff says checkpoint 83 (mismatch - CP84-RESUME-LOOP-1 style defect)
-	handoffContent := `# CWAL V2 Handoff
+	handoffContent := `# CWAL V3 Handoff
 Checkpoint: 83
 CURRENT: V3-P001-R6-CHECKPOINT-CONSISTENCY
 `
@@ -114,10 +114,10 @@ CURRENT: V3-P001-R6-CHECKPOINT-CONSISTENCY
 // TestValidateCheckpointConsistency_MissingTaskRecord tests that missing task record is detected.
 func TestValidateCheckpointConsistency_MissingTaskRecord(t *testing.T) {
 	tmpDir := t.TempDir()
-	workflowDir := filepath.Join(tmpDir, "workflow", "v2")
+	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
 	os.MkdirAll(workflowDir, 0755)
 	
-	stateContent := `# CWAL V2 State
+	stateContent := `# CWAL V3 State
 Checkpoint: 85
 
 ## CURRENT
@@ -127,7 +127,7 @@ Status: IN_PROGRESS
 	
 	// No task record created
 	
-	handoffContent := `# CWAL V2 Handoff
+	handoffContent := `# CWAL V3 Handoff
 Checkpoint: 85
 CURRENT: V3-P001-R6-MISSING-TASK
 `
@@ -154,9 +154,9 @@ CURRENT: V3-P001-R6-MISSING-TASK
 // TestValidateCheckpointConsistency_CurrentTaskMismatch tests that CURRENT task mismatch is detected.
 func TestValidateCheckpointConsistency_CurrentTaskMismatch(t *testing.T) {
 	tmpDir := t.TempDir()
-	workflowDir := filepath.Join(tmpDir, "workflow", "v2")
+	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
 	
-	stateContent := `# CWAL V2 State
+	stateContent := `# CWAL V3 State
 Checkpoint: 85
 
 ## CURRENT
@@ -172,7 +172,7 @@ Status: IN_PROGRESS
 	os.WriteFile(filepath.Join(tasksDir, "V3-P001-R6-CHECKPOINT-CONSISTENCY.md"), []byte(taskContent), 0644)
 	
 	// Handoff references different task
-	handoffContent := `# CWAL V2 Handoff
+	handoffContent := `# CWAL V3 Handoff
 Checkpoint: 85
 CURRENT: V3-P001-R6-DIFFERENT-TASK
 `
@@ -199,7 +199,7 @@ CURRENT: V3-P001-R6-DIFFERENT-TASK
 // TestValidateCheckpointConsistency_MissingStateFile tests that missing state file is detected.
 func TestValidateCheckpointConsistency_MissingStateFile(t *testing.T) {
 	tmpDir := t.TempDir()
-	workflowDir := filepath.Join(tmpDir, "workflow", "v2")
+	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
 	
 	// No state.md created
 	
@@ -219,9 +219,9 @@ func TestValidateCheckpointConsistency_MissingStateFile(t *testing.T) {
 // TestValidateCheckpointConsistency_InvalidCheckpointNumber tests that invalid checkpoint number is detected.
 func TestValidateCheckpointConsistency_InvalidCheckpointNumber(t *testing.T) {
 	tmpDir := t.TempDir()
-	workflowDir := filepath.Join(tmpDir, "workflow", "v2")
+	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
 	
-	stateContent := `# CWAL V2 State
+	stateContent := `# CWAL V3 State
 Checkpoint: not-a-number
 
 ## CURRENT
@@ -241,7 +241,7 @@ Status: IN_PROGRESS
 // TestValidateCheckpointRecordConsistency_MatchingRecord tests that matching checkpoint record passes.
 func TestValidateCheckpointRecordConsistency_MatchingRecord(t *testing.T) {
 	tmpDir := t.TempDir()
-	workflowDir := filepath.Join(tmpDir, "workflow", "v2")
+	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
 	
 	checkpointsDir := filepath.Join(workflowDir, "checkpoints")
 	os.MkdirAll(checkpointsDir, 0755)
@@ -261,7 +261,7 @@ Package: V3-P001
 // TestValidateCheckpointRecordConsistency_MismatchedRecord tests that mismatched checkpoint record is detected.
 func TestValidateCheckpointRecordConsistency_MismatchedRecord(t *testing.T) {
 	tmpDir := t.TempDir()
-	workflowDir := filepath.Join(tmpDir, "workflow", "v2")
+	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
 	
 	checkpointsDir := filepath.Join(workflowDir, "checkpoints")
 	os.MkdirAll(checkpointsDir, 0755)
@@ -292,7 +292,7 @@ Checkpoint: 84
 // TestValidateCheckpointRecordConsistency_MissingRecord tests that missing checkpoint record is detected.
 func TestValidateCheckpointRecordConsistency_MissingRecord(t *testing.T) {
 	tmpDir := t.TempDir()
-	workflowDir := filepath.Join(tmpDir, "workflow", "v2")
+	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
 	
 	// No checkpoint record created
 	
@@ -315,7 +315,7 @@ func TestValidateCheckpointRecordConsistency_MissingRecord(t *testing.T) {
 
 // TestExtractCheckpointIdentity tests the identity extraction from state content.
 func TestExtractCheckpointIdentity(t *testing.T) {
-	content := `# CWAL V2 State
+	content := `# CWAL V3 State
 Version: 2
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
@@ -347,7 +347,7 @@ Status: IN_PROGRESS
 
 // TestExtractHandoffCheckpoint tests checkpoint extraction from handoff content.
 func TestExtractHandoffCheckpoint(t *testing.T) {
-	content := `# CWAL V2 Handoff
+	content := `# CWAL V3 Handoff
 Package ID: V3-P001
 Checkpoint: 85
 Date: 2026-12-14

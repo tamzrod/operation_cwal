@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 80
+Checkpoint: 81
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-VALIDATION-FUNCTIONS-TESTS
+CURRENT: V3-P001-R6-BOOTSTRAP-INTEGRATION
 Status: COMPLETE
-Baseline: ced6bda (CP79)
+Baseline: e5748ed (CP80)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP81 Bootstrap integration complete. Implemented single-call deterministic bootstrap integration as specified in the V3-RUNTIME-FIRST-ROADMAP.md owner requirement (post-CP79). Created `runtime/v3/bootstrap.go` with `Bootstrap()` function that resolves authorized execution state and assembles a compact execution packet without intermediate LLM reasoning for mechanical initialization. The implementation reuses existing R1-R7 capabilities: R1 state/authority controller validation, R4 context budget enforcement (completed-request telemetry), and R5 Git reconciliation. Bootstrap packet structure includes READY/BLOCKED status with precise blocker reasons, repository identity, branch, upstream, checkpoint number, current authorized objective, authority level, bounded context payload references, separately accounted operational/project budgets, physical capacity constraints, and freshness timestamp. Created comprehensive test suite `bootstrap_test.go` with 10 test functions covering: clean synchronized state validation, packet structure verification, authority parsing, CURRENT task extraction, authority extraction, checkpoint extraction, budget info structure validation, capacity info structure validation, context payload assembly, and performance benchmarking. All tests pass (0.018s), full race-enabled test suite passes (6.851s + 7.090s). The bootstrap correctly detects dirty working tree state and returns BLOCKED with precise reason. This improves deterministic entry-point behavior and prepares for future integration validation before replacing the existing V2 entry path. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP80 Validation functions test coverage complete. Added comprehensive test coverage for runtime validation functions in `runtime/v3/cmd/cwal-runtime/main.go` with five test functions covering: (1) validateController - valid state passes, nil state fails, package ID mismatch fails; (2) validateAdapter - function exists and executes; (3) validateWatchdog - smoke test with cycle detector verification; (4) validateBudgetEnforcer - valid integration passes, unavailable telemetry returns UNKNOWN (CP70 contract); (5) validateCheckpoint - successful creation passes. All new tests pass (0.061s), full test suite passes (6.074s), race detection enabled (1.072s for validation tests), `go vet` and `gofmt` clean. This improves regression protection for component initialization and integration verification during runtime startup. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 

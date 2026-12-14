@@ -1,0 +1,399 @@
+package v3
+
+import (
+	"context"
+	"fmt"
+	"os/exec"
+	"strings"
+	"time"
+)
+
+// BootstrapPacket represents the execution packet assembled by deterministic bootstrap.
+type BootstrapPacket struct {
+	Status           string                 `json:"status"`            // "READY" or "BLOCKED"
+	Reason           string                 `json:"reason,omitempty"`  // Precise blocker reason when BLOCKED
+	Repository       string                 `json:"repository"`        // Repository identity
+	Branch           string                 `json:"branch"`            // Current branch
+	Upstream         string                 `json:"upstream"`          // Trusted upstream
+	Checkpoint       int                    `json:"checkpoint"`        // Current checkpoint number
+	CurrentTask      string                 `json:"current_task"`      // Authorized objective
+	Authority        string                 `json:"authority"`         // Authority level
+	ContextPayload   map[string]interface{} `json:"context_payload"`   // Bounded context references
+	OperationalBudget BudgetInfo            `json:"operational_budget"` // Separately accounted operational budget
+	ProjectBudget    BudgetInfo             `json:"project_budget"`     // Separately accounted project budget
+	PhysicalCapacity CapacityInfo           `json:"physical_capacity"`  // Combined physical capacity constraints
+	Freshness        time.Time              `json:"freshness"`         // Packet generation timestamp
+}
+
+// BudgetInfo represents context budget information.
+type BudgetInfo struct {
+	TargetTokens  int    `json:"target_tokens"`
+	WarningTokens int    `json:"warning_tokens"`
+	CurrentUsage  int    `json:"current_usage"` // -1 if UNKNOWN
+	Status        string `json:"status"`        // "WITHIN_BUDGET", "WARNING", "TRIPPED", "UNKNOWN"
+}
+
+// CapacityInfo represents physical capacity constraints.
+type CapacityInfo struct {
+	ModelLimit        int `json:"model_limit"`         // Verified model/engine limit
+	GenerationReserve int `json:"generation_reserve"`  // Reserve for generation
+	AvailableForUse   int `json:"available_for_use"`   // Available after reserve
+}
+
+// BootstrapConfig holds configuration for bootstrap execution.
+type BootstrapConfig struct {
+	PackageID       string
+	Branch          string
+	TrustedUpstream string
+	TargetTokens    int
+	WarningTokens   int
+	SessionID       string
+}
+
+// Bootstrap performs deterministic bootstrap integration and assembles execution packet.
+// This function resolves authorized execution state without intermediate LLM reasoning.
+func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, error) {
+	packet := &BootstrapPacket{
+		Freshness:      time.Now(),
+		ContextPayload: make(map[string]interface{}),
+	}
+
+	// Phase 1: Resolve repository identity and Git state
+	repoInfo, err := resolveRepositoryIdentity()
+	if err != nil {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("failed to resolve repository identity: %v", err)
+		return packet, nil
+	}
+
+	packet.Repository = repoInfo.Repository
+	packet.Branch = repoInfo.Branch
+	packet.Upstream = config.TrustedUpstream
+
+	// Phase 2: Check Git reconciliation state
+	gitStatus, err := checkBootstrapGitStatus()
+	if err != nil {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("failed to check git status: %v", err)
+		return packet, nil
+	}
+
+	if gitStatus.Dirty {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("working tree is dirty: %s", gitStatus.Summary)
+		return packet, nil
+	}
+
+	if gitStatus.Diverged {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("branch has diverged from upstream: %s", gitStatus.DivergenceDetail)
+		return packet, nil
+	}
+
+	// Phase 3: Load and validate state.md
+	stateContent, err := readStateFile()
+	if err != nil {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("failed to read state file: %v", err)
+		return packet, nil
+	}
+
+	currentTask := extractBootstrapCurrentTask(stateContent)
+	if currentTask == "" {
+		packet.Status = "BLOCKED"
+		packet.Reason = "no CURRENT task found in state"
+		return packet, nil
+	}
+
+	authorityStr := extractBootstrapAuthority(stateContent)
+	checkpointNum := extractBootstrapCheckpoint(stateContent)
+
+	packet.CurrentTask = currentTask
+	packet.Authority = authorityStr
+	packet.Checkpoint = checkpointNum
+
+	// Phase 4: Validate authority level
+	auth := parseBootstrapAuthority(authorityStr)
+	if auth == AuthorityUnknown {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("authority unknown or invalid: %s", authorityStr)
+		return packet, nil
+	}
+
+	if auth < AuthorityArmedAutonomous {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("insufficient authority for execution: %s (requires ARMED_AUTONOMOUS)", authorityStr)
+		return packet, nil
+	}
+
+	// Phase 5: Check context budget constraints (completed-request telemetry)
+	budgetInfo, err := checkBootstrapBudget(ctx, config, packet.CurrentTask)
+	if err != nil {
+		// Budget check failed - log but don't block if telemetry is unavailable
+		packet.ProjectBudget = BudgetInfo{
+			TargetTokens:  config.TargetTokens,
+			WarningTokens: config.WarningTokens,
+			CurrentUsage:  -1,
+			Status:        "UNKNOWN",
+		}
+	} else {
+		packet.ProjectBudget = *budgetInfo
+		if budgetInfo.Status == "TRIPPED" {
+			packet.Status = "BLOCKED"
+			packet.Reason = fmt.Sprintf("context budget exceeded: %d >= target %d", 
+				budgetInfo.CurrentUsage, budgetInfo.TargetTokens)
+			return packet, nil
+		}
+	}
+
+	// Phase 6: Set operational budget (placeholder - requires separate accounting implementation)
+	packet.OperationalBudget = BudgetInfo{
+		TargetTokens:  0, // To be determined by R7 selective context work
+		WarningTokens: 0,
+		CurrentUsage:  -1,
+		Status:        "UNKNOWN",
+	}
+
+	// Phase 7: Set physical capacity constraints (placeholder - requires model verification)
+	packet.PhysicalCapacity = CapacityInfo{
+		ModelLimit:        0, // To be verified against actual model limits
+		GenerationReserve: 0,
+		AvailableForUse:   0,
+	}
+
+	// Phase 8: Assemble context payload with bounded references
+	packet.ContextPayload["state_file"] = "workflow/v2/state.md"
+	packet.ContextPayload["handoff_file"] = "workflow/v2/handoff.md"
+	packet.ContextPayload["task_record"] = fmt.Sprintf("workflow/v2/tasks/%s.md", currentTask)
+	packet.ContextPayload["roadmap"] = "planning/V3-RUNTIME-FIRST-ROADMAP.md"
+
+	// All checks passed - READY status
+	packet.Status = "READY"
+	packet.Reason = ""
+
+	return packet, nil
+}
+
+// RepositoryInfo holds repository identity information.
+type RepositoryInfo struct {
+	Repository string
+	Branch     string
+}
+
+// GitBootstrapStatus holds Git reconciliation state for bootstrap.
+type GitBootstrapStatus struct {
+	Dirty             bool
+	Summary           string
+	Diverged          bool
+	DivergenceDetail  string
+}
+
+// resolveRepositoryIdentity determines repository and branch from Git.
+func resolveRepositoryIdentity() (*RepositoryInfo, error) {
+	// Get remote URL
+	cmd := exec.Command("git", "config", "--get", "remote.origin.url")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get remote origin: %w", err)
+	}
+	
+	repoURL := strings.TrimSpace(string(output))
+	
+	// Extract repository name from URL (e.g., github.com/tamzrod/operation_cwal.git -> tamzrod/operation_cwal)
+	parts := strings.Split(repoURL, "/")
+	if len(parts) < 2 {
+		return nil, fmt.Errorf("unexpected remote URL format: %s", repoURL)
+	}
+	
+	repoName := parts[len(parts)-2] + "/" + strings.TrimSuffix(parts[len(parts)-1], ".git")
+	
+	// Get current branch
+	cmd = exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD")
+	output, err = cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get current branch: %w", err)
+	}
+	
+	branch := strings.TrimSpace(string(output))
+	
+	return &RepositoryInfo{
+		Repository: repoName,
+		Branch:     branch,
+	}, nil
+}
+
+// checkBootstrapGitStatus checks Git status for bootstrap validation.
+func checkBootstrapGitStatus() (*GitBootstrapStatus, error) {
+	status := &GitBootstrapStatus{}
+	
+	// Check for dirty working tree
+	cmd := exec.Command("git", "status", "--short")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to check git status: %w", err)
+	}
+	
+	gitStatusOutput := strings.TrimSpace(string(output))
+	if gitStatusOutput != "" {
+		status.Dirty = true
+		status.Summary = gitStatusOutput
+	}
+	
+	// Check for divergence from upstream
+	cmd = exec.Command("git", "rev-list", "--left-right", "--count", "HEAD@{upstream}...HEAD")
+	output, err = cmd.Output()
+	if err != nil {
+		// No upstream configured - this is valid for local-only work
+		return status, nil
+	}
+	
+	counts := strings.Fields(string(output))
+	if len(counts) == 2 {
+		behind := counts[0]
+		ahead := counts[1]
+		
+		if ahead != "0" || behind != "0" {
+			status.Diverged = true
+			status.DivergenceDetail = fmt.Sprintf("ahead %s, behind %s", ahead, behind)
+		}
+	}
+	
+	return status, nil
+}
+
+// readStateFile reads the state.md file content.
+func readStateFile() (string, error) {
+	cmd := exec.Command("cat", "workflow/v2/state.md")
+	output, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("failed to read state file: %w", err)
+	}
+	return string(output), nil
+}
+
+// extractBootstrapCurrentTask extracts CURRENT task ID from state content.
+func extractBootstrapCurrentTask(content string) string {
+	lines := strings.Split(content, "\n")
+	inCurrentSection := false
+
+	for _, line := range lines {
+		if strings.Contains(line, "## CURRENT") {
+			inCurrentSection = true
+			continue
+		}
+
+		if inCurrentSection && strings.HasPrefix(line, "Task:") {
+			parts := strings.SplitN(line, ":", 2)
+			if len(parts) == 2 {
+				return strings.TrimSpace(parts[1])
+			}
+		}
+
+		if inCurrentSection && strings.HasPrefix(line, "##") {
+			break
+		}
+	}
+
+	return ""
+}
+
+// extractBootstrapAuthority extracts authority level from state content.
+func extractBootstrapAuthority(content string) string {
+	lines := strings.Split(content, "\n")
+
+	for _, line := range lines {
+		if strings.HasPrefix(line, "Execution:") {
+			parts := strings.SplitN(line, ":", 2)
+			if len(parts) == 2 {
+				return strings.TrimSpace(parts[1])
+			}
+		}
+	}
+
+	return "UNKNOWN"
+}
+
+// extractBootstrapCheckpoint extracts checkpoint number from state content.
+func extractBootstrapCheckpoint(content string) int {
+	lines := strings.Split(content, "\n")
+
+	for _, line := range lines {
+		if strings.HasPrefix(line, "Checkpoint:") {
+			parts := strings.SplitN(line, ":", 2)
+			if len(parts) == 2 {
+				var checkpoint int
+				_, err := fmt.Sscanf(strings.TrimSpace(parts[1]), "%d", &checkpoint)
+				if err == nil {
+					return checkpoint
+				}
+			}
+		}
+	}
+
+	return 0
+}
+
+// parseBootstrapAuthority converts authority string to Authority type.
+func parseBootstrapAuthority(s string) Authority {
+	switch strings.ToUpper(strings.TrimSpace(s)) {
+	case "ARMED_AUTONOMOUS":
+		return AuthorityArmedAutonomous
+	case "OWNER_AUTHORIZED":
+		return AuthorityOwnerAuthorized
+	case "READ_ONLY":
+		return AuthorityReadOnly
+	case "NONE":
+		return AuthorityNone
+	default:
+		return AuthorityUnknown
+	}
+}
+
+// checkBootstrapBudget checks context budget using completed-request telemetry.
+func checkBootstrapBudget(ctx context.Context, config *BootstrapConfig, taskID string) (*BudgetInfo, error) {
+	// Create controller and adapter for telemetry extraction
+	controller := NewController(config.PackageID)
+	adapter := NewOpenCodeAdapter(controller)
+	
+	// Extract completed-request telemetry
+	telemetry, err := adapter.GetCompletedRequestTelemetry(ctx, config.SessionID)
+	if err != nil {
+		return nil, fmt.Errorf("telemetry extraction failed: %w", err)
+	}
+	
+	if telemetry == nil {
+		return &BudgetInfo{
+			TargetTokens:  config.TargetTokens,
+			WarningTokens: config.WarningTokens,
+			CurrentUsage:  -1,
+			Status:        "UNKNOWN",
+		}, nil
+	}
+	
+	// Evaluate budget decision
+	budgetEnforcer := NewContextBudgetEnforcer()
+	budgetEnforcer.SetBudgetTargets(config.TargetTokens, config.WarningTokens)
+	
+	decision := budgetEnforcer.EvaluateCompletedRequest(telemetry)
+	
+	info := &BudgetInfo{
+		TargetTokens:  config.TargetTokens,
+		WarningTokens: config.WarningTokens,
+		CurrentUsage:  decision.Occupancy,
+	}
+	
+	switch decision.Decision {
+	case CompletedRequestDecisionTrip:
+		info.Status = "TRIPPED"
+	case CompletedRequestDecisionWarning:
+		info.Status = "WARNING"
+	case CompletedRequestDecisionVerified:
+		info.Status = "WITHIN_BUDGET"
+	case CompletedRequestDecisionStale, CompletedRequestDecisionUnknown:
+		info.Status = "UNKNOWN"
+	default:
+		info.Status = "UNKNOWN"
+	}
+	
+	return info, nil
+}

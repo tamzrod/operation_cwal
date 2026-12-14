@@ -101,8 +101,8 @@ func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, 
 
 	packet.Upstream = upstream
 
-	// Phase 2: Check Git reconciliation state
-	gitStatus, err := checkBootstrapGitStatus()
+	// Phase 2: Check Git reconciliation state against the verified upstream.
+	gitStatus, err := checkBootstrapGitStatus(upstream)
 	if err != nil {
 		packet.Status = "BLOCKED"
 		packet.Reason = fmt.Sprintf("failed to check git status: %v", err)
@@ -299,42 +299,51 @@ func resolveRepositoryIdentity() (*RepositoryInfo, error) {
 	}, nil
 }
 
-// checkBootstrapGitStatus checks Git status for bootstrap validation.
-func checkBootstrapGitStatus() (*GitBootstrapStatus, error) {
+// checkBootstrapGitStatus checks Git status for bootstrap validation. The
+// upstream string must be the ref already resolved from the checkout; an empty
+// value means local-only work and skips reconciliation. A failed or malformed
+// comparison is an error, not evidence of a synchronized branch, so an
+// unavailable repository cannot be reported as READY.
+func checkBootstrapGitStatus(upstream string) (*GitBootstrapStatus, error) {
 	status := &GitBootstrapStatus{}
-	
+
 	// Check for dirty working tree
 	cmd := exec.Command("git", "status", "--short")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to check git status: %w", err)
 	}
-	
+
 	gitStatusOutput := strings.TrimSpace(string(output))
 	if gitStatusOutput != "" {
 		status.Dirty = true
 		status.Summary = gitStatusOutput
 	}
-	
-	// Check for divergence from upstream
-	cmd = exec.Command("git", "rev-list", "--left-right", "--count", "HEAD@{upstream}...HEAD")
-	output, err = cmd.Output()
-	if err != nil {
-		// No upstream configured - this is valid for local-only work
+
+	if upstream == "" {
+		// No upstream configured - local-only work is valid.
 		return status, nil
 	}
-	
-	counts := strings.Fields(string(output))
-	if len(counts) == 2 {
-		behind := counts[0]
-		ahead := counts[1]
-		
-		if ahead != "0" || behind != "0" {
-			status.Diverged = true
-			status.DivergenceDetail = fmt.Sprintf("ahead %s, behind %s", ahead, behind)
-		}
+
+	// Check reconciliation against the resolved upstream ref.
+	cmd = exec.Command("git", "rev-list", "--left-right", "--count", upstream+"...HEAD")
+	output, err = cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to compare with upstream %q: %w", upstream, err)
 	}
-	
+
+	counts := strings.Fields(string(output))
+	if len(counts) != 2 {
+		return nil, fmt.Errorf("unexpected reconciliation output for upstream %q: %q", upstream, strings.TrimSpace(string(output)))
+	}
+
+	behind := counts[0]
+	ahead := counts[1]
+	if ahead != "0" || behind != "0" {
+		status.Diverged = true
+		status.DivergenceDetail = fmt.Sprintf("ahead %s, behind %s", ahead, behind)
+	}
+
 	return status, nil
 }
 

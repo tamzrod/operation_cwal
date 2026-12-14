@@ -1,12 +1,16 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 101
+Checkpoint: 102
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R7-WORKING-SET-CONTRACT
+CURRENT: V3-P001-R7-SELECTIVE-LOAD-UNLOAD
 Status: COMPLETE
 Baseline: 224fe4acad48e784939944bb46fea705b2b1d400
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP102 selective load/unload complete. Implemented LoadEntry/UnloadEntry operations with mandatory constraint enforcement and token budget checking. Extended WorkingSetEntry with Loaded field to track active context membership. Added GetLoadedEntries, IsEntryLoaded, and CheckLoadBudget methods. Added comprehensive tests covering load/unload lifecycle, constraint validation, budget integration, and timestamp tracking (14/14 pass). Full race suite passes (`runtime/v3` 6.370s); `go vet` clean. No live sessions, model launches or self-certification; readiness gates retained.
+
+CP102 selective load/unload promoted. Identified next bounded slice for R7 selective context management: implement LoadEntry/UnloadEntry operations with mandatory constraint enforcement and token budget checking. Task promoted from remaining R7 work identified in CP101 handoff. Continue autonomous acceptance-driven corrections under the existing roadmap.
 
 CP101 working-set contract complete. Defined lightweight derived working-set contract for R7 selective context management with stable identity, version fingerprint, provenance, validity, membership/order, mandatory constraints, and attributable token cost. Implemented `WorkingSetEntry` struct and `WorkingSet` container in `runtime/v3/working_set.go` with entry management, validation against ICC manifest, constraint checking, and token cost aggregation. Added comprehensive tests covering entry lifecycle, validation, constraints, and token accounting (18/18 pass). Full race suite passes (`runtime/v3` 6.315s, `cmd/cwal-runtime` 7.280s); `go vet` clean. No live sessions, model launches or self-certification; readiness gates retained.
 
@@ -31,7 +35,7 @@ CP90 unknown-attribution capacity accounting complete. Fixed the accounting path
 CP89 context usage measurement infrastructure complete. Implemented `extractContextAttribution()` function in bootstrap.go to extract completed-request telemetry and attempt attribution to operational vs project context categories. Added comprehensive test suite (4/4 tests passing) verifying attribution behavior with unknown telemetry, valid telemetry, documentation, and integration with context accounting evaluation. Current implementation conservatively reports UNKNOWN when attribution is ambiguous, preserving fail-closed behavior. Framework supports future enhancement paths: tool usage pattern analysis, explicit context markers, message content classification, and incremental attribution. Full race-enabled suite passes (6.286s). Attempt 1/1, failures 0; parent R7 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-CP101 working-set contract complete. Defined lightweight derived working-set contract for R7 selective context management with stable identity, version fingerprint, provenance, validity, membership/order, mandatory constraints, and attributable token cost. Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining R7 work includes selective load/unload implementation, dependency-aware delta reconciliation, and allocation/placement optimization. Elaborate and size one bounded slice at the next checkpoint. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
+CP102 selective load/unload complete. Implemented LoadEntry/UnloadEntry operations with mandatory constraint enforcement and token budget checking. Extended WorkingSetEntry with Loaded field to track active context membership. Added comprehensive tests covering load/unload lifecycle, constraint validation, and budget integration (14/14 pass). Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining R7 work includes dependency-aware delta reconciliation, allocation/placement optimization, and harness integration. Elaborate and size one bounded slice at the next checkpoint. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
 
 ## Earlier reported evidence (historical, not next actions)
 

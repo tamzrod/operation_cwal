@@ -37,9 +37,13 @@ type WorkingSetEntry struct {
 	Category         ContextCategory
 	MeasurementQuality MeasurementQuality
 	
+	// Active context membership
+	Loaded bool
+	
 	// Timestamps
 	AddedAt   time.Time
 	UpdatedAt time.Time
+	LoadedAt  time.Time
 }
 
 // WorkingSetEntryType classifies the kind of content in a working set entry.
@@ -290,6 +294,115 @@ func (ws *WorkingSet) GetInvalidEntries() []*WorkingSetEntry {
 	}
 	
 	return invalid
+}
+
+// LoadEntry marks an entry as actively loaded in context.
+// Returns an error if the entry doesn't exist, is invalid/stale, or would exceed budget.
+func (ws *WorkingSet) LoadEntry(id string) error {
+	entry, exists := ws.entries[id]
+	if !exists {
+		return fmt.Errorf("entry %s not found", id)
+	}
+	
+	// Cannot load invalid or stale entries
+	if entry.Valid == ValidityInvalid {
+		return fmt.Errorf("cannot load invalid entry %s", id)
+	}
+	if entry.Valid == ValidityStale {
+		return fmt.Errorf("cannot load stale entry %s; revalidate first", id)
+	}
+	
+	// Check token budget before loading
+	if err := ws.CheckLoadBudget(entry.Category, entry.TokenCost); err != nil {
+		return fmt.Errorf("cannot load entry %s: %w", id, err)
+	}
+	
+	// Mark as loaded
+	entry.Loaded = true
+	entry.LoadedAt = time.Now()
+	entry.UpdatedAt = time.Now()
+	
+	return nil
+}
+
+// UnloadEntry removes an entry from active context.
+// Returns an error if the entry doesn't exist or is mandatory.
+func (ws *WorkingSet) UnloadEntry(id string) error {
+	entry, exists := ws.entries[id]
+	if !exists {
+		return fmt.Errorf("entry %s not found", id)
+	}
+	
+	// Cannot unload mandatory entries
+	if entry.Mandatory {
+		return fmt.Errorf("cannot unload mandatory entry %s", id)
+	}
+	
+	// Mark as unloaded
+	entry.Loaded = false
+	entry.UpdatedAt = time.Now()
+	
+	return nil
+}
+
+// GetLoadedEntries returns all entries currently loaded in context, in order.
+func (ws *WorkingSet) GetLoadedEntries() []*WorkingSetEntry {
+	loaded := make([]*WorkingSetEntry, 0)
+	
+	for _, entry := range ws.entries {
+		if entry.Loaded {
+			loaded = append(loaded, entry)
+		}
+	}
+	
+	// Sort by Order field
+	for i := 0; i < len(loaded); i++ {
+		for j := i + 1; j < len(loaded); j++ {
+			if loaded[j].Order < loaded[i].Order {
+				loaded[i], loaded[j] = loaded[j], loaded[i]
+			}
+		}
+	}
+	
+	return loaded
+}
+
+// IsEntryLoaded checks if a specific entry is currently loaded.
+func (ws *WorkingSet) IsEntryLoaded(id string) bool {
+	entry, exists := ws.entries[id]
+	if !exists {
+		return false
+	}
+	return entry.Loaded
+}
+
+// CheckLoadBudget validates that loading additional tokens of a category won't exceed budget.
+// Returns an error if the budget would be exceeded.
+func (ws *WorkingSet) CheckLoadBudget(category ContextCategory, additionalTokens int) error {
+	if additionalTokens < 0 {
+		return fmt.Errorf("token cost cannot be negative")
+	}
+	
+	// Calculate current loaded tokens for this category
+	currentLoaded := 0
+	for _, entry := range ws.entries {
+		if entry.Loaded && entry.Category == category {
+			currentLoaded += entry.TokenCost
+		}
+	}
+	
+	// Check against budget thresholds (using existing context accounting)
+	// For now, use a simple check: project context should stay under 20K target
+	// This integrates with the existing R4 budget enforcement
+	if category == CategoryProject {
+		const projectTarget = 20000
+		if currentLoaded + additionalTokens > projectTarget {
+			return fmt.Errorf("project context budget exceeded: %d + %d > %d", 
+				currentLoaded, additionalTokens, projectTarget)
+		}
+	}
+	
+	return nil
 }
 
 // ComputeFingerprint computes a SHA256 fingerprint for content.

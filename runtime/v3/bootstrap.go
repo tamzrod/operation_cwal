@@ -304,13 +304,10 @@ func resolveRepositoryIdentity(runner bootstrapCommandRunner) (*RepositoryInfo, 
 
 	repoURL := strings.TrimSpace(string(output))
 
-	// Extract repository name from URL (e.g., github.com/tamzrod/operation_cwal.git -> tamzrod/operation_cwal)
-	parts := strings.Split(repoURL, "/")
-	if len(parts) < 2 {
-		return nil, fmt.Errorf("unexpected remote URL format: %s", repoURL)
+	repoName, err := parseBootstrapRepositoryName(repoURL)
+	if err != nil {
+		return nil, err
 	}
-
-	repoName := parts[len(parts)-2] + "/" + strings.TrimSuffix(parts[len(parts)-1], ".git")
 
 	// Get current branch
 	output, err = runner.Run("git", "rev-parse", "--abbrev-ref", "HEAD")
@@ -324,6 +321,47 @@ func resolveRepositoryIdentity(runner bootstrapCommandRunner) (*RepositoryInfo, 
 		Repository: repoName,
 		Branch:     branch,
 	}, nil
+}
+
+// parseBootstrapRepositoryName extracts owner/repository from a Git remote
+// URL. It supports scheme URLs, scp-like SSH remotes, and plain paths; the old
+// slash-splitting approach reported scp-like remotes with the host attached.
+func parseBootstrapRepositoryName(remoteURL string) (string, error) {
+	raw := strings.TrimSpace(remoteURL)
+	if raw == "" {
+		return "", fmt.Errorf("remote URL is empty")
+	}
+
+	path := raw
+	if schemeIndex := strings.Index(path, "://"); schemeIndex >= 0 {
+		// Strip scheme and authority, leaving the repository path.
+		path = path[schemeIndex+3:]
+		if slashIndex := strings.Index(path, "/"); slashIndex >= 0 {
+			path = path[slashIndex+1:]
+		} else {
+			path = ""
+		}
+	} else if colonIndex := strings.Index(path, ":"); colonIndex >= 0 {
+		// scp-like SSH syntax: [user@]host:owner/repository.git
+		path = path[colonIndex+1:]
+	}
+
+	path = strings.Trim(path, "/")
+	path = strings.TrimSuffix(path, ".git")
+	path = strings.Trim(path, "/")
+
+	parts := strings.Split(path, "/")
+	if len(parts) < 2 {
+		return "", fmt.Errorf("unexpected remote URL format: %s", remoteURL)
+	}
+
+	owner := parts[len(parts)-2]
+	name := parts[len(parts)-1]
+	if owner == "" || name == "" {
+		return "", fmt.Errorf("unexpected remote URL format: %s", remoteURL)
+	}
+
+	return owner + "/" + name, nil
 }
 
 // checkBootstrapGitStatus checks Git status for bootstrap validation. The

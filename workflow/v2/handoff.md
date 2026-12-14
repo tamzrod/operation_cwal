@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 100
+Checkpoint: 101
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R7-CONTEXT-ATTRIBUTION-HEURISTICS
+CURRENT: V3-P001-R7-WORKING-SET-CONTRACT
 Status: COMPLETE
-Baseline: (pending CP100 completion commit)
+Baseline: (pending CP101 completion commit)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP101 working-set contract complete. Defined lightweight derived working-set contract for R7 selective context management with stable identity, version fingerprint, provenance, validity, membership/order, mandatory constraints, and attributable token cost. Implemented `WorkingSetEntry` struct and `WorkingSet` container in `runtime/v3/working_set.go` with entry management, validation against ICC manifest, constraint checking, and token cost aggregation. Added comprehensive tests covering entry lifecycle, validation, constraints, and token accounting (18/18 pass). Full race suite passes (`runtime/v3` 6.315s, `cmd/cwal-runtime` 7.280s); `go vet` clean. No live sessions, model launches or self-certification; readiness gates retained.
 
 CP100 context attribution heuristics complete. Implemented basic context attribution to distinguish operational from project context tokens using available telemetry and message patterns. Created `runtime/v3/context_attribution.go` with `AnalyzeSessionForAttribution` that examines session messages and classifies tool usage as operational (state reads, workflow docs, ICC navigation) or project (source edits, tests, builds). Applies confidence thresholds (minimum 0.6) and reports UNKNOWN when attribution is ambiguous. Updated bootstrap to report attributed tokens when confidence is sufficient. Added comprehensive deterministic tests covering clear operational, clear project, ambiguous and missing scenarios. Focused race tests 10/10 pass (0.008s); full race suite passes (`runtime/v3` 8.700s, `cmd/cwal-runtime` 7.299s); `go vet` clean. No live sessions, model launches or self-certification; readiness gates retained.
 
@@ -29,7 +31,7 @@ CP90 unknown-attribution capacity accounting complete. Fixed the accounting path
 CP89 context usage measurement infrastructure complete. Implemented `extractContextAttribution()` function in bootstrap.go to extract completed-request telemetry and attempt attribution to operational vs project context categories. Added comprehensive test suite (4/4 tests passing) verifying attribution behavior with unknown telemetry, valid telemetry, documentation, and integration with context accounting evaluation. Current implementation conservatively reports UNKNOWN when attribution is ambiguous, preserving fail-closed behavior. Framework supports future enhancement paths: tool usage pattern analysis, explicit context markers, message content classification, and incremental attribution. Full race-enabled suite passes (6.286s). Attempt 1/1, failures 0; parent R7 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-CP99 bootstrap integration validation complete. The `--bootstrap` CLI entry point is wired and validated for production use with 3 integration tests covering READY/BLOCKED scenarios and no-model-analysis verification. Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining work includes R7 selective load/unload with measured correctness/cost and independent integration validation gate before replacing V2 entry path. Elaborate and size one bounded slice at the next checkpoint. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
+CP101 working-set contract complete. Defined lightweight derived working-set contract for R7 selective context management with stable identity, version fingerprint, provenance, validity, membership/order, mandatory constraints, and attributable token cost. Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining R7 work includes selective load/unload implementation, dependency-aware delta reconciliation, and allocation/placement optimization. Elaborate and size one bounded slice at the next checkpoint. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
 
 ## Earlier reported evidence (historical, not next actions)
 

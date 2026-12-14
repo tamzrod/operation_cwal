@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 108
+Checkpoint: 109
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R7-HARNESS-REQUEST-COMPOSITION (PROMOTED)
-Status: TASK_IN_PROGRESS
-Baseline: baf669b
+CURRENT: V3-P001-R7-HARNESS-REQUEST-COMPOSITION (COMPLETE)
+Status: READY_FOR_NEXT
+Baseline: ee83648
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP109 R7.5 harness request-composition integration complete. Discovered OpenCode v2.2.5 composition capabilities through source inspection at pinned commit 9bbb8ce18c80f099e0e448775f59d965ead40a21. Documented two-phase context resolution (select → load), cache-friendly instruction ordering (stable-to-volatile), and base transcript construction. Confirmed OpenCode provides structured logical composition but no arbitrary physical cache control APIs. Implemented CompositionValidator integrating working-set delta planning with OpenCode's request composition model. Validator checks entry type support, mandatory constraints, and REPLACE operation warnings. 9 comprehensive tests cover basic validation, unsupported types, mandatory removal (UNRESOLVED action), replace warnings, nil inputs, unsupported operations documentation, report formatting, valid types, and incremental planner integration. All focused tests pass (9/9, 0.003s); full race suite passes (runtime/v3 6.602s, cmd/cwal-runtime 7.303s); go vet clean. Key finding: existing instruction ordering is already cache-friendly; mandatory removal handled by delta planner as UNRESOLVED not REMOVE. Attempt 1/1, failures 0; parent R7 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 CP108 promoted R7.5 harness request-composition integration. After completing incremental planning (CP107), elaborated next eligible R7 slice under PLAN.md. Task focuses on discovering OpenCode v2.2.5 prompt/request composition capabilities through source inspection, validating supported interfaces with deterministic fixtures, and integrating working-set delta planning with bootstrap context assembly where supported. Priorities: discovery and validation over implementation; explicit documentation of unsupported conditions is valid outcome. Dependencies: existing working-set planner (CP104/CP107), bootstrap integration (CP81-CP99), OpenCode adapter (R2), pinned upstream source. Attempt 1/1, failures 0; parent R7 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 
@@ -43,7 +45,7 @@ CP90 unknown-attribution capacity accounting complete. Fixed the accounting path
 CP89 context usage measurement infrastructure complete. Implemented `extractContextAttribution()` function in bootstrap.go to extract completed-request telemetry and attempt attribution to operational vs project context categories. Added comprehensive test suite (4/4 tests passing) verifying attribution behavior with unknown telemetry, valid telemetry, documentation, and integration with context accounting evaluation. Current implementation conservatively reports UNKNOWN when attribution is ambiguous, preserving fail-closed behavior. Framework supports future enhancement paths: tool usage pattern analysis, explicit context markers, message content classification, and incremental attribution. Full race-enabled suite passes (6.286s). Attempt 1/1, failures 0; parent R7 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-Discover OpenCode v2.2.5 prompt/request composition capabilities through source inspection at `/tmp/opencode/cp54a/upstream/`. Document supported interfaces or explicit absence with evidence. If composition APIs exist, design integration between working-set delta planning (CP107) and bootstrap context assembly (CP99). Create deterministic fixtures for validation. Do not assume arbitrary KV-cache mutation or physical state transfer. After publication autonomously elaborate and promote the next eligible slice under PLAN.md; preserve CP59 authority and independent gates.
+Elaborate next eligible R7 slice under PLAN.md. Candidates: ICC manifest-based validation enhancement, true incremental delta computation optimization (beyond full recomputation fallback), R7.4 allocation and placement evaluation, or R7.6 independent correctness/cost/recovery evaluation. Read working_set.go, delta_planner.go, and composition_validator.go once; select bounded slice based on remaining R7 work and dependencies. After publication autonomously elaborate and promote the next eligible slice under PLAN.md; preserve CP59 authority and independent gates.
 Use coverage outside checkout. No recursive workflow glob, historical audit or repeated unchanged-input tests. Read versions/v2/PLAN.md only when elaborating next slice. Stop only on existing permitted conditions; no routine owner review.
 
 ## Earlier reported evidence (historical, not next actions)

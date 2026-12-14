@@ -24,10 +24,13 @@ func (e *CheckpointConsistencyError) Error() string {
 
 // CheckpointIdentity holds the authoritative checkpoint identity from state.md.
 type CheckpointIdentity struct {
+	PackageID       string
 	CheckpointNumber int
 	CurrentTask      string
 	Status           string
+	Execution        string
 	Attempt          int
+	HasAttempt       bool
 }
 
 // ValidateCheckpointConsistency performs a deterministic preflight check that
@@ -47,8 +50,81 @@ func ValidateCheckpointConsistency(workflowDir string) error {
 		return fmt.Errorf("failed to extract checkpoint identity from state: %w", err)
 	}
 
+	// Validate required fields
+	if identity.PackageID == "" {
+		return &CheckpointConsistencyError{
+			Field:    "package_id",
+			Expected: "non-empty package ID",
+			Actual:   "missing",
+			File:     statePath,
+		}
+	}
+
+	if identity.Execution == "" {
+		return &CheckpointConsistencyError{
+			Field:    "execution",
+			Expected: "non-empty execution authority",
+			Actual:   "missing",
+			File:     statePath,
+		}
+	}
+
+	if !identity.HasAttempt {
+		return &CheckpointConsistencyError{
+			Field:    "attempt",
+			Expected: "non-negative attempt number",
+			Actual:   "missing",
+			File:     statePath,
+		}
+	}
+
+	if identity.Attempt < 0 {
+		return &CheckpointConsistencyError{
+			Field:    "attempt",
+			Expected: "non-negative attempt number",
+			Actual:   strconv.Itoa(identity.Attempt),
+			File:     statePath,
+		}
+	}
+
+	// Validate CURRENT section status
+	if identity.Status == "" {
+		return &CheckpointConsistencyError{
+			Field:    "current_status",
+			Expected: "non-empty CURRENT status",
+			Actual:   "missing",
+			File:     statePath,
+		}
+	}
+
+	validStatuses := map[string]bool{
+		"IN_PROGRESS": true,
+		"COMPLETED":   true,
+		"BLOCKED":     true,
+		"PENDING":     true,
+	}
+	if !validStatuses[identity.Status] {
+		return &CheckpointConsistencyError{
+			Field:    "current_status",
+			Expected: "one of IN_PROGRESS, COMPLETED, BLOCKED, PENDING",
+			Actual:   identity.Status,
+			File:     statePath,
+		}
+	}
+
 	// Phase 2: Validate task record exists and matches
 	taskPath := filepath.Join(workflowDir, "tasks", identity.CurrentTask+".md")
+	
+	// Validate task path is safe (no traversal)
+	if !isSafeTaskPath(identity.CurrentTask) {
+		return &CheckpointConsistencyError{
+			Field:    "task_path",
+			Expected: "safe task identifier",
+			Actual:   identity.CurrentTask,
+			File:     statePath,
+		}
+	}
+
 	taskContent, err := os.ReadFile(taskPath)
 	if err != nil {
 		return &CheckpointConsistencyError{
@@ -59,19 +135,9 @@ func ValidateCheckpointConsistency(workflowDir string) error {
 		}
 	}
 
-	taskStatus, err := extractTaskStatus(string(taskContent))
-	if err != nil {
-		return fmt.Errorf("failed to extract task status from %s: %w", taskPath, err)
-	}
-
-	if taskStatus == "" {
-		return &CheckpointConsistencyError{
-			Field:    "task_status",
-			Expected: "non-empty status",
-			Actual:   "empty",
-			File:     taskPath,
-		}
-	}
+	// Task records are objective-only in V3; no Status field required.
+	// Just verify the file exists and is readable.
+	_ = taskContent // Content validated by existence check above
 
 	// All checks passed (state-only continuation: no handoff.md validation)
 	return nil
@@ -82,6 +148,7 @@ func extractCheckpointIdentity(content string) (*CheckpointIdentity, error) {
 	lines := strings.Split(content, "\n")
 	identity := &CheckpointIdentity{}
 	inCurrentSection := false
+	attemptCount := 0
 
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
@@ -93,6 +160,14 @@ func extractCheckpointIdentity(content string) (*CheckpointIdentity, error) {
 		}
 		if inCurrentSection && strings.HasPrefix(line, "##") {
 			inCurrentSection = false
+		}
+
+		// Extract package ID from top-level "Package ID: X"
+		if !inCurrentSection && strings.HasPrefix(line, "Package ID:") {
+			parts := strings.SplitN(line, ":", 2)
+			if len(parts) == 2 {
+				identity.PackageID = strings.TrimSpace(parts[1])
+			}
 		}
 
 		// Extract checkpoint number from "Checkpoint: N" (top-level only)
@@ -108,6 +183,14 @@ func extractCheckpointIdentity(content string) (*CheckpointIdentity, error) {
 			}
 		}
 
+		// Extract execution authority from top-level "Execution: X"
+		if !inCurrentSection && strings.HasPrefix(line, "Execution:") {
+			parts := strings.SplitN(line, ":", 2)
+			if len(parts) == 2 {
+				identity.Execution = strings.TrimSpace(parts[1])
+			}
+		}
+
 		// Extract CURRENT task from "Task:" within CURRENT section
 		if inCurrentSection && strings.HasPrefix(line, "Task:") {
 			parts := strings.SplitN(line, ":", 2)
@@ -116,8 +199,8 @@ func extractCheckpointIdentity(content string) (*CheckpointIdentity, error) {
 			}
 		}
 
-		// Extract top-level status from "Status: X" (not within CURRENT section)
-		if !inCurrentSection && strings.HasPrefix(line, "Status:") {
+		// Extract CURRENT status from "Status: X" within CURRENT section
+		if inCurrentSection && strings.HasPrefix(line, "Status:") {
 			parts := strings.SplitN(line, ":", 2)
 			if len(parts) == 2 {
 				identity.Status = strings.TrimSpace(parts[1])
@@ -126,6 +209,11 @@ func extractCheckpointIdentity(content string) (*CheckpointIdentity, error) {
 
 		// Extract attempt from CURRENT section
 		if inCurrentSection && strings.HasPrefix(line, "Attempt:") {
+			attemptCount++
+			if attemptCount > 1 {
+				return nil, fmt.Errorf("duplicate Attempt field in CURRENT section")
+			}
+			
 			parts := strings.SplitN(line, ":", 2)
 			if len(parts) == 2 {
 				attemptStr := strings.TrimSpace(parts[1])
@@ -138,6 +226,7 @@ func extractCheckpointIdentity(content string) (*CheckpointIdentity, error) {
 					return nil, fmt.Errorf("invalid attempt number %q: %w", attemptStr, err)
 				}
 				identity.Attempt = num
+				identity.HasAttempt = true
 			}
 		}
 	}
@@ -168,6 +257,27 @@ func extractTaskStatus(content string) (string, error) {
 	}
 
 	return "", nil
+}
+
+// isSafeTaskPath validates that a task identifier does not contain path traversal.
+func isSafeTaskPath(taskID string) bool {
+	if taskID == "" {
+		return false
+	}
+	
+	// Reject any path separators or parent directory references
+	if strings.Contains(taskID, "/") || strings.Contains(taskID, "\\") || strings.Contains(taskID, "..") {
+		return false
+	}
+	
+	// Allow only alphanumeric characters, dots, underscores, and hyphens
+	for _, r := range taskID {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-') {
+			return false
+		}
+	}
+	
+	return true
 }
 
 // ValidateCheckpointRecordConsistency validates that a standalone checkpoint record (CP*.md)

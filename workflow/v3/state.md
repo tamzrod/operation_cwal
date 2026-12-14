@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 126
+Checkpoint: 127
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -16,9 +16,9 @@ Task: V3-P001-STATE-VALIDATION
 Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-STATE-VALIDATION.md
 Role: bounded implementer
-Attempt: 0
-Next action: Correct existing checkpoint_consistency.go to validate canonical V3 state and accept objective-only task records; add focused regression tests, then implement idempotent attempt registration in existing provenance/bootstrap path.
-HEAD: a2285cb25a1096fab26d9826a6cf2f1ea003300e
+Attempt: 1
+Next action: Implement idempotent attempt registration in existing provenance/bootstrap path to durably register unique attempt identity before task mutation.
+HEAD: eb737edd0f65825610a351fcbc18cb783958873f
 Baseline meaning: immutable parent of CP126 promotion.
 ## Queued objectives
 - PRIORITY: canonical V3 state validation and idempotent attempt registration; then integrate checkpoint transition, scoped publication, isolated clean-exit/bare-command fixtures and independent adoption.

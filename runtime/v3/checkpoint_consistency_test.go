@@ -23,6 +23,7 @@ Checkpoint: 85
 ## CURRENT
 Task: V3-P001-R6-CHECKPOINT-CONSISTENCY
 Status: IN_PROGRESS
+Attempt: 1
 `
 	
 	// Create task record
@@ -62,11 +63,14 @@ func TestValidateCheckpointConsistency_CheckpointMismatch(t *testing.T) {
 	
 	// State says checkpoint 85
 	stateContent := `# CWAL V3 State
+Package ID: V3-P001
+Execution: ARMED_AUTONOMOUS
 Checkpoint: 85
 
 ## CURRENT
 Task: V3-P001-R6-CHECKPOINT-CONSISTENCY
 Status: IN_PROGRESS
+Attempt: 1
 `
 	
 	// Task record exists
@@ -100,11 +104,14 @@ func TestValidateCheckpointConsistency_MissingTaskRecord(t *testing.T) {
 	os.MkdirAll(workflowDir, 0755)
 	
 	stateContent := `# CWAL V3 State
+Package ID: V3-P001
+Execution: ARMED_AUTONOMOUS
 Checkpoint: 85
 
 ## CURRENT
 Task: V3-P001-R6-MISSING-TASK
 Status: IN_PROGRESS
+Attempt: 1
 `
 	
 	// No task record created
@@ -140,11 +147,14 @@ func TestValidateCheckpointConsistency_CurrentTaskMismatch(t *testing.T) {
 	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
 	
 	stateContent := `# CWAL V3 State
+Package ID: V3-P001
+Execution: ARMED_AUTONOMOUS
 Checkpoint: 85
 
 ## CURRENT
 Task: V3-P001-R6-CHECKPOINT-CONSISTENCY
 Status: IN_PROGRESS
+Attempt: 1
 `
 	
 	tasksDir := filepath.Join(workflowDir, "tasks")
@@ -289,7 +299,7 @@ func TestValidateCheckpointRecordConsistency_MissingRecord(t *testing.T) {
 // TestExtractCheckpointIdentity tests the identity extraction from state content.
 func TestExtractCheckpointIdentity(t *testing.T) {
 	content := `# CWAL V3 State
-Version: 2
+Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
@@ -298,6 +308,7 @@ Checkpoint: 85
 ## CURRENT
 Task: V3-P001-R6-CHECKPOINT-CONSISTENCY
 Status: IN_PROGRESS
+Attempt: 1
 `
 	
 	identity, err := extractCheckpointIdentity(content)
@@ -313,8 +324,20 @@ Status: IN_PROGRESS
 		t.Errorf("Expected task 'V3-P001-R6-CHECKPOINT-CONSISTENCY', got %q", identity.CurrentTask)
 	}
 	
-	if identity.Status != "TASK_IN_PROGRESS" {
-		t.Errorf("Expected status 'TASK_IN_PROGRESS', got %q", identity.Status)
+	if identity.Status != "IN_PROGRESS" {
+		t.Errorf("Expected status 'IN_PROGRESS', got %q", identity.Status)
+	}
+	
+	if identity.PackageID != "V3-P001" {
+		t.Errorf("Expected package ID 'V3-P001', got %q", identity.PackageID)
+	}
+	
+	if identity.Execution != "ARMED_AUTONOMOUS" {
+		t.Errorf("Expected execution 'ARMED_AUTONOMOUS', got %q", identity.Execution)
+	}
+	
+	if !identity.HasAttempt || identity.Attempt != 1 {
+		t.Errorf("Expected attempt 1, got %d (hasAttempt=%v)", identity.Attempt, identity.HasAttempt)
 	}
 }
 

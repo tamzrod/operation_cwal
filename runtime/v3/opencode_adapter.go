@@ -146,8 +146,21 @@ func (a *OpenCodeAdapter) runCommandContext(ctx context.Context, args ...string)
 
 // DiscoverService discovers the OpenCode background service URL.
 func (a *OpenCodeAdapter) DiscoverService() error {
-	cmd := exec.Command("opencode", "service", "status")
-	output, err := cmd.Output()
+	var output []byte
+	var err error
+
+	// Use the injected command runner if available (for testing)
+	if a.commandRunner != nil {
+		cmdStr := "opencode service status"
+		outputStr, cmdErr := a.commandRunner.Run(cmdStr)
+		output = []byte(outputStr)
+		err = cmdErr
+	} else {
+		// Use real command execution
+		cmd := exec.Command("opencode", "service", "status")
+		output, err = cmd.Output()
+	}
+
 	if err != nil {
 		return fmt.Errorf("failed to get service status: %w", err)
 	}
@@ -220,8 +233,21 @@ func (a *OpenCodeAdapter) IsSessionActive(ctx context.Context, sessionID string)
 
 // ListSessions lists all sessions in the current project.
 func (a *OpenCodeAdapter) ListSessions() ([]string, error) {
-	cmd := exec.Command("opencode", "session", "list")
-	output, err := cmd.Output()
+	var output []byte
+	var err error
+
+	// Use the injected command runner if available (for testing)
+	if a.commandRunner != nil {
+		cmdStr := "opencode session list"
+		outputStr, cmdErr := a.commandRunner.Run(cmdStr)
+		output = []byte(outputStr)
+		err = cmdErr
+	} else {
+		// Use real command execution
+		cmd := exec.Command("opencode", "session", "list")
+		output, err = cmd.Output()
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to list sessions: %w", err)
 	}

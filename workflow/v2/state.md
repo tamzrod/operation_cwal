@@ -16,8 +16,8 @@ Task: V3-P001-HANDOFF-RETIREMENT
 Status: IN_PROGRESS
 Task record: workflow/v2/tasks/V3-P001-HANDOFF-RETIREMENT.md
 Role: bounded implementer; independent readiness gate retained
-Attempt: 0 (not yet registered; first execution registers 1)
-Next action: Remove independent handoff ownership; audit existing state/task attempt and checkpoint consumers, then implement state-only continuation with regression tests.
+Attempt: 1
+Next action: Implement state-only continuation with attempt extraction and optional handoff validation.
 HEAD: 966e24449a1ddf6d95c67f7a2f4878d6b868579e
 Baseline meaning: immutable parent of CP117 promotion, not its own SHA.
 ## Queued objectives

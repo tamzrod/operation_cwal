@@ -27,6 +27,7 @@ type CheckpointIdentity struct {
 	CheckpointNumber int
 	CurrentTask      string
 	Status           string
+	Attempt          int
 }
 
 // ValidateCheckpointConsistency performs a deterministic preflight check that
@@ -72,42 +73,37 @@ func ValidateCheckpointConsistency(workflowDir string) error {
 		}
 	}
 
-	// Phase 3: Validate handoff.md checkpoint number matches
+	// Phase 3: Validate handoff.md if it exists (optional for state-only continuation)
 	handoffPath := filepath.Join(workflowDir, "handoff.md")
 	handoffContent, err := os.ReadFile(handoffPath)
-	if err != nil {
-		return &CheckpointConsistencyError{
-			Field:    "handoff_exists",
-			Expected: "handoff.md",
-			Actual:   "missing or unreadable",
-			File:     handoffPath,
+	if err == nil {
+		// Handoff exists, validate it matches state
+		handoffCheckpoint, err := extractHandoffCheckpoint(string(handoffContent))
+		if err != nil {
+			return fmt.Errorf("failed to extract checkpoint from handoff %s: %w", handoffPath, err)
+		}
+
+		if handoffCheckpoint != identity.CheckpointNumber {
+			return &CheckpointConsistencyError{
+				Field:    "checkpoint_number",
+				Expected: strconv.Itoa(identity.CheckpointNumber),
+				Actual:   strconv.Itoa(handoffCheckpoint),
+				File:     handoffPath,
+			}
+		}
+
+		// Phase 4: Validate CURRENT task in handoff matches state
+		handoffCurrentTask := extractHandoffCurrentTask(string(handoffContent))
+		if handoffCurrentTask != "" && handoffCurrentTask != identity.CurrentTask {
+			return &CheckpointConsistencyError{
+				Field:    "current_task",
+				Expected: identity.CurrentTask,
+				Actual:   handoffCurrentTask,
+				File:     handoffPath,
+			}
 		}
 	}
-
-	handoffCheckpoint, err := extractHandoffCheckpoint(string(handoffContent))
-	if err != nil {
-		return fmt.Errorf("failed to extract checkpoint from handoff %s: %w", handoffPath, err)
-	}
-
-	if handoffCheckpoint != identity.CheckpointNumber {
-		return &CheckpointConsistencyError{
-			Field:    "checkpoint_number",
-			Expected: strconv.Itoa(identity.CheckpointNumber),
-			Actual:   strconv.Itoa(handoffCheckpoint),
-			File:     handoffPath,
-		}
-	}
-
-	// Phase 4: Validate CURRENT task in handoff matches state
-	handoffCurrentTask := extractHandoffCurrentTask(string(handoffContent))
-	if handoffCurrentTask != "" && handoffCurrentTask != identity.CurrentTask {
-		return &CheckpointConsistencyError{
-			Field:    "current_task",
-			Expected: identity.CurrentTask,
-			Actual:   handoffCurrentTask,
-			File:     handoffPath,
-		}
-	}
+	// If handoff.md doesn't exist, that's acceptable for state-only continuation
 
 	// All checks passed
 	return nil
@@ -157,6 +153,23 @@ func extractCheckpointIdentity(content string) (*CheckpointIdentity, error) {
 			parts := strings.SplitN(line, ":", 2)
 			if len(parts) == 2 {
 				identity.Status = strings.TrimSpace(parts[1])
+			}
+		}
+
+		// Extract attempt from CURRENT section
+		if inCurrentSection && strings.HasPrefix(line, "Attempt:") {
+			parts := strings.SplitN(line, ":", 2)
+			if len(parts) == 2 {
+				attemptStr := strings.TrimSpace(parts[1])
+				// Handle both "N" and "N (description)" formats
+				if idx := strings.Index(attemptStr, " "); idx > 0 {
+					attemptStr = attemptStr[:idx]
+				}
+				num, err := strconv.Atoi(attemptStr)
+				if err != nil {
+					return nil, fmt.Errorf("invalid attempt number %q: %w", attemptStr, err)
+				}
+				identity.Attempt = num
 			}
 		}
 	}

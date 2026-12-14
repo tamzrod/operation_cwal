@@ -1,14 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 78
+Checkpoint: 79
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-TELEMETRY-INTEGRATION-COVERAGE
+CURRENT: V3-P001-R6-REGISTER-SESSION-TESTS
 Status: COMPLETE
-Baseline: 72cb908 (CP78)
+Baseline: 25638fa (CP78)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
-CP78 telemetry execution integration coverage complete. Extended `telemetry_execution_integration_test.go` with three new test cases verifying the complete delayed-feedback integration path in `executeMicrotask()`: (1) within-budget telemetry (9000 tokens) passes both budget gate and delayed-feedback evaluation, allowing execution to proceed to monitoring; (2) stale telemetry (age > 60s) is correctly identified as non-enforceable and doesn't block execution; (3) missing telemetry (no completed assistant messages) is correctly identified as non-enforceable and doesn't block execution. The tests use a goroutine with 2-second timeout to verify budget gate behavior without waiting for full monitoring completion, avoiding production code changes while providing valuable integration coverage. All new tests pass (6.006s), full race-enabled suite passes (7.028s), `go vet` and `gofmt` clean. This verifies CP72's consolidation (single telemetry instance for both budget gate and delayed-feedback evaluation) works correctly across all telemetry states. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
+CP79 RegisterSession test coverage complete. Added comprehensive test coverage for `RegisterSession()` function in `runtime/v3/cmd/cwal-runtime/main.go` with four subtests verifying: (1) empty session ID is rejected with appropriate error, (2) valid session ID is registered in adapter's managed sessions, (3) valid session ID is set as current session in controller state, (4) multiple sessions can be registered sequentially with the last becoming current. All new tests pass (0.002s), full test suite passes (6.008s), `go vet` and `gofmt` clean. This improves cmd/cwal-runtime test coverage and provides regression protection for session registration behavior. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP76 adapter command runner consistency complete. Fixed inconsistent command execution pattern in `OpenCodeAdapter` where `DiscoverService` and `ListSessions` used `exec.Command` directly instead of the injected command runner abstraction. Refactored both methods to follow the same dependency injection pattern as `ExportSession`, `runCommand`, and `runCommandContext`: check for injected command runner first, fall back to `exec.Command` for production use. Created comprehensive test suite `opencode_adapter_command_runner_test.go` with 4 test functions verifying mock runner usage and fallback behavior. All existing tests continue to pass (5.044s full suite). This improvement enables proper testing of service discovery and session listing code paths that were previously untestable due to the broken abstraction pattern. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 

@@ -323,3 +323,132 @@ func TestWatchdogIntegrationInRuntime(t *testing.T) {
 
 	t.Log("Watchdog integration verified: runtime has watchdog with cycle detection, progress tracking, and continuous monitoring")
 }
+
+// TestRegisterSession tests session registration functionality.
+func TestRegisterSession(t *testing.T) {
+	t.Run("empty_session_id_is_rejected", func(t *testing.T) {
+		config := &RuntimeConfig{
+			PackageID:       "V3-P001",
+			Branch:          "v3-preparation",
+			TrustedUpstream: "origin/v3-preparation",
+			TargetTokens:    20000,
+			WarningTokens:   16000,
+			MaxRetries:      3,
+			DryRun:          true,
+		}
+
+		runtime, err := NewRuntime(config)
+		if err != nil {
+			t.Fatalf("Failed to create runtime: %v", err)
+		}
+
+		err = runtime.RegisterSession("")
+		if err == nil {
+			t.Error("Expected error when registering empty session ID, got nil")
+		}
+		if !strings.Contains(err.Error(), "cannot register empty session ID") {
+			t.Errorf("Expected error about empty session ID, got: %v", err)
+		}
+	})
+
+	t.Run("valid_session_id_is_registered_in_adapter", func(t *testing.T) {
+		config := &RuntimeConfig{
+			PackageID:       "V3-P001",
+			Branch:          "v3-preparation",
+			TrustedUpstream: "origin/v3-preparation",
+			TargetTokens:    20000,
+			WarningTokens:   16000,
+			MaxRetries:      3,
+			DryRun:          true,
+		}
+
+		runtime, err := NewRuntime(config)
+		if err != nil {
+			t.Fatalf("Failed to create runtime: %v", err)
+		}
+
+		sessionID := "test-session-123"
+		err = runtime.RegisterSession(sessionID)
+		if err != nil {
+			t.Fatalf("Failed to register session: %v", err)
+		}
+
+		// Verify session is registered in adapter's managed sessions
+		if !runtime.adapter.IsManagedSession(sessionID) {
+			t.Error("Expected session to be registered as managed in adapter")
+		}
+	})
+
+	t.Run("valid_session_id_is_set_as_current_in_controller", func(t *testing.T) {
+		config := &RuntimeConfig{
+			PackageID:       "V3-P001",
+			Branch:          "v3-preparation",
+			TrustedUpstream: "origin/v3-preparation",
+			TargetTokens:    20000,
+			WarningTokens:   16000,
+			MaxRetries:      3,
+			DryRun:          true,
+		}
+
+		runtime, err := NewRuntime(config)
+		if err != nil {
+			t.Fatalf("Failed to create runtime: %v", err)
+		}
+
+		sessionID := "test-session-456"
+		err = runtime.RegisterSession(sessionID)
+		if err != nil {
+			t.Fatalf("Failed to register session: %v", err)
+		}
+
+		// Verify session is set as current in controller state
+		currentSession := runtime.controller.State().CurrentSession
+		if currentSession != sessionID {
+			t.Errorf("Expected current session to be %s, got %s", sessionID, currentSession)
+		}
+	})
+
+	t.Run("multiple_sessions_can_be_registered", func(t *testing.T) {
+		config := &RuntimeConfig{
+			PackageID:       "V3-P001",
+			Branch:          "v3-preparation",
+			TrustedUpstream: "origin/v3-preparation",
+			TargetTokens:    20000,
+			WarningTokens:   16000,
+			MaxRetries:      3,
+			DryRun:          true,
+		}
+
+		runtime, err := NewRuntime(config)
+		if err != nil {
+			t.Fatalf("Failed to create runtime: %v", err)
+		}
+
+		session1 := "test-session-789"
+		session2 := "test-session-012"
+
+		err = runtime.RegisterSession(session1)
+		if err != nil {
+			t.Fatalf("Failed to register first session: %v", err)
+		}
+
+		err = runtime.RegisterSession(session2)
+		if err != nil {
+			t.Fatalf("Failed to register second session: %v", err)
+		}
+
+		// Verify both sessions are managed
+		if !runtime.adapter.IsManagedSession(session1) {
+			t.Error("Expected first session to be registered as managed")
+		}
+		if !runtime.adapter.IsManagedSession(session2) {
+			t.Error("Expected second session to be registered as managed")
+		}
+
+		// Verify the last registered session is current
+		currentSession := runtime.controller.State().CurrentSession
+		if currentSession != session2 {
+			t.Errorf("Expected current session to be %s (last registered), got %s", session2, currentSession)
+		}
+	})
+}

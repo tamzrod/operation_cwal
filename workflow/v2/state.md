@@ -12,12 +12,12 @@ Research baseline: 589a05ae34b7721c90e912f6d7d2a8518b3da8a0
 Authority: CP59 owner clarification: autonomous execution covers the approved runtime-first roadmap, not just one prewritten microtask. Supersedes CP57/CP58 slice-only and missing-review-text stopping restrictions. Under PLAN/EXECUTE, the implementer is authorized to analyze remaining in-scope defects, progressively elaborate, size, promote and execute successive independently testable microtasks, run deterministic tests, publish coherent non-force checkpoints on v3-preparation, and continue without routine owner review. Missing full Codex MT02–MT07 text does not prohibit independently deriving bounded corrective tasks from current source and roadmap; do not claim such tasks reproduce unseen review. Preserve independent role/readiness gates, frozen criteria, no live trials/child launches/live controls/unrelated sessions/permission escalation/main/PR/merge/force. Existing 20K target, 16K warning, single writer, supervised bounds, owner-managed fresh context and maximum split depth remain. Stop only genuine blocker, authority/independent gate, resource limit or completion; checkpoint and resume fresh when needed. Prior authority preserved at CP58 and earlier commits.
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
-Task: V3-P001-R7-QUERY-ENGINE-INTEGRATION
-Status: COMPLETE
-Task record: workflow/v2/tasks/V3-P001-R7-QUERY-ENGINE-INTEGRATION.md
+Task: V3-P001-INTERRUPTED-WORK-RECOVERY
+Status: IN_PROGRESS
+Task record: workflow/v2/tasks/V3-P001-INTERRUPTED-WORK-RECOVERY.md
 Role: bounded implementer; independent readiness gate retained
-Next action: R7 phase complete (R7.1-R7.6 plus integration). Continue autonomous execution within recorded authority or stop at appropriate gate. Candidates: R8 preparation, interrupted-work recovery implementation, or working-plan injection for context-budget accounting under R4 corrective work.
-HEAD: 3374752
+Next action: Implement interrupted-work recovery and bounded continuation per owner requirement (post-CP99). Persist bounded attempt provenance before mutations, verify prior writer quiescence, implement attributable work detection, and create deterministic fixtures for all acceptance scenarios.
+HEAD: 95cffd0
 Implementation evidence: 430255449eb70877daac0d01c4b212b126291747 (CP113 integration commit)
 ## Queued objectives
 - R1 Deterministic task state and authority

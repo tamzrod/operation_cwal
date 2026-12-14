@@ -40,11 +40,12 @@ type CheckpointTransitionResult struct {
 
 // TransitionCheckpoint atomically publishes state/task/checkpoint changes with verified remote SHA.
 // This function:
-// 1. Stages all specified files in one Git commit
-// 2. Commits with the provided message
-// 3. Pushes to the trusted upstream
-// 4. Verifies the exact remote SHA matches the local commit
-// 5. Returns the result or a precise error on failure
+// 1. Validates branch, upstream, and no unrelated staged files
+// 2. Stages all specified files in one Git commit
+// 3. Commits with the provided message
+// 4. Pushes to the trusted upstream
+// 5. Verifies the exact remote SHA matches the local commit via actual remote query
+// 6. Returns the result or a precise error on failure
 //
 // On any failure, the working tree is preserved (no reset/discard).
 func TransitionCheckpoint(repoRoot string, req *CheckpointTransitionRequest) (*CheckpointTransitionResult, error) {
@@ -56,17 +57,27 @@ func TransitionCheckpoint(repoRoot string, req *CheckpointTransitionRequest) (*C
 		}
 	}
 
-	// Phase 1: Validate all files exist and are readable
+	// Phase 1: Validate branch and upstream
+	if err := validateBranchAndUpstream(repoRoot); err != nil {
+		return nil, err
+	}
+
+	// Phase 2: Check for unrelated staged files
+	if err := checkUnrelatedStagedFiles(repoRoot, req); err != nil {
+		return nil, err
+	}
+
+	// Phase 3: Validate all files exist and are readable
 	if err := validateTransitionFiles(repoRoot, req); err != nil {
 		return nil, err
 	}
 
-	// Phase 2: Stage all files
+	// Phase 4: Stage all files
 	if err := stageTransitionFiles(repoRoot, req); err != nil {
 		return nil, err
 	}
 
-	// Phase 3: Commit
+	// Phase 5: Commit
 	commitSHA, err := commitTransition(repoRoot, req.CommitMessage)
 	if err != nil {
 		return nil, &CheckpointTransitionError{
@@ -76,7 +87,7 @@ func TransitionCheckpoint(repoRoot string, req *CheckpointTransitionRequest) (*C
 		}
 	}
 
-	// Phase 4: Push to upstream
+	// Phase 6: Push to upstream
 	pushedRef, err := pushTransition(repoRoot)
 	if err != nil {
 		return nil, &CheckpointTransitionError{
@@ -86,7 +97,7 @@ func TransitionCheckpoint(repoRoot string, req *CheckpointTransitionRequest) (*C
 		}
 	}
 
-	// Phase 5: Verify remote SHA matches local commit
+	// Phase 7: Verify remote SHA matches local commit via actual remote query
 	remoteSHA, err := verifyRemoteSHA(repoRoot, pushedRef)
 	if err != nil {
 		return nil, &CheckpointTransitionError{
@@ -135,6 +146,90 @@ func validateTransitionFiles(repoRoot string, req *CheckpointTransitionRequest) 
 				Stage:   "validation",
 				Reason:  "path is a directory",
 				Details: relPath,
+			}
+		}
+	}
+
+	return nil
+}
+
+// validateBranchAndUpstream validates that we're on a valid branch with a trusted upstream.
+func validateBranchAndUpstream(repoRoot string) error {
+	// Check current branch
+	cmd := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD")
+	cmd.Dir = repoRoot
+	output, err := cmd.Output()
+	if err != nil {
+		return &CheckpointTransitionError{
+			Stage:   "validation",
+			Reason:  "failed to get current branch",
+			Details: err.Error(),
+		}
+	}
+
+	branch := strings.TrimSpace(string(output))
+	if branch == "HEAD" {
+		return &CheckpointTransitionError{
+			Stage:   "validation",
+			Reason:  "detached HEAD state",
+			Details: "cannot transition from detached HEAD; checkout a branch first",
+		}
+	}
+
+	// Check that origin remote exists
+	cmd = exec.Command("git", "remote", "get-url", "origin")
+	cmd.Dir = repoRoot
+	if err := cmd.Run(); err != nil {
+		return &CheckpointTransitionError{
+			Stage:   "validation",
+			Reason:  "missing origin remote",
+			Details: "repository must have an 'origin' remote configured",
+		}
+	}
+
+	return nil
+}
+
+// checkUnrelatedStagedFiles checks for staged files that are not part of the transition request.
+func checkUnrelatedStagedFiles(repoRoot string, req *CheckpointTransitionRequest) error {
+	cmd := exec.Command("git", "diff", "--cached", "--name-only")
+	cmd.Dir = repoRoot
+	output, err := cmd.Output()
+	if err != nil {
+		return &CheckpointTransitionError{
+			Stage:   "validation",
+			Reason:  "failed to check staged files",
+			Details: err.Error(),
+		}
+	}
+
+	stagedOutput := strings.TrimSpace(string(output))
+	if stagedOutput == "" {
+		// No staged files, this is fine
+		return nil
+	}
+
+	// Build set of allowed files
+	allowedFiles := make(map[string]bool)
+	allowedFiles[req.StatePath] = true
+	allowedFiles[req.TaskRecordPath] = true
+	allowedFiles[req.CheckpointPath] = true
+	for _, file := range req.AdditionalFiles {
+		allowedFiles[file] = true
+	}
+
+	// Check each staged file
+	stagedFiles := strings.Split(stagedOutput, "\n")
+	for _, stagedFile := range stagedFiles {
+		stagedFile = strings.TrimSpace(stagedFile)
+		if stagedFile == "" {
+			continue
+		}
+		if !allowedFiles[stagedFile] {
+			return &CheckpointTransitionError{
+				Stage:   "validation",
+				Reason:  "unrelated staged files detected",
+				Details: fmt.Sprintf("file '%s' is staged but not part of this transition; unstage it first or include it in AdditionalFiles", stagedFile),
 			}
 		}
 	}
@@ -210,16 +305,29 @@ func pushTransition(repoRoot string) (string, error) {
 }
 
 // verifyRemoteSHA verifies that the remote ref points to the expected commit.
+// This performs an actual remote query, not just checking local tracking refs.
 func verifyRemoteSHA(repoRoot, ref string) (string, error) {
-	cmd := exec.Command("git", "rev-parse", ref)
+	// Use git ls-remote to query the actual remote
+	cmd := exec.Command("git", "ls-remote", "origin", ref)
 	cmd.Dir = repoRoot
 	
 	output, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("failed to resolve remote ref %s: %w", ref, err)
+		return "", fmt.Errorf("failed to query remote %s: %w", ref, err)
 	}
 
-	return strings.TrimSpace(string(output)), nil
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+		parts := strings.Fields(line)
+		if len(parts) >= 2 {
+			return parts[0], nil
+		}
+	}
+
+	return "", fmt.Errorf("remote ref %s not found on origin", ref)
 }
 
 // collectChangedFiles returns the list of files that were part of the transition.

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -183,6 +184,69 @@ func TestTransitionCheckpoint_Fixture_AdditionalFiles(t *testing.T) {
 	err := PrepareCheckpointTransition(tmpDir, req)
 	if err != nil {
 		t.Fatalf("PrepareCheckpointTransition() failed: %v", err)
+	}
+}
+
+// TestTransitionCheckpoint_Fixture_UnrelatedStagedFiles tests that transition rejects unrelated staged files.
+func TestTransitionCheckpoint_Fixture_UnrelatedStagedFiles(t *testing.T) {
+	tmpDir := t.TempDir()
+	setupGitRepoFixture(t, tmpDir)
+	
+	// Create workflow structure
+	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
+	tasksDir := filepath.Join(workflowDir, "tasks")
+	checkpointsDir := filepath.Join(workflowDir, "checkpoints")
+	os.MkdirAll(tasksDir, 0755)
+	os.MkdirAll(checkpointsDir, 0755)
+	
+	stateContent := `# State`
+	os.WriteFile(filepath.Join(workflowDir, "state.md"), []byte(stateContent), 0644)
+	
+	taskContent := `# Task`
+	os.WriteFile(filepath.Join(tasksDir, "test-task.md"), []byte(taskContent), 0644)
+	
+	checkpointContent := `# CP135`
+	os.WriteFile(filepath.Join(checkpointsDir, "CP135.md"), []byte(checkpointContent), 0644)
+	
+	// Create and stage an unrelated file
+	unrelatedFile := filepath.Join(tmpDir, "unrelated.txt")
+	os.WriteFile(unrelatedFile, []byte("unrelated content"), 0644)
+	
+	cmd := exec.Command("git", "add", "unrelated.txt")
+	cmd.Dir = tmpDir
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("Failed to stage unrelated file: %v", err)
+	}
+	
+	req := &CheckpointTransitionRequest{
+		WorkflowDir:    workflowDir,
+		CheckpointNum:  135,
+		StatePath:      "workflow/v3/state.md",
+		TaskRecordPath: "workflow/v3/tasks/test-task.md",
+		CheckpointPath: "workflow/v3/checkpoints/CP135.md",
+		CommitMessage:  "Test with unrelated staged files",
+	}
+	
+	// Transition should fail due to unrelated staged files
+	result, err := TransitionCheckpoint(tmpDir, req)
+	if err == nil {
+		t.Error("TransitionCheckpoint() should have failed with unrelated staged files")
+	}
+	if result != nil {
+		t.Error("TransitionCheckpoint() should return nil result on failure")
+	}
+	
+	// Verify the unrelated file is still staged (not committed or discarded)
+	cmd = exec.Command("git", "status", "--porcelain")
+	cmd.Dir = tmpDir
+	output, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("Failed to check git status: %v", err)
+	}
+	
+	statusOutput := string(output)
+	if !strings.Contains(statusOutput, "A  unrelated.txt") {
+		t.Errorf("Unrelated file should still be staged, got status:\n%s", statusOutput)
 	}
 }
 

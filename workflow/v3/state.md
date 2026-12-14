@@ -16,9 +16,9 @@ Task: V3-P001-PUBLICATION-CORRECTION
 Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PUBLICATION-CORRECTION.md
 Role: bounded implementer
-Attempt: 0
-Next action: In existing checkpoint_transition.go and checkpoint_transition_fixture_test.go, add isolated bare-remote regression for unrelated staged files, then correct scoped publication and actual remote SHA verification.
-HEAD: d59d04121b059fe697fa3588f2e6081be93140aa
+Attempt: 1
+Next action: Add isolated bare-remote regression test for unrelated staged files, then correct scoped publication and actual remote SHA verification in checkpoint_transition.go.
+HEAD: eb4fb2a11b04fb77aade1e72d7de04541f46ea63
 Baseline meaning: immutable parent of CP132 promotion.
 ## Queued objectives
 - PRIORITY: correct R5 scoped publication and actual remote verification; then R1 mandatory registration and deterministic next-task advancement, isolated bare-command integration and independent adoption.

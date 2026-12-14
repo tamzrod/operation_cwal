@@ -5,7 +5,7 @@ Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6-REGISTER-SESSION-TESTS
 Status: COMPLETE
-Baseline: 25638fa (CP78)
+Baseline: ced6bda (CP79)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
 CP79 RegisterSession test coverage complete. Added comprehensive test coverage for `RegisterSession()` function in `runtime/v3/cmd/cwal-runtime/main.go` with four subtests verifying: (1) empty session ID is rejected with appropriate error, (2) valid session ID is registered in adapter's managed sessions, (3) valid session ID is set as current session in controller state, (4) multiple sessions can be registered sequentially with the last becoming current. All new tests pass (0.002s), full test suite passes (6.008s), `go vet` and `gofmt` clean. This improves cmd/cwal-runtime test coverage and provides regression protection for session registration behavior. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.

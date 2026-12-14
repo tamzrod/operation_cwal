@@ -293,6 +293,7 @@ func TestContextAccounting_GetOperationalBudgetInfo(t *testing.T) {
 // TestContextAccounting_GetPhysicalCapacityInfo tests conversion to CapacityInfo.
 func TestContextAccounting_GetPhysicalCapacityInfo(t *testing.T) {
 	config := DefaultContextAccountingConfig()
+	config.PhysicalCapacityVerified = true
 	accounting := EvaluateContextBudget(config, 4000, 10000)
 	
 	capacityInfo := accounting.GetPhysicalCapacityInfo(config)
@@ -308,6 +309,14 @@ func TestContextAccounting_GetPhysicalCapacityInfo(t *testing.T) {
 	expectedAvailable := CalculatePhysicalCapacity(config)
 	if capacityInfo.AvailableForUse != expectedAvailable {
 		t.Errorf("Expected available %d, got %d", expectedAvailable, capacityInfo.AvailableForUse)
+	}
+	
+	if !capacityInfo.Verified {
+		t.Error("Expected verified capacity info")
+	}
+	
+	if capacityInfo.Status != "VERIFIED" {
+		t.Errorf("Expected status VERIFIED, got %s", capacityInfo.Status)
 	}
 }
 

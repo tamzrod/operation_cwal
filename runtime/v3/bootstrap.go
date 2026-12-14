@@ -35,9 +35,11 @@ type BudgetInfo struct {
 
 // CapacityInfo represents physical capacity constraints.
 type CapacityInfo struct {
-	ModelLimit        int `json:"model_limit"`         // Verified model/engine limit
-	GenerationReserve int `json:"generation_reserve"`  // Reserve for generation
-	AvailableForUse   int `json:"available_for_use"`   // Available after reserve
+	ModelLimit        int    `json:"model_limit"`         // Model/engine limit (uncertified when !Verified)
+	GenerationReserve int    `json:"generation_reserve"`  // Reserve for generation
+	AvailableForUse   int    `json:"available_for_use"`   // Available after reserve; -1 when UNKNOWN
+	Verified          bool   `json:"verified"`            // True only when measured against the actual engine
+	Status            string `json:"status"`              // "VERIFIED" or "UNKNOWN"
 }
 
 // BootstrapConfig holds configuration for bootstrap execution.

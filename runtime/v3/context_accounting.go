@@ -15,8 +15,13 @@ type ContextAccountingConfig struct {
 	ProjectWarningTokens int
 	
 	// Physical capacity constraints
-	ModelLimit        int // Verified model/engine limit
+	ModelLimit        int // Model/engine limit (certified only when PhysicalCapacityVerified)
 	GenerationReserve int // Reserve for generation
+	
+	// PhysicalCapacityVerified records whether ModelLimit and GenerationReserve
+	// were verified against the actual engine. Unverified values are planning
+	// placeholders and must not be reported as certified capacity.
+	PhysicalCapacityVerified bool
 	
 	// Attribution mode
 	AttributionMode AttributionMode
@@ -36,6 +41,11 @@ const (
 	AttributionEstimated
 )
 
+// UnknownUsage is the sentinel used when a token measurement is unavailable.
+// It is never treated as zero: unknown attribution must not be silently
+// converted into a measured combined usage or free physical capacity.
+const UnknownUsage = -1
+
 // ContextAccounting holds the actual accounting state for operational and project context.
 type ContextAccounting struct {
 	// Operational context usage
@@ -46,7 +56,8 @@ type ContextAccounting struct {
 	ProjectUsage int
 	ProjectStatus string // "WITHIN_BUDGET", "WARNING", "TRIPPED", "UNKNOWN"
 	
-	// Combined physical capacity
+	// Combined physical capacity. Both fields are UnknownUsage when either
+	// category is unknown, because a partial sum is not a verified total.
 	CombinedUsage int
 	PhysicalCapacityRemaining int
 	
@@ -110,7 +121,7 @@ func EvaluateContextBudget(config *ContextAccountingConfig, operationalUsage, pr
 	accounting := &ContextAccounting{
 		OperationalUsage:  operationalUsage,
 		ProjectUsage:      projectUsage,
-		CombinedUsage:     operationalUsage + projectUsage,
+		CombinedUsage:     UnknownUsage,
 		AttributionMode:   config.AttributionMode,
 	}
 	
@@ -136,9 +147,16 @@ func EvaluateContextBudget(config *ContextAccountingConfig, operationalUsage, pr
 		accounting.ProjectStatus = "WITHIN_BUDGET"
 	}
 	
-	// Evaluate physical capacity
-	physicalAvailable := CalculatePhysicalCapacity(config)
-	accounting.PhysicalCapacityRemaining = physicalAvailable - accounting.CombinedUsage
+	// Evaluate combined physical capacity. A partial sum would understate usage
+	// and inflate remaining capacity, so unknown categories must remain unknown.
+	if operationalUsage < 0 || projectUsage < 0 {
+		accounting.CombinedUsage = UnknownUsage
+		accounting.PhysicalCapacityRemaining = UnknownUsage
+	} else {
+		physicalAvailable := CalculatePhysicalCapacity(config)
+		accounting.CombinedUsage = operationalUsage + projectUsage
+		accounting.PhysicalCapacityRemaining = physicalAvailable - accounting.CombinedUsage
+	}
 	
 	return accounting
 }
@@ -154,12 +172,22 @@ func (ca *ContextAccounting) GetOperationalBudgetInfo(config *ContextAccountingC
 }
 
 // GetBootstrapCapacityInfo converts ContextAccounting to CapacityInfo for bootstrap packet.
+// Unverified capacity is reported as explicit UNKNOWN rather than certified headroom.
 func (ca *ContextAccounting) GetPhysicalCapacityInfo(config *ContextAccountingConfig) CapacityInfo {
-	return CapacityInfo{
+	info := CapacityInfo{
 		ModelLimit:        config.ModelLimit,
 		GenerationReserve: config.GenerationReserve,
-		AvailableForUse:   CalculatePhysicalCapacity(config),
+		Verified:          config.PhysicalCapacityVerified,
+		Status:            "UNKNOWN",
+		AvailableForUse:   UnknownUsage,
 	}
+	
+	if config.PhysicalCapacityVerified {
+		info.Status = "VERIFIED"
+		info.AvailableForUse = CalculatePhysicalCapacity(config)
+	}
+	
+	return info
 }
 
 // ValidateBootstrapBudgets validates that bootstrap budgets are coherent and fit physical capacity.

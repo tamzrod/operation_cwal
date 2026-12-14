@@ -5,7 +5,7 @@ Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R7-WORKING-SET-CONTRACT
 Status: COMPLETE
-Baseline: (pending CP101 completion commit)
+Baseline: 224fe4acad48e784939944bb46fea705b2b1d400
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
 CP101 working-set contract complete. Defined lightweight derived working-set contract for R7 selective context management with stable identity, version fingerprint, provenance, validity, membership/order, mandatory constraints, and attributable token cost. Implemented `WorkingSetEntry` struct and `WorkingSet` container in `runtime/v3/working_set.go` with entry management, validation against ICC manifest, constraint checking, and token cost aggregation. Added comprehensive tests covering entry lifecycle, validation, constraints, and token accounting (18/18 pass). Full race suite passes (`runtime/v3` 6.315s, `cmd/cwal-runtime` 7.280s); `go vet` clean. No live sessions, model launches or self-certification; readiness gates retained.

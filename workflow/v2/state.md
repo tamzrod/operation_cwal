@@ -17,7 +17,7 @@ Status: COMPLETE
 Task record: workflow/v2/tasks/V3-P001-R4-SEPARATE-CONTEXT-ACCOUNTING.md
 Role: bounded corrective implementer; independent readiness gate retained
 Next action: Continue autonomous acceptance-driven corrections under the existing roadmap. Bootstrap integration is now functional with separate context accounting; next priorities include bootstrap entry-point validation and remaining R4/R7 objectives as specified in the roadmap.
-HEAD: e9728b4 (task promotion commit)
+HEAD: e14b755 (CP87 separate context accounting complete)
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

@@ -5,7 +5,7 @@ Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R4-SEPARATE-CONTEXT-ACCOUNTING
 Status: COMPLETE
-Baseline: e9728b4 (task promotion commit)
+Baseline: e14b755 (CP87 separate context accounting complete)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
 CP87 separate context accounting complete. Implemented separately accounted operational and project context budgets with combined physical capacity constraints per post-CP77 owner clarification. New `runtime/v3/context_accounting.go` provides distinct tracking for operational (8K target, 6.4K warning) and project (20K target, 16K warning) budgets. Bootstrap() now populates actual budget and capacity values instead of placeholders. Comprehensive test suite covers different operational sizes, missing attribution, physical-capacity exhaustion, and validates project warning/trip behavior remains correct. All focused tests pass (18/18, 0.012s); bootstrap tests pass (10/10, 0.011s); full race-enabled suite passes (6.058s + 7.192s). Attempt 1/1, failures 0; parent R4 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.

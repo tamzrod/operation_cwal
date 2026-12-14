@@ -3,7 +3,7 @@ Version: 2
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 120
+Checkpoint: 121
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -12,14 +12,14 @@ Research baseline: 589a05ae34b7721c90e912f6d7d2a8518b3da8a0
 Authority: CP59 owner clarification: autonomous execution covers the approved runtime-first roadmap, not just one prewritten microtask. Supersedes CP57/CP58 slice-only and missing-review-text stopping restrictions. Under PLAN/EXECUTE, the implementer is authorized to analyze remaining in-scope defects, progressively elaborate, size, promote and execute successive independently testable microtasks, run deterministic tests, publish coherent non-force checkpoints on v3-preparation, and continue without routine owner review. Missing full Codex MT02–MT07 text does not prohibit independently deriving bounded corrective tasks from current source and roadmap; do not claim such tasks reproduce unseen review. Preserve independent role/readiness gates, frozen criteria, no live trials/child launches/live controls/unrelated sessions/permission escalation/main/PR/merge/force. Existing 20K target, 16K warning, single writer, supervised bounds, owner-managed fresh context and maximum split depth remain. Stop only genuine blocker, authority/independent gate, resource limit or completion; checkpoint and resume fresh when needed. Prior authority preserved at CP58 and earlier commits.
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
-Task: V3-P001-HANDOFF-RETIREMENT
+Task: V3-P001-HANDOFF-RETIREMENT-CORRECTION
 Status: IN_PROGRESS
-Task record: workflow/v2/tasks/V3-P001-HANDOFF-RETIREMENT.md
-Role: bounded implementer; independent readiness gate retained
-Attempt: 1
-Next action: Independent review and validation of state-only continuation implementation before ordinary R8 work.
-HEAD: f008917
-Baseline meaning: immutable parent of CP120 promotion, not its own SHA.
+Task record: workflow/v2/tasks/V3-P001-HANDOFF-RETIREMENT-CORRECTION.md
+Role: bounded implementer
+Attempt: 0
+Next action: Correct independently identified retirement defects in checkpoint and bootstrap paths; remove legacy operating dependencies in the candidate and validate before adoption.
+HEAD: 0f3f94fcc31c65fc8341bec93a3a1abc1948e9a9
+Baseline meaning: immutable parent of CP121 promotion.
 ## Queued objectives
 - PRIORITY: retire redundant handoff; state-only continuation, checkpoint/clean-exit and bootstrap integration, independent validation before ordinary roadmap work.
 - R1 Deterministic task state and authority
@@ -40,8 +40,8 @@ Attempt IDs/outcomes: prior detailed ledger preserved at immutable CP115 state; 
 Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 integration pending dependencies; MT09 metadata reconciliation recorded. Prior detailed lineage in CP115 state.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Handoff: workflow/v2/handoff.md, checkpoint 120 (temporary compatibility view only; retirement pending).
-Checkpoint record: workflow/v2/checkpoints/CP120.md
+Handoff: workflow/v2/handoff.md, checkpoint 121 (legacy compatibility only until validated retirement).
+Checkpoint record: workflow/v2/checkpoints/CP121.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP116 handoff reconciliation superseded by owner at CP117; no acceptance or failure inferred. Owner reports stopping ongoing work and discarding local changes; actual local state unverified. CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

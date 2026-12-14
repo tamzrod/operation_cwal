@@ -1,6 +1,6 @@
-# CWAL V2 Handoff — temporary compatibility view
+# Temporary compatibility view
 Package ID: V3-P001
-Checkpoint: 120
-CURRENT: V3-P001-HANDOFF-RETIREMENT
+Checkpoint: 121
+CURRENT: V3-P001-HANDOFF-RETIREMENT-CORRECTION
 Status: IN_PROGRESS
-Attempt: 1
+Attempt: 0

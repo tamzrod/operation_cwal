@@ -17,7 +17,7 @@ Status: COMPLETE
 Task record: workflow/v2/tasks/V3-P001-R6-BOOTSTRAP-ENTRY-POINT-VALIDATION.md
 Role: bounded corrective implementer; independent readiness gate retained
 Next action: Continue autonomous acceptance-driven corrections under the existing roadmap. Bootstrap entry-point validation is now complete with comprehensive deterministic fixture tests. Remaining priorities include R7 objectives (selective context and ICC intelligence) and any other in-scope corrective work as specified in the roadmap.
-HEAD: (pending commit)
+HEAD: 64f16eb (CP88 bootstrap entry-point validation complete)
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

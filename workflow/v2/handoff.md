@@ -5,7 +5,7 @@ Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R6-BOOTSTRAP-ENTRY-POINT-VALIDATION
 Status: COMPLETE
-Baseline: (pending commit)
+Baseline: 64f16eb (CP88 bootstrap entry-point validation complete)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
 CP88 bootstrap entry-point validation complete. Implemented deterministic fixture-based validation tests for the bootstrap entry point as specified in the V3-RUNTIME-FIRST-ROADMAP.md owner requirement (post-CP79). New `runtime/v3/bootstrap_fixture_test.go` provides comprehensive mock-based test coverage using MockCommandRunner to simulate Git and file operations without actual repository dependency. Tests cover all required scenarios: clean synchronized state (READY), dirty/diverged/behind/ahead repository states (BLOCKED), no upstream configured (valid local-only work), missing/unavailable repository (BLOCKED), authority validation (all levels), budget scenarios (within budget, warning, tripped), missing/stale telemetry (UNKNOWN, non-blocking), and missing/invalid state content (BLOCKED). All fixture tests pass (14/14, 0.005s); full race-enabled suite passes (6.593s). Attempt 1/1, failures 0; parent R6 failures 6 preserved. No live sessions, model launches or self-certification; independent readiness gates retained.

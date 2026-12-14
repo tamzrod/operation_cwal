@@ -165,11 +165,11 @@ Attempt: 2
 	}
 }
 
-// TestStateOnlyContinuationWithStaleHandoff verifies that a stale handoff.md
-// cannot override state.md authority.
+// TestStateOnlyContinuationWithStaleHandoff verifies that state-only continuation
+// ignores handoff.md entirely (handoff is not part of V3 governance).
 func TestStateOnlyContinuationWithStaleHandoff(t *testing.T) {
 	tmpDir := t.TempDir()
-	workflowDir := filepath.Join(tmpDir, "workflow", "v2")
+	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
 	tasksDir := filepath.Join(workflowDir, "tasks")
 
 	if err := os.MkdirAll(tasksDir, 0755); err != nil {
@@ -177,8 +177,8 @@ func TestStateOnlyContinuationWithStaleHandoff(t *testing.T) {
 	}
 
 	// State says checkpoint 117
-	stateContent := `# CWAL V2 State
-Version: 2
+	stateContent := `# CWAL V3 State
+Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
@@ -202,8 +202,8 @@ Attempt: 1
 		t.Fatalf("failed to write task record: %v", err)
 	}
 
-	// Handoff says checkpoint 116 (stale)
-	handoffContent := `# CWAL V2 Handoff
+	// Handoff says checkpoint 116 (stale) - but should be ignored in state-only continuation
+	handoffContent := `# CWAL V3 Handoff
 Package ID: V3-P001
 Checkpoint: 116
 CURRENT: V3-P001-TEST-TASK
@@ -214,9 +214,9 @@ Attempt: 1
 		t.Fatalf("failed to write handoff.md: %v", err)
 	}
 
-	// Validation should fail because handoff is stale
+	// Validation should succeed because state-only continuation ignores handoff.md
 	err := ValidateCheckpointConsistency(workflowDir)
-	if err == nil {
-		t.Error("expected validation to fail with stale handoff, but it succeeded")
+	if err != nil {
+		t.Errorf("expected validation to succeed (handoff ignored), but got error: %v", err)
 	}
 }

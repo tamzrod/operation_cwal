@@ -31,7 +31,7 @@ type CheckpointIdentity struct {
 }
 
 // ValidateCheckpointConsistency performs a deterministic preflight check that
-// state.md, task record, and handoff.md all agree on the same checkpoint identity.
+// state.md and task record agree on the same checkpoint identity (state-only continuation).
 // Returns nil if consistent, or a precise CheckpointConsistencyError on mismatch.
 // This is a fail-closed validation: any inconsistency blocks execution.
 func ValidateCheckpointConsistency(workflowDir string) error {
@@ -73,39 +73,7 @@ func ValidateCheckpointConsistency(workflowDir string) error {
 		}
 	}
 
-	// Phase 3: Validate handoff.md if it exists (optional for state-only continuation)
-	handoffPath := filepath.Join(workflowDir, "handoff.md")
-	handoffContent, err := os.ReadFile(handoffPath)
-	if err == nil {
-		// Handoff exists, validate it matches state
-		handoffCheckpoint, err := extractHandoffCheckpoint(string(handoffContent))
-		if err != nil {
-			return fmt.Errorf("failed to extract checkpoint from handoff %s: %w", handoffPath, err)
-		}
-
-		if handoffCheckpoint != identity.CheckpointNumber {
-			return &CheckpointConsistencyError{
-				Field:    "checkpoint_number",
-				Expected: strconv.Itoa(identity.CheckpointNumber),
-				Actual:   strconv.Itoa(handoffCheckpoint),
-				File:     handoffPath,
-			}
-		}
-
-		// Phase 4: Validate CURRENT task in handoff matches state
-		handoffCurrentTask := extractHandoffCurrentTask(string(handoffContent))
-		if handoffCurrentTask != "" && handoffCurrentTask != identity.CurrentTask {
-			return &CheckpointConsistencyError{
-				Field:    "current_task",
-				Expected: identity.CurrentTask,
-				Actual:   handoffCurrentTask,
-				File:     handoffPath,
-			}
-		}
-	}
-	// If handoff.md doesn't exist, that's acceptable for state-only continuation
-
-	// All checks passed
+	// All checks passed (state-only continuation: no handoff.md validation)
 	return nil
 }
 

@@ -54,7 +54,8 @@ Status: IN_PROGRESS
 	}
 }
 
-// TestValidateCheckpointConsistency_CheckpointMismatch tests that checkpoint number mismatch is detected.
+// TestValidateCheckpointConsistency_CheckpointMismatch tests that state-only continuation
+// ignores handoff.md checkpoint (handoff is not part of V3 governance).
 func TestValidateCheckpointConsistency_CheckpointMismatch(t *testing.T) {
 	tmpDir := t.TempDir()
 	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
@@ -76,7 +77,7 @@ Status: IN_PROGRESS
 `
 	os.WriteFile(filepath.Join(tasksDir, "V3-P001-R6-CHECKPOINT-CONSISTENCY.md"), []byte(taskContent), 0644)
 	
-	// Handoff says checkpoint 83 (mismatch - CP84-RESUME-LOOP-1 style defect)
+	// Handoff says checkpoint 83 (mismatch) - but should be ignored in state-only continuation
 	handoffContent := `# CWAL V3 Handoff
 Checkpoint: 83
 CURRENT: V3-P001-R6-CHECKPOINT-CONSISTENCY
@@ -85,29 +86,10 @@ CURRENT: V3-P001-R6-CHECKPOINT-CONSISTENCY
 	
 	os.WriteFile(filepath.Join(workflowDir, "state.md"), []byte(stateContent), 0644)
 	
-	// Validate consistency - should fail with precise error
+	// Validate consistency - should succeed because state-only continuation ignores handoff.md
 	err := ValidateCheckpointConsistency(workflowDir)
-	if err == nil {
-		t.Error("ValidateCheckpointConsistency() should have failed for checkpoint mismatch")
-		return
-	}
-	
-	consistencyErr, ok := err.(*CheckpointConsistencyError)
-	if !ok {
-		t.Errorf("Expected CheckpointConsistencyError, got %T: %v", err, err)
-		return
-	}
-	
-	if consistencyErr.Field != "checkpoint_number" {
-		t.Errorf("Expected field 'checkpoint_number', got %q", consistencyErr.Field)
-	}
-	
-	if consistencyErr.Expected != "85" {
-		t.Errorf("Expected '85', got %q", consistencyErr.Expected)
-	}
-	
-	if consistencyErr.Actual != "83" {
-		t.Errorf("Expected '83', got %q", consistencyErr.Actual)
+	if err != nil {
+		t.Errorf("ValidateCheckpointConsistency() should have succeeded (handoff ignored), got error: %v", err)
 	}
 }
 
@@ -151,7 +133,8 @@ CURRENT: V3-P001-R6-MISSING-TASK
 	}
 }
 
-// TestValidateCheckpointConsistency_CurrentTaskMismatch tests that CURRENT task mismatch is detected.
+// TestValidateCheckpointConsistency_CurrentTaskMismatch tests that state-only continuation
+// ignores handoff.md CURRENT task (handoff is not part of V3 governance).
 func TestValidateCheckpointConsistency_CurrentTaskMismatch(t *testing.T) {
 	tmpDir := t.TempDir()
 	workflowDir := filepath.Join(tmpDir, "workflow", "v3")
@@ -171,7 +154,7 @@ Status: IN_PROGRESS
 `
 	os.WriteFile(filepath.Join(tasksDir, "V3-P001-R6-CHECKPOINT-CONSISTENCY.md"), []byte(taskContent), 0644)
 	
-	// Handoff references different task
+	// Handoff references different task - but should be ignored in state-only continuation
 	handoffContent := `# CWAL V3 Handoff
 Checkpoint: 85
 CURRENT: V3-P001-R6-DIFFERENT-TASK
@@ -179,20 +162,10 @@ CURRENT: V3-P001-R6-DIFFERENT-TASK
 	os.WriteFile(filepath.Join(workflowDir, "handoff.md"), []byte(handoffContent), 0644)
 	os.WriteFile(filepath.Join(workflowDir, "state.md"), []byte(stateContent), 0644)
 	
+	// Validation should succeed because state-only continuation ignores handoff.md
 	err := ValidateCheckpointConsistency(workflowDir)
-	if err == nil {
-		t.Error("ValidateCheckpointConsistency() should have failed for CURRENT task mismatch")
-		return
-	}
-	
-	consistencyErr, ok := err.(*CheckpointConsistencyError)
-	if !ok {
-		t.Errorf("Expected CheckpointConsistencyError, got %T: %v", err, err)
-		return
-	}
-	
-	if consistencyErr.Field != "current_task" {
-		t.Errorf("Expected field 'current_task', got %q", consistencyErr.Field)
+	if err != nil {
+		t.Errorf("ValidateCheckpointConsistency() should have succeeded (handoff ignored), got error: %v", err)
 	}
 }
 

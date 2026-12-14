@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 103
+Checkpoint: 104
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R7-DELTA-RECONCILIATION
-Status: IN_PROGRESS
-Baseline: 0cd9a2837ecf619113042e6a64812a59479511ad (recovery baseline; enclosing commit publishes CP103)
+Status: COMPLETE
+Baseline: (to be updated after commit)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP104 working-set delta planner complete. Implemented pure deterministic delta planner over supplied prior and desired logical working-set snapshots with explicit ADD, REMOVE, RETAIN, REPLACE, REVALIDATE, and UNRESOLVED categories. Delta planner enforces mandatory constraints (no silent removal/downgrade), handles validity state changes, produces deterministic ordering by ID, and prevents input snapshot mutation. Comprehensive test coverage: 14/14 focused tests pass, full race suite passes (runtime/v3 6.242s, cmd/cwal-runtime 7.301s), go vet clean. No physical cache or prompt mutation; logical planning only. Limitations documented: no actual ICC source validation, no prompt residency verification, no engine cache effects. Next eligible slices: integration with context attribution, budget-aware planning, incremental planning for large working sets, or validation integration. Attempt 1/1, failures 0; parent R7 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 CP103 owner-authorized recovery: CP102 implementation 6ac2536bffba66721daea8549dfeecf0116b9227 and publication 0cd9a2837ecf619113042e6a64812a59479511ad preserved. CP102 logical load/unload reported 14/14 focused tests, race suite and vet passing; independently inspected implementation, not rerun tests. State header 101 and checkpoint pointer 99 were stale; CP102 standalone checkpoint missing. CP101/CP102 are reported implementation milestones, not independent acceptance. CP102-RESUME-LOOP-1 recorded once separately from successful implementation. No runtime changes.
 

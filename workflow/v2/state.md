@@ -17,7 +17,7 @@ Status: COMPLETE
 Task record: workflow/v2/tasks/V3-P001-R7-CONTEXT-USAGE-MEASUREMENT.md
 Role: bounded implementer; independent readiness gate retained
 Next action: Continue autonomous acceptance-driven corrections under the existing roadmap. Context usage measurement infrastructure is now in place with attribution framework. Remaining priorities include further R7 objectives (selective context and ICC intelligence) and any other in-scope corrective work as specified in the roadmap.
-HEAD: 64f16eb (CP88 bootstrap entry-point validation complete)
+HEAD: 301d228 (CP89 context usage measurement infrastructure complete)
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

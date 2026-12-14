@@ -1,14 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 79
+Checkpoint: 80
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-REGISTER-SESSION-TESTS
+CURRENT: V3-P001-R6-VALIDATION-FUNCTIONS-TESTS
 Status: COMPLETE
 Baseline: ced6bda (CP79)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
-CP79 RegisterSession test coverage complete. Added comprehensive test coverage for `RegisterSession()` function in `runtime/v3/cmd/cwal-runtime/main.go` with four subtests verifying: (1) empty session ID is rejected with appropriate error, (2) valid session ID is registered in adapter's managed sessions, (3) valid session ID is set as current session in controller state, (4) multiple sessions can be registered sequentially with the last becoming current. All new tests pass (0.002s), full test suite passes (6.008s), `go vet` and `gofmt` clean. This improves cmd/cwal-runtime test coverage and provides regression protection for session registration behavior. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
+CP80 Validation functions test coverage complete. Added comprehensive test coverage for runtime validation functions in `runtime/v3/cmd/cwal-runtime/main.go` with five test functions covering: (1) validateController - valid state passes, nil state fails, package ID mismatch fails; (2) validateAdapter - function exists and executes; (3) validateWatchdog - smoke test with cycle detector verification; (4) validateBudgetEnforcer - valid integration passes, unavailable telemetry returns UNKNOWN (CP70 contract); (5) validateCheckpoint - successful creation passes. All new tests pass (0.061s), full test suite passes (6.074s), race detection enabled (1.072s for validation tests), `go vet` and `gofmt` clean. This improves regression protection for component initialization and integration verification during runtime startup. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP76 adapter command runner consistency complete. Fixed inconsistent command execution pattern in `OpenCodeAdapter` where `DiscoverService` and `ListSessions` used `exec.Command` directly instead of the injected command runner abstraction. Refactored both methods to follow the same dependency injection pattern as `ExportSession`, `runCommand`, and `runCommandContext`: check for injected command runner first, fall back to `exec.Command` for production use. Created comprehensive test suite `opencode_adapter_command_runner_test.go` with 4 test functions verifying mock runner usage and fallback behavior. All existing tests continue to pass (5.044s full suite). This improvement enables proper testing of service discovery and session listing code paths that were previously untestable due to the broken abstraction pattern. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 

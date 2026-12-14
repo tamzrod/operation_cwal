@@ -17,7 +17,7 @@ Status: COMPLETE
 Task record: workflow/v2/tasks/V3-P001-R7-SELECTIVE-LOAD-UNLOAD.md
 Role: bounded implementer; independent readiness gate retained
 Next action: Selective load/unload complete. Implemented LoadEntry/UnloadEntry operations with mandatory constraint enforcement and token budget checking. Extended WorkingSetEntry with Loaded field to track active context membership. Added comprehensive tests covering load/unload lifecycle, constraint validation, and budget integration (14/14 pass). Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining R7 work includes dependency-aware delta reconciliation, allocation/placement optimization, and harness integration. Elaborate and size one bounded slice at the next checkpoint.
-HEAD: 224fe4acad48e784939944bb46fea705b2b1d400
+HEAD: 6ac2536
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

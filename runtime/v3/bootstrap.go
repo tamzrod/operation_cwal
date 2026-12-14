@@ -73,7 +73,23 @@ func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, 
 
 	packet.Repository = repoInfo.Repository
 	packet.Branch = repoInfo.Branch
-	packet.Upstream = config.TrustedUpstream
+
+	// Resolve the actual upstream and verify the checkout identity against the
+	// configured expectation. Never report the configured string as evidence.
+	upstream, upstreamErr := resolveBootstrapUpstream()
+	if upstreamErr != nil && config.TrustedUpstream != "" {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("failed to resolve configured upstream %q: %v", config.TrustedUpstream, upstreamErr)
+		return packet, nil
+	}
+
+	if err := validateBootstrapIdentity(config, repoInfo, upstream); err != nil {
+		packet.Status = "BLOCKED"
+		packet.Reason = err.Error()
+		return packet, nil
+	}
+
+	packet.Upstream = upstream
 
 	// Phase 2: Check Git reconciliation state
 	gitStatus, err := checkBootstrapGitStatus()
@@ -497,4 +513,47 @@ func assembleBootstrapContextPayload(currentTask string) (map[string]interface{}
 	}
 
 	return payload, nil
+}
+
+// resolveBootstrapUpstream resolves the actual upstream ref for HEAD.
+// An error means no upstream could be resolved (for example, local-only work).
+func resolveBootstrapUpstream() (string, error) {
+	cmd := exec.Command("git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
+	output, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+
+	upstream := strings.TrimSpace(string(output))
+	if upstream == "" {
+		return "", fmt.Errorf("upstream ref is empty")
+	}
+
+	return upstream, nil
+}
+
+// validateBootstrapIdentity compares verified checkout identity with the
+// configured expectation. Empty configuration fields mean "not constrained".
+func validateBootstrapIdentity(config *BootstrapConfig, repo *RepositoryInfo, upstream string) error {
+	if config == nil {
+		return fmt.Errorf("bootstrap config is nil")
+	}
+	if repo == nil {
+		return fmt.Errorf("repository identity is nil")
+	}
+
+	if config.Branch != "" && repo.Branch != config.Branch {
+		return fmt.Errorf("unexpected branch %q: configured %q", repo.Branch, config.Branch)
+	}
+
+	if config.TrustedUpstream != "" {
+		if upstream == "" {
+			return fmt.Errorf("configured trusted upstream %q could not be resolved", config.TrustedUpstream)
+		}
+		if upstream != config.TrustedUpstream {
+			return fmt.Errorf("unexpected upstream %q: configured %q", upstream, config.TrustedUpstream)
+		}
+	}
+
+	return nil
 }

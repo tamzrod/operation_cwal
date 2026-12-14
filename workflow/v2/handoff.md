@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 91
+Checkpoint: 92
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R7-VERIFIED-CONTEXT-PAYLOAD
+CURRENT: V3-P001-R6-BOOTSTRAP-IDENTITY-VERIFICATION
 Status: COMPLETE
-Baseline: e4a2474 (CP90; CP91 tested against this revision)
+Baseline: 78f0f2a (CP91; CP92 tested against this revision)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP92 verified bootstrap repository identity complete. Bootstrap no longer reports the configured trusted upstream as evidence. It resolves the actual upstream ref (`git rev-parse --abbrev-ref --symbolic-full-name @{upstream}`), blocks when a configured upstream cannot be resolved, blocks on branch or upstream mismatch with a precise reason, and reports the resolved ref. Local-only work remains valid when no trusted upstream is configured. Added table-driven identity tests covering matching identity, branch mismatch, upstream mismatch, unresolved configured upstream, local-only, unconstrained and nil inputs. Focused run passes (1.012s); full race suite passes (`runtime/v3` 6.240s, `cmd/cwal-runtime` 7.208s); `go vet` clean. No Git mutation, live sessions, model launches or self-certification; readiness gates retained.
 
 CP91 verified bootstrap context payload complete. Bootstrap Phase 8 no longer emits unconditional reference paths. `assembleBootstrapContextPayload` validates that state, handoff, the CURRENT task record and the roadmap each exist as a non-empty regular file before READY; CURRENT task identifiers are constrained to prevent path traversal; observed byte sizes are reported while reference bodies are not loaded or claimed as model context. Added 5 deterministic tests covering present references with measured sizes, missing task record, empty handoff, directory reference and unsafe task IDs. Focused race run 5/5 pass (1.013s); full race suite passes (`runtime/v3` 6.267s, `cmd/cwal-runtime` 7.205s); `go vet` clean. No live sessions, model launches or self-certification; readiness gates retained.
 

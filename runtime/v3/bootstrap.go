@@ -55,9 +55,29 @@ type BootstrapConfig struct {
 	SessionID       string
 }
 
+// bootstrapCommandRunner executes one command and returns stdout. Injecting it
+// lets deterministic fixtures exercise the production bootstrap path without
+// invoking Git or reading the host checkout.
+type bootstrapCommandRunner interface {
+	Run(name string, args ...string) ([]byte, error)
+}
+
+// execBootstrapCommandRunner is the production runner.
+type execBootstrapCommandRunner struct{}
+
+func (execBootstrapCommandRunner) Run(name string, args ...string) ([]byte, error) {
+	return exec.Command(name, args...).Output()
+}
+
 // Bootstrap performs deterministic bootstrap integration and assembles execution packet.
 // This function resolves authorized execution state without intermediate LLM reasoning.
 func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, error) {
+	return bootstrapWithRunner(ctx, config, execBootstrapCommandRunner{})
+}
+
+// bootstrapWithRunner is the production bootstrap path with its command source
+// injected for deterministic fixtures.
+func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bootstrapCommandRunner) (*BootstrapPacket, error) {
 	// Phase 0: Validate configuration before any Git or filesystem work. This
 	// keeps a nil or incoherent config from panicking or silently distorting
 	// the budget gate.
@@ -74,7 +94,7 @@ func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, 
 	}
 
 	// Phase 1: Resolve repository identity and Git state
-	repoInfo, err := resolveRepositoryIdentity()
+	repoInfo, err := resolveRepositoryIdentity(runner)
 	if err != nil {
 		packet.Status = "BLOCKED"
 		packet.Reason = fmt.Sprintf("failed to resolve repository identity: %v", err)
@@ -86,7 +106,7 @@ func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, 
 
 	// Resolve the actual upstream and verify the checkout identity against the
 	// configured expectation. Never report the configured string as evidence.
-	upstream, upstreamErr := resolveBootstrapUpstream()
+	upstream, upstreamErr := resolveBootstrapUpstream(runner)
 	if upstreamErr != nil && config.TrustedUpstream != "" {
 		packet.Status = "BLOCKED"
 		packet.Reason = fmt.Sprintf("failed to resolve configured upstream %q: %v", config.TrustedUpstream, upstreamErr)
@@ -102,7 +122,7 @@ func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, 
 	packet.Upstream = upstream
 
 	// Phase 2: Check Git reconciliation state against the verified upstream.
-	gitStatus, err := checkBootstrapGitStatus(upstream)
+	gitStatus, err := checkBootstrapGitStatus(runner, upstream)
 	if err != nil {
 		packet.Status = "BLOCKED"
 		packet.Reason = fmt.Sprintf("failed to check git status: %v", err)
@@ -122,7 +142,7 @@ func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, 
 	}
 
 	// Phase 3: Load and validate state.md
-	stateContent, err := readStateFile()
+	stateContent, err := readStateFile(runner)
 	if err != nil {
 		packet.Status = "BLOCKED"
 		packet.Reason = fmt.Sprintf("failed to read state file: %v", err)
@@ -275,33 +295,31 @@ type GitBootstrapStatus struct {
 }
 
 // resolveRepositoryIdentity determines repository and branch from Git.
-func resolveRepositoryIdentity() (*RepositoryInfo, error) {
+func resolveRepositoryIdentity(runner bootstrapCommandRunner) (*RepositoryInfo, error) {
 	// Get remote URL
-	cmd := exec.Command("git", "config", "--get", "remote.origin.url")
-	output, err := cmd.Output()
+	output, err := runner.Run("git", "config", "--get", "remote.origin.url")
 	if err != nil {
 		return nil, fmt.Errorf("failed to get remote origin: %w", err)
 	}
-	
+
 	repoURL := strings.TrimSpace(string(output))
-	
+
 	// Extract repository name from URL (e.g., github.com/tamzrod/operation_cwal.git -> tamzrod/operation_cwal)
 	parts := strings.Split(repoURL, "/")
 	if len(parts) < 2 {
 		return nil, fmt.Errorf("unexpected remote URL format: %s", repoURL)
 	}
-	
+
 	repoName := parts[len(parts)-2] + "/" + strings.TrimSuffix(parts[len(parts)-1], ".git")
-	
+
 	// Get current branch
-	cmd = exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD")
-	output, err = cmd.Output()
+	output, err = runner.Run("git", "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
 		return nil, fmt.Errorf("failed to get current branch: %w", err)
 	}
-	
+
 	branch := strings.TrimSpace(string(output))
-	
+
 	return &RepositoryInfo{
 		Repository: repoName,
 		Branch:     branch,
@@ -313,12 +331,11 @@ func resolveRepositoryIdentity() (*RepositoryInfo, error) {
 // value means local-only work and skips reconciliation. A failed or malformed
 // comparison is an error, not evidence of a synchronized branch, so an
 // unavailable repository cannot be reported as READY.
-func checkBootstrapGitStatus(upstream string) (*GitBootstrapStatus, error) {
+func checkBootstrapGitStatus(runner bootstrapCommandRunner, upstream string) (*GitBootstrapStatus, error) {
 	status := &GitBootstrapStatus{}
 
 	// Check for dirty working tree
-	cmd := exec.Command("git", "status", "--short")
-	output, err := cmd.Output()
+	output, err := runner.Run("git", "status", "--short")
 	if err != nil {
 		return nil, fmt.Errorf("failed to check git status: %w", err)
 	}
@@ -335,8 +352,7 @@ func checkBootstrapGitStatus(upstream string) (*GitBootstrapStatus, error) {
 	}
 
 	// Check reconciliation against the resolved upstream ref.
-	cmd = exec.Command("git", "rev-list", "--left-right", "--count", upstream+"...HEAD")
-	output, err = cmd.Output()
+	output, err = runner.Run("git", "rev-list", "--left-right", "--count", upstream+"...HEAD")
 	if err != nil {
 		return nil, fmt.Errorf("failed to compare with upstream %q: %w", upstream, err)
 	}
@@ -357,9 +373,8 @@ func checkBootstrapGitStatus(upstream string) (*GitBootstrapStatus, error) {
 }
 
 // readStateFile reads the state.md file content.
-func readStateFile() (string, error) {
-	cmd := exec.Command("cat", "workflow/v2/state.md")
-	output, err := cmd.Output()
+func readStateFile(runner bootstrapCommandRunner) (string, error) {
+	output, err := runner.Run("cat", "workflow/v2/state.md")
 	if err != nil {
 		return "", fmt.Errorf("failed to read state file: %w", err)
 	}
@@ -573,9 +588,8 @@ func assembleBootstrapContextPayload(currentTask string) (map[string]interface{}
 
 // resolveBootstrapUpstream resolves the actual upstream ref for HEAD.
 // An error means no upstream could be resolved (for example, local-only work).
-func resolveBootstrapUpstream() (string, error) {
-	cmd := exec.Command("git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
-	output, err := cmd.Output()
+func resolveBootstrapUpstream(runner bootstrapCommandRunner) (string, error) {
+	output, err := runner.Run("git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	if err != nil {
 		return "", err
 	}

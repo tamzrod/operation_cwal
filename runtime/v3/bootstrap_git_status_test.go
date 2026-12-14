@@ -44,7 +44,7 @@ func TestCheckBootstrapGitStatus(t *testing.T) {
 		dir := initBootstrapGitFixture(t)
 		t.Chdir(dir)
 
-		status, err := checkBootstrapGitStatus("")
+		status, err := checkBootstrapGitStatus(execBootstrapCommandRunner{}, "")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -57,7 +57,7 @@ func TestCheckBootstrapGitStatus(t *testing.T) {
 		dir := initBootstrapGitFixture(t)
 		t.Chdir(dir)
 
-		status, err := checkBootstrapGitStatus("base")
+		status, err := checkBootstrapGitStatus(execBootstrapCommandRunner{}, "base")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -71,7 +71,7 @@ func TestCheckBootstrapGitStatus(t *testing.T) {
 		runBootstrapGit(t, dir, "commit", "--allow-empty", "-q", "-m", "ahead")
 		t.Chdir(dir)
 
-		status, err := checkBootstrapGitStatus("base")
+		status, err := checkBootstrapGitStatus(execBootstrapCommandRunner{}, "base")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -90,7 +90,7 @@ func TestCheckBootstrapGitStatus(t *testing.T) {
 		runBootstrapGit(t, dir, "checkout", "-q", "-")
 		t.Chdir(dir)
 
-		status, err := checkBootstrapGitStatus("base")
+		status, err := checkBootstrapGitStatus(execBootstrapCommandRunner{}, "base")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -109,7 +109,7 @@ func TestCheckBootstrapGitStatus(t *testing.T) {
 		}
 		t.Chdir(dir)
 
-		status, err := checkBootstrapGitStatus("base")
+		status, err := checkBootstrapGitStatus(execBootstrapCommandRunner{}, "base")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -125,7 +125,7 @@ func TestCheckBootstrapGitStatus(t *testing.T) {
 		dir := initBootstrapGitFixture(t)
 		t.Chdir(dir)
 
-		status, err := checkBootstrapGitStatus("does-not-exist")
+		status, err := checkBootstrapGitStatus(execBootstrapCommandRunner{}, "does-not-exist")
 		if err == nil {
 			t.Fatalf("expected error, got status %+v", status)
 		}

@@ -46,7 +46,7 @@ func TestWorkingSetAddEntry(t *testing.T) {
 		ID:          "entry-1",
 		Type:        EntryTypeICCNode,
 		Fingerprint: ComputeFingerprint("icc content"),
-		SourcePath:  "workflow/v2/icc/node.md",
+		SourcePath:  "workflow/v3/icc/node.md",
 		Valid:       ValidityValid,
 		Order:       1,
 		Mandatory:   true,

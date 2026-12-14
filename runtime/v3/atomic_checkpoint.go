@@ -154,7 +154,7 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 	}
 	defer ac.controller.ReleaseWriter("checkpoint-publisher")
 
-	// Create the commit with coherent state/task/handoff
+	// Create the commit with coherent state/task data
 	commitMessage := ac.createCommitMessage(checkpointData)
 
 	// Stage all relevant files

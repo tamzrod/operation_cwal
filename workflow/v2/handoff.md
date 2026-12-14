@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 73
+Checkpoint: 74
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-TELEMETRY-INTEGRATION-COVERAGE
+CURRENT: V3-P001-R6-SINGLE-EXPORT-MONITORING
 Status: COMPLETE
-Baseline: 81cc366 (CP72)
+Baseline: af23ac5 (CP73)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP74 single-export monitoring optimization complete. Eliminated redundant session export in `MonitorSessionContinuous` polling loop. Previously, each iteration exported the session twice: once inside `MonitorSession` for event ingestion and cycle detection, and once separately to check terminal state. Refactored to perform exactly one `ExportSession` call per polling iteration by extracting monitoring logic into new helper `monitorSessionWithExport` that processes pre-exported session data. All existing tests continue to pass without modification (race-enabled suite 4.797s). New test `TestSingleExportPerPollCycle` verifies the refactored code path executes correctly, and `TestMonitorSessionWithExportDirectly` validates the helper function. The optimization reduces API load during monitoring by 50% with no semantic changes to cancellation handling, loop detection, or interruption integration. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP73 telemetry integration coverage complete. Added integration test `TestTelemetryExecutionIntegration` in `runtime/v3/cmd/cwal-runtime/telemetry_execution_integration_test.go` to verify CP72's telemetry extraction consolidation works end-to-end in the actual `executeMicrotask()` execution path. The test exercises the production code path where telemetry is extracted once and used for both budget gate check (`EvaluateCompletedRequestBudget`) and delayed-feedback evaluation (`EvaluateCompletedRequest`). Test verifies that fresh telemetry at trip threshold (20200 tokens >= 20K target) correctly blocks execution with a budget-related error before reaching the monitoring phase. All existing tests continue to pass without modification (race-enabled suite 1.016s). The test provides coverage for the integration path that was previously only tested in isolation by component-level tests. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 

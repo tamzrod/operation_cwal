@@ -298,6 +298,7 @@ func (w *Watchdog) MonitorSession(ctx context.Context, sessionID string) error {
 
 // MonitorSessionContinuous performs bounded continuous monitoring of a session.
 // It polls at the configured interval until cancellation, terminal state, or error.
+// Each polling iteration performs exactly one ExportSession call for efficiency.
 func (w *Watchdog) MonitorSessionContinuous(ctx context.Context, sessionID string) error {
 	// Check if monitoring has been cancelled via context
 	select {
@@ -314,20 +315,19 @@ func (w *Watchdog) MonitorSessionContinuous(ctx context.Context, sessionID strin
 		default:
 		}
 
-		// Perform single monitoring check with context propagation
-		err := w.MonitorSession(ctx, sessionID)
+		// Single export per polling iteration for efficiency
+		export, err := w.adapter.ExportSession(ctx, sessionID)
 		if err != nil {
-			// Check if this is a terminal condition (loop detected, no progress, etc.)
-			// Terminal conditions should stop monitoring and return the error
+			return fmt.Errorf("failed to export session %s: %w", sessionID, err)
+		}
+
+		// Perform monitoring checks using the same export instance
+		if err := w.monitorSessionWithExport(export); err != nil {
+			// Terminal conditions (loop detected, no progress, etc.) stop monitoring
 			return err
 		}
 
-		// Check if session has reached terminal state
-		export, exportErr := w.adapter.ExportSession(ctx, sessionID)
-		if exportErr != nil {
-			return fmt.Errorf("failed to check session state: %w", exportErr)
-		}
-
+		// Check if session has reached terminal state using the same export
 		// Terminal states per the verified OpenCode v2.2.5 schema:
 		// succeeded, failed or interrupted. Any other value (including absent)
 		// means the session has not reached a terminal transition.
@@ -348,6 +348,68 @@ func (w *Watchdog) MonitorSessionContinuous(ctx context.Context, sessionID strin
 			// Continue to next iteration
 		}
 	}
+}
+
+// monitorSessionWithExport performs monitoring checks using a pre-exported session.
+// This avoids redundant exports in the continuous monitoring loop.
+func (w *Watchdog) monitorSessionWithExport(export *SessionExport) error {
+	// Extract completed tool events and feed new events into cycle detector
+	newEvents := w.ingestEvents(export.Messages)
+
+	// Record progress only on observable activity. Absence of a detected cycle
+	// is not progress; resetting unconditionally here made the no-progress
+	// threshold unreachable in continuous monitoring. The first observation
+	// establishes a baseline and is not itself treated as continued progress.
+	fingerprint := sessionActivityFingerprint(export)
+	if newEvents > 0 {
+		w.noProgressDet.RecordProgress()
+	}
+	if w.lastActivityFingerprint != "" && fingerprint != w.lastActivityFingerprint {
+		w.noProgressDet.RecordProgress()
+	}
+	w.lastActivityFingerprint = fingerprint
+
+	// Check for no-progress condition
+	if w.noProgressDet.CheckNoProgress() {
+		return &LoopDetectionError{
+			SessionID: "", // Will be set by caller if needed
+			Detection: "no_progress",
+			Details:   fmt.Sprintf("no progress for %v (stall count: %d)", w.noProgressDet.threshold, w.noProgressDet.GetStallCount()),
+		}
+	}
+
+	// Check for exact cycle repetition
+	exactCycle, _ := w.cycleDetector.DetectExactCycle()
+	if exactCycle {
+		return &LoopDetectionError{
+			SessionID: "", // Will be set by caller if needed
+			Detection: "exact_cycle",
+			Details:   "exact command cycle detected",
+		}
+	}
+
+	// Check for 10-command cycle
+	tenCycle, _ := w.cycleDetector.DetectTenCommandCycle()
+	if tenCycle {
+		return &LoopDetectionError{
+			SessionID: "", // Will be set by caller if needed
+			Detection: "ten_command_cycle",
+			Details:   "10-command cycle detected",
+		}
+	}
+
+	// Check for normalized repetition
+	normalizedRepetition, _ := w.cycleDetector.DetectNormalizedRepetition()
+	if normalizedRepetition {
+		return &LoopDetectionError{
+			SessionID: "", // Will be set by caller if needed
+			Detection: "normalized_repetition",
+			Details:   "normalized read-only repetition detected",
+		}
+	}
+
+	// If we get here, no issues detected
+	return nil
 }
 
 // MonitorSessionContinuousTracked performs bounded continuous monitoring and

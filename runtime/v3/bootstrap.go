@@ -405,7 +405,7 @@ func checkBootstrapGitStatus(runner bootstrapCommandRunner, upstream string) (*G
 
 // readStateFile reads the state.md file content.
 func readStateFile(runner bootstrapCommandRunner) (string, error) {
-	output, err := runner.Run("cat", "workflow/v2/state.md")
+	output, err := runner.Run("cat", "workflow/v3/state.md")
 	if err != nil {
 		return "", fmt.Errorf("failed to read state file: %w", err)
 	}
@@ -605,9 +605,8 @@ func assembleBootstrapContextPayload(currentTask string) (map[string]interface{}
 	}
 
 	references := []bootstrapContextReference{
-		{Key: "state_file", Path: filepath.Join("workflow", "v2", "state.md"), Required: true},
-		{Key: "handoff_file", Path: filepath.Join("workflow", "v2", "handoff.md"), Required: false},
-		{Key: "task_record", Path: filepath.Join("workflow", "v2", "tasks", currentTask+".md"), Required: true},
+		{Key: "state_file", Path: filepath.Join("workflow", "v3", "state.md"), Required: true},
+		{Key: "task_record", Path: filepath.Join("workflow", "v3", "tasks", currentTask+".md"), Required: true},
 		{Key: "roadmap", Path: filepath.Join("planning", "V3-RUNTIME-FIRST-ROADMAP.md"), Required: true},
 	}
 

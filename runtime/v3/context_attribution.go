@@ -42,6 +42,7 @@ var projectToolNames = map[string]bool{
 
 // Operational file path patterns (workflow, state, handoff, planning)
 var operationalPathPatterns = []string{
+	"workflow/v3/",
 	"workflow/v2/",
 	"workflow/v1/",
 	"planning/",

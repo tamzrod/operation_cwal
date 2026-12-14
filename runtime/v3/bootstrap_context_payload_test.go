@@ -14,9 +14,8 @@ func writeContextFixture(t *testing.T, root string, task string) {
 	t.Helper()
 
 	files := map[string]string{
-		filepath.Join("workflow", "v2", "state.md"):              "# state\n",
-		filepath.Join("workflow", "v2", "handoff.md"):            "# handoff\n",
-		filepath.Join("workflow", "v2", "tasks", task+".md"):     "# task\n",
+		filepath.Join("workflow", "v3", "state.md"):              "# state\n",
+		filepath.Join("workflow", "v3", "tasks", task+".md"):     "# task\n",
 		filepath.Join("planning", "V3-RUNTIME-FIRST-ROADMAP.md"): "# roadmap\n",
 	}
 
@@ -42,9 +41,8 @@ func TestAssembleBootstrapContextPayload_AllPresent(t *testing.T) {
 	}
 
 	wantPaths := map[string]string{
-		"state_file":   "workflow/v2/state.md",
-		"handoff_file": "workflow/v2/handoff.md",
-		"task_record":  "workflow/v2/tasks/" + testContextTask + ".md",
+		"state_file":   "workflow/v3/state.md",
+		"task_record":  "workflow/v3/tasks/" + testContextTask + ".md",
 		"roadmap":      "planning/V3-RUNTIME-FIRST-ROADMAP.md",
 	}
 	for key, want := range wantPaths {
@@ -61,8 +59,8 @@ func TestAssembleBootstrapContextPayload_WithoutHandoff(t *testing.T) {
 	
 	// Create all required files except handoff.md
 	files := map[string]string{
-		filepath.Join("workflow", "v2", "state.md"):              "# state\n",
-		filepath.Join("workflow", "v2", "tasks", testContextTask+".md"): "# task\n",
+		filepath.Join("workflow", "v3", "state.md"):              "# state\n",
+		filepath.Join("workflow", "v3", "tasks", testContextTask+".md"): "# task\n",
 		filepath.Join("planning", "V3-RUNTIME-FIRST-ROADMAP.md"): "# roadmap\n",
 	}
 
@@ -85,8 +83,8 @@ func TestAssembleBootstrapContextPayload_WithoutHandoff(t *testing.T) {
 
 	// Verify required files are present
 	requiredPaths := map[string]string{
-		"state_file":  "workflow/v2/state.md",
-		"task_record": "workflow/v2/tasks/" + testContextTask + ".md",
+		"state_file":  "workflow/v3/state.md",
+		"task_record": "workflow/v3/tasks/" + testContextTask + ".md",
 		"roadmap":     "planning/V3-RUNTIME-FIRST-ROADMAP.md",
 	}
 	for key, want := range requiredPaths {
@@ -106,7 +104,7 @@ func TestAssembleBootstrapContextPayload_MissingReference(t *testing.T) {
 	writeContextFixture(t, root, testContextTask)
 	t.Chdir(root)
 
-	if err := os.Remove(filepath.Join("workflow", "v2", "tasks", testContextTask+".md")); err != nil {
+	if err := os.Remove(filepath.Join("workflow", "v3", "tasks", testContextTask+".md")); err != nil {
 		t.Fatalf("remove task record: %v", err)
 	}
 
@@ -124,15 +122,15 @@ func TestAssembleBootstrapContextPayload_EmptyReference(t *testing.T) {
 	writeContextFixture(t, root, testContextTask)
 	t.Chdir(root)
 
-	if err := os.WriteFile(filepath.Join("workflow", "v2", "handoff.md"), nil, 0o644); err != nil {
-		t.Fatalf("truncate handoff: %v", err)
+	if err := os.WriteFile(filepath.Join("workflow", "v3", "state.md"), nil, 0o644); err != nil {
+		t.Fatalf("truncate state: %v", err)
 	}
 
 	_, err := assembleBootstrapContextPayload(testContextTask)
 	if err == nil {
-		t.Fatal("expected error for empty handoff")
+		t.Fatal("expected error for empty state")
 	}
-	if !strings.Contains(err.Error(), "context reference handoff_file is empty") {
+	if !strings.Contains(err.Error(), "context reference state_file is empty") {
 		t.Errorf("unexpected error: %v", err)
 	}
 }
@@ -142,7 +140,7 @@ func TestAssembleBootstrapContextPayload_DirectoryReference(t *testing.T) {
 	writeContextFixture(t, root, testContextTask)
 	t.Chdir(root)
 
-	statePath := filepath.Join("workflow", "v2", "state.md")
+	statePath := filepath.Join("workflow", "v3", "state.md")
 	if err := os.Remove(statePath); err != nil {
 		t.Fatalf("remove state file: %v", err)
 	}

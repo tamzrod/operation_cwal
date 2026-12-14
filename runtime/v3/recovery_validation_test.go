@@ -77,11 +77,11 @@ func TestRecoveryValidator_AuthorityCheck(t *testing.T) {
 	validator := NewRecoveryValidator(store, nil)
 	
 	// Create a mock state file
-	stateDir := filepath.Join(tempDir, "workflow/v2")
+	stateDir := filepath.Join(tempDir, "workflow/v3")
 	os.MkdirAll(stateDir, 0755)
 	
-	stateContent := `# CWAL V2 State
-Version: 2
+	stateContent := `# CWAL V3 State
+Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 
@@ -204,9 +204,9 @@ func TestRecoveryValidator_FullValidation(t *testing.T) {
 	validator := NewRecoveryValidator(store, nil)
 	
 	// Create state file
-	stateDir := filepath.Join(tempDir, "workflow/v2")
+	stateDir := filepath.Join(tempDir, "workflow/v3")
 	os.MkdirAll(stateDir, 0755)
-	stateContent := `# CWAL V2 State
+	stateContent := `# CWAL V3 State
 Package ID: V3-P001
 
 ## CURRENT

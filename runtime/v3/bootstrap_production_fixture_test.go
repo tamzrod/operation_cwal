@@ -81,7 +81,7 @@ func newReadyBootstrapFixture(t *testing.T) (*fixtureBootstrapRunner, string) {
 	runner.set("origin/v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	runner.set("", "git", "status", "--short")
 	runner.set("0\t0\n", "git", "rev-list", "--left-right", "--count", "origin/v3-preparation...HEAD")
-	runner.set(fixtureBootstrapState("V3-P001", "ARMED_AUTONOMOUS", fixtureBootstrapTask), "cat", "workflow/v2/state.md")
+	runner.set(fixtureBootstrapState("V3-P001", "ARMED_AUTONOMOUS", fixtureBootstrapTask), "cat", "workflow/v3/state.md")
 
 	return runner, root
 }
@@ -179,42 +179,42 @@ func TestBootstrapFixtureProductionBlocked(t *testing.T) {
 		{
 			name: "missing state file",
 			mutate: func(r *fixtureBootstrapRunner) {
-				r.setErr(fmt.Errorf("no such file"), "cat", "workflow/v2/state.md")
+				r.setErr(fmt.Errorf("no such file"), "cat", "workflow/v3/state.md")
 			},
 			wantReason: "failed to read state file",
 		},
 		{
 			name: "package mismatch",
 			mutate: func(r *fixtureBootstrapRunner) {
-				r.set(fixtureBootstrapState("V3-OTHER", "ARMED_AUTONOMOUS", fixtureBootstrapTask), "cat", "workflow/v2/state.md")
+				r.set(fixtureBootstrapState("V3-OTHER", "ARMED_AUTONOMOUS", fixtureBootstrapTask), "cat", "workflow/v3/state.md")
 			},
 			wantReason: "unexpected state package ID",
 		},
 		{
 			name: "missing current task",
 			mutate: func(r *fixtureBootstrapRunner) {
-				r.set("# CWAL V2 State\nPackage ID: V3-P001\nExecution: ARMED_AUTONOMOUS\n", "cat", "workflow/v2/state.md")
+				r.set("# CWAL V3 State\nPackage ID: V3-P001\nExecution: ARMED_AUTONOMOUS\n", "cat", "workflow/v3/state.md")
 			},
 			wantReason: "no CURRENT task found",
 		},
 		{
 			name: "unknown authority",
 			mutate: func(r *fixtureBootstrapRunner) {
-				r.set(fixtureBootstrapState("V3-P001", "INVALID", fixtureBootstrapTask), "cat", "workflow/v2/state.md")
+				r.set(fixtureBootstrapState("V3-P001", "INVALID", fixtureBootstrapTask), "cat", "workflow/v3/state.md")
 			},
 			wantReason: "authority unknown or invalid",
 		},
 		{
 			name: "insufficient authority",
 			mutate: func(r *fixtureBootstrapRunner) {
-				r.set(fixtureBootstrapState("V3-P001", "READ_ONLY", fixtureBootstrapTask), "cat", "workflow/v2/state.md")
+				r.set(fixtureBootstrapState("V3-P001", "READ_ONLY", fixtureBootstrapTask), "cat", "workflow/v3/state.md")
 			},
 			wantReason: "insufficient authority",
 		},
 		{
 			name: "missing context reference",
 			mutate: func(r *fixtureBootstrapRunner) {
-				r.set(fixtureBootstrapState("V3-P001", "ARMED_AUTONOMOUS", "V3-P001-MISSING-TASK"), "cat", "workflow/v2/state.md")
+				r.set(fixtureBootstrapState("V3-P001", "ARMED_AUTONOMOUS", "V3-P001-MISSING-TASK"), "cat", "workflow/v3/state.md")
 			},
 			wantReason: "missing required context reference",
 		},

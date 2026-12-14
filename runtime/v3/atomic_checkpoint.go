@@ -332,9 +332,8 @@ func (ac *AtomicCheckpoint) createCommitMessage(data *CheckpointData) string {
 func (ac *AtomicCheckpoint) stageCheckpointFiles() error {
 	// Stage the relevant workflow files
 	filesToStage := []string{
-		"workflow/v2/state.md",
-		"workflow/v2/handoff.md",
-		"workflow/v2/tasks/",
+		"workflow/v3/state.md",
+		"workflow/v3/tasks/",
 	}
 
 	for _, file := range filesToStage {

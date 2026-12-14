@@ -125,7 +125,7 @@ func (rv *RecoveryValidator) verifyAuthority(
 ) (bool, error) {
 	
 	// Load current state to verify package and task identity
-	statePath := workingDir + "/workflow/v2/state.md"
+	statePath := workingDir + "/workflow/v3/state.md"
 	stateData, err := readFileIfExists(statePath)
 	if err != nil {
 		return false, fmt.Errorf("failed to read state file: %w", err)

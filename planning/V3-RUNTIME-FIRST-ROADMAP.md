@@ -4,6 +4,21 @@ ACTIVE — CP27, 2026-12-12. Owner explicitly authorized this roadmap and armed 
 ## Architecture
 Standalone Go controller with deterministic state machine, independent watchdog, Git/checkpoint management and harness adapters. No LLM in controller/watchdog; only one executing model session in managed scope. No replacement harness or ICC engine. AI handles task reasoning, implementation and selective ICC navigation; runtime handles mechanical authority, lifecycle, limits and publication. Machine-readable control is authoritative only after explicit migration/validation; until then existing V2 records are authority and generated views cannot compete with them.
 
+## Owner requirement clarification — 2026-12-14 (post-CP77)
+
+**The 20,000-token target is the project-specific working-context budget, on top of Operation CWAL operational context, not a combined prompt ceiling.** The corresponding project warning remains 16,000 tokens. The operational context has a separate, bounded allocation whose size must be measured and specified, not assumed to be zero or unlimited. This clarification applies to future product implementation and does not retroactively change frozen research criteria, prior measurements, or acceptance results.
+
+Maintain distinct accounting for:
+- Operational context: reusable CWAL principles, authority, execution methodology, ICC navigation and operating procedures.
+- Project context: project-specific task, architecture, source, documents, relationships, tool results and evidence needed for the current work.
+- Other prompt overhead (including harness/tool schemas and framing where not assigned above), and generation reserve. Classify each token once; no double counting or hiding project information in the operational allocation.
+
+Combined physical context must fit verified model/engine limits including generation reserve. Logical core residency and physical prefix-cache reuse are separate properties. Reuse unchanged operational context when supported; project working information should be dynamically loadable and releasable through ICC. Never infer project occupancy by subtracting an assumed constant from aggregate usage; require attributable accounting, explicit UNKNOWN for unavailable breakdowns, and evidence of actual prompt assembly. Cumulative or cache totals are not a substitute.
+
+**Working-plan injection:** At the next safe checkpoint, incorporate a bounded context-budget accounting/design-and-regression slice into the authorized R4 corrective work under the current R6 package. Audit current gates and telemetry against this requirement; define attribution, separate operational bound and combined physical limit, and demonstrate project warning/trip behavior with different operational sizes, missing attribution, and physical-capacity exhaustion. Stage implementation in independently testable microtasks; R7 integrates dynamic allocation, stable core and cache reuse where supported. Prioritize closure of acceptance-critical defects over optional refactoring. This is not an instruction to interrupt an in-progress microtask or start a separate worker.
+
+**Transition safety:** Existing runtime thresholds and guards remain in force until replacement accounting is implemented and independently validated. Existing aggregate completed-request telemetry is not verified project-only occupancy. Do not raise/disable current safety limits, certify a project-only budget from aggregate counters, or authorize live trials by this clarification. Maintain CP59 autonomous authority, current phase ordering, independent readiness gates, single writer, bounded attempts and frozen baseline protocols. Historical 20K references in existing state/task records retain their original execution meaning until a coherent migration checkpoint explicitly reconciles them.
+
 ## Ordered phases
 | Phase | Work | Acceptance |
 |---|---|---|
@@ -11,10 +26,10 @@ Standalone Go controller with deterministic state machine, independent watchdog,
 | R1 | Deterministic state/authority controller in Go | Table-driven state transitions; CP26 blocked before model launch; fail closed on unknown/inconsistent authority; no automatic escalation |
 | R2 | OpenCode v2.2.5 adapter | Actual active/interrupt API verified; discover event, status, create and prompt interfaces before using; distinguish service/process/session/engine; verify quiescence |
 | R3 | Independent non-LLM watchdog | Replay exact and 10-command cycles, normalized read-only evidence repetition, bounded no-progress detection; real interruption and idle feedback; negative controls for productive repeated work |
-| R4 | Context limits and fresh-session recovery | Verified session-attributed prompt occupancy; 20K target, warning 16K; unknown telemetry explicit, no cumulative-token substitution; safe checkpoint/reset, single writer, bounded retries |
+| R4 | Context limits and fresh-session recovery | Verified session-attributed project occupancy; 20K project target, warning 16K; separately bounded operational allocation and combined physical capacity/reserve; unknown telemetry explicit, no cumulative-token substitution; safe checkpoint/reset, single writer, bounded retries; transition and frozen criteria per owner clarification |
 | R5 | Atomic checkpoint and publication | Coherent state/task/handoff in one commit; verify exact remote SHA; dedup progress, preserve dirty artifacts, no force; crash/replay tests |
 | R6 | Resume controlled methodology training | Independently review and correct CP25 evaluator and CP26 fixture; enforce isolation and terminal boundary; resume original frozen baseline protocol, matched trials |
-| R7 | Selective context and ICC intelligence | Preserve existing delta-only ICC; zoom, typed relations, targeted retrieval and selective unloading/reconstruction; measured correctness and cost |
+| R7 | Selective context and ICC intelligence | Preserve existing delta-only ICC; zoom, typed relations, targeted retrieval and selective unloading/reconstruction; persistent operational core and dynamic project allocation; measured correctness, cost and reuse |
 | R8 | Recursive learning and cross-harness validation | Frozen independent evaluation, unseen tasks, adapter portability, retain/reject evidence, no readiness claims from mock tests |
 
 R0 is CURRENT at CP27. Promote one bounded slice at a time. Inspect existing Python supervisor before implementing equivalent capabilities; reuse evidence and contracts, not unverified claims. Go controller code proposed under runtime/v3/ with tests; keep V2 behavior intact until explicit integration verification. Separate design and runtime enforcement claims.

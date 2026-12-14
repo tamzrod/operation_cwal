@@ -129,6 +129,15 @@ func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, 
 		return packet, nil
 	}
 
+	// Verify the state belongs to the configured package before trusting its
+	// CURRENT task or authority. A mismatched or missing package ID would
+	// otherwise let bootstrap assemble a packet from another package's state.
+	if err := validateBootstrapPackageID(config, stateContent); err != nil {
+		packet.Status = "BLOCKED"
+		packet.Reason = err.Error()
+		return packet, nil
+	}
+
 	currentTask := extractBootstrapCurrentTask(stateContent)
 	if currentTask == "" {
 		packet.Status = "BLOCKED"
@@ -355,6 +364,34 @@ func readStateFile() (string, error) {
 		return "", fmt.Errorf("failed to read state file: %w", err)
 	}
 	return string(output), nil
+}
+
+// extractBootstrapPackageID extracts the package identifier from state content.
+func extractBootstrapPackageID(content string) string {
+	for _, line := range strings.Split(content, "\n") {
+		if strings.HasPrefix(line, "Package ID:") {
+			parts := strings.SplitN(line, ":", 2)
+			if len(parts) == 2 {
+				return strings.TrimSpace(parts[1])
+			}
+		}
+	}
+
+	return ""
+}
+
+// validateBootstrapPackageID ensures state content belongs to the configured
+// package. A missing state package ID is unresolved evidence and fails closed.
+func validateBootstrapPackageID(config *BootstrapConfig, stateContent string) error {
+	statePackageID := extractBootstrapPackageID(stateContent)
+	if statePackageID == "" {
+		return fmt.Errorf("no Package ID found in state")
+	}
+	if statePackageID != config.PackageID {
+		return fmt.Errorf("unexpected state package ID %q: configured %q", statePackageID, config.PackageID)
+	}
+
+	return nil
 }
 
 // extractBootstrapCurrentTask extracts CURRENT task ID from state content.

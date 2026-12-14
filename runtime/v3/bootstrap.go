@@ -53,6 +53,8 @@ type BootstrapConfig struct {
 	TargetTokens    int
 	WarningTokens   int
 	SessionID       string
+	WriterID        string // Unique writer identity for attempt registration
+	AttemptID       string // Unique attempt identity for this execution
 }
 
 // bootstrapCommandRunner executes one command and returns stdout. Injecting it
@@ -184,6 +186,40 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 		packet.Status = "BLOCKED"
 		packet.Reason = fmt.Sprintf("insufficient authority for execution: %s (requires ARMED_AUTONOMOUS)", authorityStr)
 		return packet, nil
+	}
+
+	// Phase 4.5: Register attempt provenance before any task mutation.
+	// This durably records the unique attempt identity and enables recovery
+	// of interrupted work by distinguishing attributable unfinished work.
+	if config.AttemptID != "" && config.WriterID != "" {
+		provenanceStore := NewProvenanceStore(".cwal")
+		
+		// Get baseline SHA for provenance record
+		baselineSHA := ""
+		if shaOutput, err := runner.Run("git", "rev-parse", "HEAD"); err == nil {
+			baselineSHA = strings.TrimSpace(string(shaOutput))
+		}
+		
+		_, err := provenanceStore.RecordAttemptStart(
+			config.AttemptID,
+			currentTask,
+			config.PackageID,
+			checkpointNum,
+			repoInfo.Repository,
+			repoInfo.Branch,
+			baselineSHA,
+			[]string{"runtime/v3/", "workflow/v3/"}, // Authorized scope
+			authorityStr,
+			config.WriterID,
+			config.SessionID,
+			"", // ModelID not available at bootstrap time
+		)
+		
+		if err != nil {
+			packet.Status = "BLOCKED"
+			packet.Reason = fmt.Sprintf("failed to register attempt provenance: %v", err)
+			return packet, nil
+		}
 	}
 
 	// Phase 5: Check context budget constraints (completed-request telemetry)

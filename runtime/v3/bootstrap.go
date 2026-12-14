@@ -248,38 +248,29 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 // where -1 indicates UNKNOWN when attribution is not possible.
 //
 // Attribution methodology:
-// - Completed-request telemetry provides total prompt occupancy but not category breakdown
-// - Without message-level content analysis or explicit instrumentation, we cannot reliably
-//   separate operational from project tokens
-// - Conservative approach: report UNKNOWN for both categories when attribution is unavailable
-// - Future enhancement: implement content-based attribution using tool patterns, file paths,
-//   or explicit context markers
+// - Analyze session message patterns to classify tool usage as operational or project
+// - Operational: CWAL principles, authority, methodology, ICC navigation (state reads, workflow docs)
+// - Project: task-specific source, documents, tool results (source edits, tests, builds)
+// - Apply confidence thresholds; report UNKNOWN when attribution is ambiguous
+// - Conservative approach: fail closed on insufficient confidence to avoid false precision
 func extractContextAttribution(ctx context.Context, config *BootstrapConfig) (operationalUsage int, projectUsage int) {
 	// Create controller and adapter for telemetry extraction
 	controller := NewController(config.PackageID)
 	adapter := NewOpenCodeAdapter(controller)
 	
-	// Extract completed-request telemetry
-	telemetry, err := adapter.GetCompletedRequestTelemetry(ctx, config.SessionID)
-	if err != nil || telemetry == nil {
-		// Telemetry unavailable - report UNKNOWN for both categories
+	// Attempt session-based attribution using tool usage patterns
+	attribution, err := AnalyzeSessionForAttribution(ctx, adapter, config.SessionID)
+	if err != nil || attribution == nil {
+		// Attribution failed - report UNKNOWN for both categories
 		return -1, -1
 	}
 	
-	// Current limitation: completed-request telemetry provides total occupancy only.
-	// Without message-level content analysis or explicit context markers, we cannot
-	// reliably attribute tokens to operational vs project categories.
-	//
-	// Conservative approach: report UNKNOWN for both categories rather than guessing.
-	// This preserves fail-closed behavior and avoids false precision.
-	//
-	// Future enhancement paths:
-	// 1. Analyze tool usage patterns (ICC navigation = operational, source edits = project)
-	// 2. Track explicit context markers in prompt assembly
-	// 3. Use message content classification to separate categories
-	// 4. Implement incremental attribution as context is loaded/unloaded
+	// Only use attributed values when confidence is sufficient
+	if attribution.Confidence < MinimumConfidence {
+		return -1, -1
+	}
 	
-	return -1, -1
+	return attribution.OperationalTokens, attribution.ProjectTokens
 }
 
 // RepositoryInfo holds repository identity information.

@@ -1,14 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 99
+Checkpoint: 100
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-BOOTSTRAP-INTEGRATION-VALIDATION
+CURRENT: V3-P001-R7-CONTEXT-ATTRIBUTION-HEURISTICS
 Status: COMPLETE
-Baseline: (pending CP99 completion commit)
+Baseline: (pending CP100 completion commit)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
-CP99 bootstrap integration validation complete. The `--bootstrap` CLI entry point required end-to-end production-path validation before it could replace the existing V2 entry path per roadmap owner requirement. Added 3 integration tests using fixture repositories with configured Git remotes: TestBootstrapIntegrationReady (verifies CLI wiring, JSON packet structure, bounded elapsed time < 5s), TestBootstrapIntegrationBlocked (verifies BLOCKED scenarios emit precise reasons), TestBootstrapIntegrationNoModelAnalysis (verifies no adapter/watchdog initialization and completion < 2s). Two tests deferred: tool call counting (requires command runner injection) and V2 comparison (requires live sessions or deterministic simulation). Fixture bootstrap completes in 6.4ms with BLOCKED status due to unfetchable remote (expected in test environment). Full race suite passes (`runtime/v3` 6.713s, `cmd/cwal-runtime` 7.288s); `go vet` clean. No threshold or READY-policy change, capacity certification, Git mutation, live sessions, model launches or self-certification; readiness gates retained.
+CP100 context attribution heuristics complete. Implemented basic context attribution to distinguish operational from project context tokens using available telemetry and message patterns. Created `runtime/v3/context_attribution.go` with `AnalyzeSessionForAttribution` that examines session messages and classifies tool usage as operational (state reads, workflow docs, ICC navigation) or project (source edits, tests, builds). Applies confidence thresholds (minimum 0.6) and reports UNKNOWN when attribution is ambiguous. Updated bootstrap to report attributed tokens when confidence is sufficient. Added comprehensive deterministic tests covering clear operational, clear project, ambiguous and missing scenarios. Focused race tests 10/10 pass (0.008s); full race suite passes (`runtime/v3` 8.700s, `cmd/cwal-runtime` 7.299s); `go vet` clean. No live sessions, model launches or self-certification; readiness gates retained.
 
 CP97 bootstrap remote identity parsing complete. The previous slash-splitting parser attached the host to the owner for scp-like SSH remotes (`git@github.com:tamzrod/operation_cwal.git` became `git@github.com:tamzrod/operation_cwal`) and mishandled credentialed or bare remotes. Added `parseBootstrapRepositoryName` for scheme URLs, scp-like SSH, credentials, trailing slashes, `.git` suffixes, and plain paths, with precise errors for empty or path-less remotes. Added 11 table-driven cases. Focused run passes (0.156s); full race suite passes (`runtime/v3` 6.452s, `cmd/cwal-runtime` 7.187s); `go vet` clean. No READY-policy change, Git mutation, live sessions, model launches or self-certification; readiness gates retained.
 

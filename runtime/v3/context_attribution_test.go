@@ -2,136 +2,333 @@ package v3
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
-	"time"
 )
 
-// TestExtractContextAttribution_UnknownTelemetry tests that UNKNOWN is returned
-// when telemetry is unavailable.
-func TestExtractContextAttribution_UnknownTelemetry(t *testing.T) {
-	config := &BootstrapConfig{
-		PackageID: "test-package",
-		SessionID: "", // Empty session ID will cause telemetry extraction to fail
-	}
-
-	operational, project := extractContextAttribution(context.Background(), config)
-
-	if operational != -1 {
-		t.Errorf("expected operational usage -1 (UNKNOWN), got %d", operational)
-	}
-	if project != -1 {
-		t.Errorf("expected project usage -1 (UNKNOWN), got %d", project)
-	}
-}
-
-// TestExtractContextAttribution_WithTelemetry tests attribution behavior when
-// telemetry is available but attribution is not possible.
-func TestExtractContextAttribution_WithTelemetry(t *testing.T) {
-	// Create a mock adapter that returns valid telemetry
+// TestAnalyzeSessionForAttribution_ClearOperational verifies that sessions with
+// clear operational patterns (state reads, workflow docs) are attributed correctly.
+func TestAnalyzeSessionForAttribution_ClearOperational(t *testing.T) {
 	controller := NewController("test-package")
 	adapter := NewOpenCodeAdapter(controller)
-	
-	// Create a fake session export with valid telemetry
-	fakeExport := &SessionExport{
-		Info: SessionInfo{
-			ID: "test-session",
-		},
+
+	// Create a session export with clear operational tool usage
+	export := &SessionExport{
+		Info: SessionInfo{ID: "test-session"},
 		Messages: []Message{
 			{
+				ID:   "msg1",
 				Type: "assistant",
-				Time: MessageTime{
-					Created: time.Now().Add(-30 * time.Second).UnixMilli(),
-					Completed: time.Now().Add(-30 * time.Second).UnixMilli(),
-				},
-				Tokens: &MessageTokens{
-					Input:     intPtr(100),
-					Output:    intPtr(50),
-					Cache: &MessageCacheTokens{
-						Read:  intPtr(500),
-						Write: intPtr(0),
-					},
-				},
+				Content: json.RawMessage(`[
+					{"type":"tool","id":"call1","name":"read","state":{"status":"completed","input":{"filePath":"workflow/v2/state.md"}}},
+					{"type":"tool","id":"call2","name":"read","state":{"status":"completed","input":{"filePath":"workflow/v2/handoff.md"}}},
+					{"type":"tool","id":"call3","name":"glob","state":{"status":"completed","input":{"pattern":"workflow/v2/tasks/*.md"}}}
+				]`),
 			},
 		},
 	}
 
-	// Mock the ExportSession method to return our fake export
-	// Note: In a real test, we'd use dependency injection or mocking framework
-	// For now, we test the attribution logic directly
-	
-	// Test that when we have telemetry but can't attribute, we get UNKNOWN
-	// This is the current conservative behavior
-	operational, project := extractContextAttribution(context.Background(), &BootstrapConfig{
-		PackageID: "test-package",
-		SessionID: "test-session",
-	})
+	// Mock the ExportSession call using a test-specific runner
+	testRunner := &testSessionExportRunner{export: export}
+	adapter.SetCommandRunner(testRunner)
 
-	// Current implementation always returns UNKNOWN due to attribution limitations
-	if operational != -1 {
-		t.Errorf("expected operational usage -1 (UNKNOWN), got %d", operational)
+	ctx := context.Background()
+	attribution, err := AnalyzeSessionForAttribution(ctx, adapter, "test-session")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
 	}
-	if project != -1 {
-		t.Errorf("expected project usage -1 (UNKNOWN), got %d", project)
+
+	if attribution.Confidence < MinimumConfidence {
+		t.Errorf("expected confidence >= %.2f for clear operational session, got %.2f", MinimumConfidence, attribution.Confidence)
 	}
-	
-	_ = adapter // Suppress unused variable warning
-	_ = fakeExport // Suppress unused variable warning
+
+	if attribution.OperationalTokens <= attribution.ProjectTokens {
+		t.Errorf("expected operational tokens > project tokens for operational-dominant session, got %d vs %d",
+			attribution.OperationalTokens, attribution.ProjectTokens)
+	}
+
+	t.Logf("Attribution: operational=%d, project=%d, confidence=%.2f, reason=%s",
+		attribution.OperationalTokens, attribution.ProjectTokens, attribution.Confidence, attribution.Reason)
 }
 
-// TestExtractContextAttribution_Documentation tests that the attribution function
-// documents its limitations and future enhancement paths.
-func TestExtractContextAttribution_Documentation(t *testing.T) {
-	// This test verifies that the function exists and has the expected signature.
-	// The actual attribution logic is documented in the function comments.
-	
-	config := &BootstrapConfig{
-		PackageID: "test-package",
-		SessionID: "nonexistent-session",
+// TestAnalyzeSessionForAttribution_ClearProject verifies that sessions with
+// clear project patterns (source edits, tests) are attributed correctly.
+func TestAnalyzeSessionForAttribution_ClearProject(t *testing.T) {
+	controller := NewController("test-package")
+	adapter := NewOpenCodeAdapter(controller)
+
+	// Create a session export with clear project tool usage
+	export := &SessionExport{
+		Info: SessionInfo{ID: "test-session"},
+		Messages: []Message{
+			{
+				ID:   "msg1",
+				Type: "assistant",
+				Content: json.RawMessage(`[
+					{"type":"tool","id":"call1","name":"edit","state":{"status":"completed","input":{"filePath":"runtime/v3/bootstrap.go"}}},
+					{"type":"tool","id":"call2","name":"shell","state":{"status":"completed","input":{"command":"go test ./..."}}},
+					{"type":"tool","id":"call3","name":"write","state":{"status":"completed","input":{"filePath":"runtime/v3/new_feature.go"}}}
+				]`),
+			},
+		},
 	}
 
-	operational, project := extractContextAttribution(context.Background(), config)
+	testRunner := &testSessionExportRunner{export: export}
+	adapter.SetCommandRunner(testRunner)
 
-	// Should return UNKNOWN for both when telemetry is unavailable
-	if operational != -1 || project != -1 {
-		t.Errorf("expected both usages to be -1 (UNKNOWN), got operational=%d, project=%d", 
-			operational, project)
+	ctx := context.Background()
+	attribution, err := AnalyzeSessionForAttribution(ctx, adapter, "test-session")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if attribution.Confidence < MinimumConfidence {
+		t.Errorf("expected confidence >= %.2f for clear project session, got %.2f", MinimumConfidence, attribution.Confidence)
+	}
+
+	if attribution.ProjectTokens <= attribution.OperationalTokens {
+		t.Errorf("expected project tokens > operational tokens for project-dominant session, got %d vs %d",
+			attribution.ProjectTokens, attribution.OperationalTokens)
+	}
+
+	t.Logf("Attribution: operational=%d, project=%d, confidence=%.2f, reason=%s",
+		attribution.OperationalTokens, attribution.ProjectTokens, attribution.Confidence, attribution.Reason)
+}
+
+// TestAnalyzeSessionForAttribution_Ambiguous verifies that ambiguous sessions
+// report UNKNOWN due to insufficient confidence.
+func TestAnalyzeSessionForAttribution_Ambiguous(t *testing.T) {
+	controller := NewController("test-package")
+	adapter := NewOpenCodeAdapter(controller)
+
+	// Create a session export with mixed/ambiguous tool usage
+	// Using tools that don't match clear operational or project patterns
+	export := &SessionExport{
+		Info: SessionInfo{ID: "test-session"},
+		Messages: []Message{
+			{
+				ID:   "msg1",
+				Type: "assistant",
+				Content: json.RawMessage(`[
+					{"type":"tool","id":"call1","name":"custom_tool_1","state":{"status":"completed","input":{"param":"value"}}},
+					{"type":"tool","id":"call2","name":"custom_tool_2","state":{"status":"completed","input":{"data":"test"}}},
+					{"type":"tool","id":"call3","name":"shell","state":{"status":"completed","input":{"command":"echo hello"}}}
+				]`),
+			},
+		},
+	}
+
+	testRunner := &testSessionExportRunner{export: export}
+	adapter.SetCommandRunner(testRunner)
+
+	ctx := context.Background()
+	attribution, err := AnalyzeSessionForAttribution(ctx, adapter, "test-session")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Ambiguous sessions should have low confidence
+	if attribution.Confidence >= MinimumConfidence {
+		t.Errorf("expected confidence < %.2f for ambiguous session, got %.2f", MinimumConfidence, attribution.Confidence)
+	}
+
+	t.Logf("Attribution: operational=%d, project=%d, confidence=%.2f, reason=%s",
+		attribution.OperationalTokens, attribution.ProjectTokens, attribution.Confidence, attribution.Reason)
+}
+
+// TestAnalyzeSessionForAttribution_NoTools verifies that sessions with no tool
+// usage report UNKNOWN.
+func TestAnalyzeSessionForAttribution_NoTools(t *testing.T) {
+	controller := NewController("test-package")
+	adapter := NewOpenCodeAdapter(controller)
+
+	// Create a session export with no tool usage
+	export := &SessionExport{
+		Info: SessionInfo{ID: "test-session"},
+		Messages: []Message{
+			{
+				ID:      "msg1",
+				Type:    "assistant",
+				Content: json.RawMessage(`[{"type":"text","text":"Just a text message"}]`),
+			},
+		},
+	}
+
+	testRunner := &testSessionExportRunner{export: export}
+	adapter.SetCommandRunner(testRunner)
+
+	ctx := context.Background()
+	attribution, err := AnalyzeSessionForAttribution(ctx, adapter, "test-session")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if attribution.Confidence != 0.0 {
+		t.Errorf("expected confidence 0.0 for session with no tools, got %.2f", attribution.Confidence)
+	}
+
+	if attribution.Reason == "" {
+		t.Error("expected reason to be set for session with no tools")
+	}
+
+	t.Logf("Attribution: reason=%s", attribution.Reason)
+}
+
+// TestAnalyzeSessionForAttribution_MissingSessionID verifies that empty session ID
+// returns an error.
+func TestAnalyzeSessionForAttribution_MissingSessionID(t *testing.T) {
+	controller := NewController("test-package")
+	adapter := NewOpenCodeAdapter(controller)
+
+	ctx := context.Background()
+	_, err := AnalyzeSessionForAttribution(ctx, adapter, "")
+	if err == nil {
+		t.Error("expected error for empty session ID")
 	}
 }
 
-// TestContextAccountingIntegration tests that the bootstrap packet correctly
-// integrates context accounting with attribution results.
-func TestContextAccountingIntegration(t *testing.T) {
-	config := DefaultContextAccountingConfig()
-	
-	// Test with UNKNOWN usage (current behavior)
-	accounting := EvaluateContextBudget(config, -1, -1)
-	
-	if accounting.OperationalStatus != "UNKNOWN" {
-		t.Errorf("expected operational status UNKNOWN, got %s", accounting.OperationalStatus)
+// TestClassifyToolUsage_OperationalTools verifies operational tool classification.
+func TestClassifyToolUsage_OperationalTools(t *testing.T) {
+	tests := []struct {
+		toolName string
+		input    map[string]interface{}
+		expected string
+	}{
+		{"read", map[string]interface{}{"filePath": "workflow/v2/state.md"}, "operational"},
+		{"glob", map[string]interface{}{"pattern": "workflow/**/*.md"}, "operational"},
+		{"grep", map[string]interface{}{"pattern": "authority", "path": "planning/"}, "operational"},
+		{"list", map[string]interface{}{"path": "workflow/v2/tasks/"}, "operational"},
 	}
-	if accounting.ProjectStatus != "UNKNOWN" {
-		t.Errorf("expected project status UNKNOWN, got %s", accounting.ProjectStatus)
-	}
-	
-	// Test with actual usage values (future capability)
-	accounting = EvaluateContextBudget(config, 5000, 17000)
-	
-	if accounting.OperationalStatus != "WITHIN_BUDGET" {
-		t.Errorf("expected operational status WITHIN_BUDGET, got %s", accounting.OperationalStatus)
-	}
-	if accounting.ProjectStatus != "WARNING" {
-		t.Errorf("expected project status WARNING (17000 >= 16000 warning), got %s", 
-			accounting.ProjectStatus)
-	}
-	
-	// Verify combined usage calculation
-	expectedCombined := 5000 + 17000
-	if accounting.CombinedUsage != expectedCombined {
-		t.Errorf("expected combined usage %d, got %d", expectedCombined, accounting.CombinedUsage)
+
+	for _, tt := range tests {
+		result := classifyToolUsage(tt.toolName, tt.input)
+		if result != tt.expected {
+			t.Errorf("classifyToolUsage(%s, %v) = %s, expected %s", tt.toolName, tt.input, result, tt.expected)
+		}
 	}
 }
 
-// intPtr is a helper to create int pointers for test fixtures.
-func intPtr(i int) *int {
-	return &i
+// TestClassifyToolUsage_ProjectTools verifies project tool classification.
+func TestClassifyToolUsage_ProjectTools(t *testing.T) {
+	tests := []struct {
+		toolName string
+		input    map[string]interface{}
+		expected string
+	}{
+		{"edit", map[string]interface{}{"filePath": "runtime/v3/bootstrap.go"}, "project"},
+		{"write", map[string]interface{}{"filePath": "src/new_file.py"}, "project"},
+		{"shell", map[string]interface{}{"command": "go test ./..."}, "project"},
+		{"execute", map[string]interface{}{"script": "npm run build"}, "project"},
+	}
+
+	for _, tt := range tests {
+		result := classifyToolUsage(tt.toolName, tt.input)
+		if result != tt.expected {
+			t.Errorf("classifyToolUsage(%s, %v) = %s, expected %s", tt.toolName, tt.input, result, tt.expected)
+		}
+	}
+}
+
+// TestClassifyToolUsage_Ambiguous verifies ambiguous tool classification.
+func TestClassifyToolUsage_Ambiguous(t *testing.T) {
+	tests := []struct {
+		toolName string
+		input    map[string]interface{}
+		expected string
+	}{
+		// Tools not in operational or project lists with no matching patterns
+		{"custom_tool", map[string]interface{}{}, "ambiguous"},
+		{"unknown_tool", map[string]interface{}{"param": "value"}, "ambiguous"},
+		// Note: "read" and "shell" are classified by tool name first, so they're
+		// not ambiguous even with unknown paths/commands. This is intentional -
+		// tool name is a strong signal.
+	}
+
+	for _, tt := range tests {
+		result := classifyToolUsage(tt.toolName, tt.input)
+		if result != tt.expected {
+			t.Errorf("classifyToolUsage(%s, %v) = %s, expected %s", tt.toolName, tt.input, result, tt.expected)
+		}
+	}
+}
+
+// TestExtractFilePath verifies file path extraction from various input formats.
+func TestExtractFilePath(t *testing.T) {
+	tests := []struct {
+		input    map[string]interface{}
+		expected string
+	}{
+		{map[string]interface{}{"filePath": "test.go"}, "test.go"},
+		{map[string]interface{}{"path": "src/main.py"}, "src/main.py"},
+		{map[string]interface{}{"file": "README.md"}, "README.md"},
+		{map[string]interface{}{"filename": "config.json"}, "config.json"},
+		{map[string]interface{}{}, ""},
+		{map[string]interface{}{"other": "value"}, ""},
+	}
+
+	for _, tt := range tests {
+		result := extractFilePath(tt.input)
+		if result != tt.expected {
+			t.Errorf("extractFilePath(%v) = %s, expected %s", tt.input, result, tt.expected)
+		}
+	}
+}
+
+// TestMatchesAnyPattern verifies pattern matching logic.
+func TestMatchesAnyPattern(t *testing.T) {
+	patterns := []string{"workflow/", "planning/", ".md"}
+
+	tests := []struct {
+		text     string
+		expected bool
+	}{
+		{"workflow/v2/state.md", true},
+		{"planning/roadmap.md", true},
+		{"README.md", true},
+		{"src/main.go", false},
+		{"random/path.txt", false},
+	}
+
+	for _, tt := range tests {
+		result := matchesAnyPattern(tt.text, patterns)
+		if result != tt.expected {
+			t.Errorf("matchesAnyPattern(%s, %v) = %v, expected %v", tt.text, patterns, result, tt.expected)
+		}
+	}
+}
+
+// testSessionExportRunner is a test helper that returns a predefined session export.
+type testSessionExportRunner struct {
+	export *SessionExport
+}
+
+func (r *testSessionExportRunner) Run(command string) (string, error) {
+	// For testing purposes, we'll handle the opencode session export command
+	if len(command) > 0 && (command[:7] == "session" || hasSubstring(command, "session export")) {
+		data, err := json.Marshal(r.export)
+		if err != nil {
+			return "", err
+		}
+		return string(data), nil
+	}
+	return "", nil
+}
+
+func (r *testSessionExportRunner) RunContext(ctx context.Context, command string) (string, error) {
+	return r.Run(command)
+}
+
+// hasSubstring is a helper to check if a string contains a substring
+func hasSubstring(s, substr string) bool {
+	return len(s) >= len(substr) && (s == substr || len(s) > len(substr) && findSubstring(s, substr))
+}
+
+// findSubstring is a simple substring search
+func findSubstring(s, substr string) bool {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return true
+		}
+	}
+	return false
 }

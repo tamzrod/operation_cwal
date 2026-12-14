@@ -12,12 +12,12 @@ Research baseline: 589a05ae34b7721c90e912f6d7d2a8518b3da8a0
 Authority: CP59 owner clarification: autonomous execution covers the approved runtime-first roadmap, not just one prewritten microtask. Supersedes CP57/CP58 slice-only and missing-review-text stopping restrictions. Under PLAN/EXECUTE, the implementer is authorized to analyze remaining in-scope defects, progressively elaborate, size, promote and execute successive independently testable microtasks, run deterministic tests, publish coherent non-force checkpoints on v3-preparation, and continue without routine owner review. Missing full Codex MT02–MT07 text does not prohibit independently deriving bounded corrective tasks from current source and roadmap; do not claim such tasks reproduce unseen review. Preserve independent role/readiness gates, frozen criteria, no live trials/child launches/live controls/unrelated sessions/permission escalation/main/PR/merge/force. Existing 20K target, 16K warning, single writer, supervised bounds, owner-managed fresh context and maximum split depth remain. Stop only genuine blocker, authority/independent gate, resource limit or completion; checkpoint and resume fresh when needed. Prior authority preserved at CP58 and earlier commits.
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
-Task: V3-P001-R6-BOOTSTRAP-INTEGRATION-VALIDATION
+Task: V3-P001-R7-CONTEXT-ATTRIBUTION-HEURISTICS
 Status: COMPLETE
-Task record: workflow/v2/tasks/V3-P001-R6-BOOTSTRAP-INTEGRATION-VALIDATION.md
+Task record: workflow/v2/tasks/V3-P001-R7-CONTEXT-ATTRIBUTION-HEURISTICS.md
 Role: bounded implementer; independent readiness gate retained
-Next action: Bootstrap integration validation complete. The `--bootstrap` flag is wired and validated for production use. Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining work includes R7 selective load/unload with measured correctness/cost and independent integration validation gate before replacing V2 entry path. Elaborate and size one bounded slice at the next checkpoint.
-HEAD: (pending CP99 completion commit)
+Next action: Context attribution heuristics complete. Bootstrap now reports attributed operational vs project tokens when confidence is sufficient (>= 0.6), UNKNOWN otherwise. Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining R7 work includes selective load/unload, working-set contract definition, and dependency-aware delta reconciliation. Elaborate and size one bounded slice at the next checkpoint.
+HEAD: (pending CP100 completion commit)
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

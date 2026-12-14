@@ -216,7 +216,7 @@ func TestBootstrapFixtureProductionBlocked(t *testing.T) {
 			mutate: func(r *fixtureBootstrapRunner) {
 				r.set(fixtureBootstrapState("V3-P001", "ARMED_AUTONOMOUS", "V3-P001-MISSING-TASK"), "cat", "workflow/v2/state.md")
 			},
-			wantReason: "missing context reference",
+			wantReason: "missing required context reference",
 		},
 	}
 

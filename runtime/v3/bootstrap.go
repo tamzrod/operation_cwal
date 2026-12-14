@@ -589,8 +589,9 @@ var bootstrapTaskIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
 // bootstrapContextReference identifies one bounded context reference.
 type bootstrapContextReference struct {
-	Key  string
-	Path string
+	Key      string
+	Path     string
+	Required bool
 }
 
 // assembleBootstrapContextPayload validates the bounded context references
@@ -604,10 +605,10 @@ func assembleBootstrapContextPayload(currentTask string) (map[string]interface{}
 	}
 
 	references := []bootstrapContextReference{
-		{Key: "state_file", Path: filepath.Join("workflow", "v2", "state.md")},
-		{Key: "handoff_file", Path: filepath.Join("workflow", "v2", "handoff.md")},
-		{Key: "task_record", Path: filepath.Join("workflow", "v2", "tasks", currentTask+".md")},
-		{Key: "roadmap", Path: filepath.Join("planning", "V3-RUNTIME-FIRST-ROADMAP.md")},
+		{Key: "state_file", Path: filepath.Join("workflow", "v2", "state.md"), Required: true},
+		{Key: "handoff_file", Path: filepath.Join("workflow", "v2", "handoff.md"), Required: false},
+		{Key: "task_record", Path: filepath.Join("workflow", "v2", "tasks", currentTask+".md"), Required: true},
+		{Key: "roadmap", Path: filepath.Join("planning", "V3-RUNTIME-FIRST-ROADMAP.md"), Required: true},
 	}
 
 	payload := make(map[string]interface{}, len(references)*2)
@@ -615,7 +616,11 @@ func assembleBootstrapContextPayload(currentTask string) (map[string]interface{}
 		info, err := os.Stat(ref.Path)
 		if err != nil {
 			if os.IsNotExist(err) {
-				return nil, fmt.Errorf("missing context reference %s: %s", ref.Key, ref.Path)
+				if ref.Required {
+					return nil, fmt.Errorf("missing required context reference %s: %s", ref.Key, ref.Path)
+				}
+				// Optional reference missing - skip it
+				continue
 			}
 			return nil, fmt.Errorf("cannot verify context reference %s: %w", ref.Key, err)
 		}

@@ -5,7 +5,7 @@ Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R7-QUERY-ENGINE-INTEGRATION (COMPLETE)
 Status: TASK_COMPLETE
-Baseline: 4302554
+Baseline: 52a6189
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
 CP113 R7 query-engine integration complete. Implemented QueryEngineIntegration bridge between runtime and corrected Python query engine (query_corrected.py from CP111). Added WorkingSetIntegration for working-set management with query engine, DeltaComputationIntegration for delta computation with query engine data, PlacementIntegration for placement evaluation using query engine context, and BootstrapIntegration for bootstrap context assembly. Established fallback behavior: corrected engine failure triggers retry with original engine (query.py). Added strategyForTaskType mapping from TaskType to PlacementStrategy. Fixed handleFallback to return nil when error is nil (no fallback needed). Added comprehensive integration tests covering all components and edge cases. All focused tests pass; full race suite passes (runtime/v3 8.035s, cmd/cwal-runtime 7.298s); go vet clean. Attempt 1/1, failures 0; parent R6 failures preserved. No live sessions, model launches or self-certification; independent readiness gates retained.

@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 81
+Checkpoint: 82
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-BOOTSTRAP-INTEGRATION
+CURRENT: V3-P001-R6-EXECUTION-FLOW-TESTS
 Status: COMPLETE
-Baseline: e5748ed (CP80)
+Baseline: 754d6d2 (CP81)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP82 Execution flow test coverage complete. Improved test coverage for the command-line interface execution flow in `runtime/v3/cmd/cwal-runtime/main.go` from 40.3% to 48.6%. Created comprehensive test suite `execution_flow_test.go` with 6 test functions covering: (1) checkGitStatus - Git status checking executes properly; (2) fetchUpstream - upstream fetching executes and handles network failures gracefully; (3) loadCurrentTask - task loading from state.md executes and handles missing files gracefully; (4) checkAuthority - authority validation phase executes and handles missing state files gracefully; (5) verify - verification phase executes with mocked components and handles invalid state transitions properly; (6) checkpointAndPublish - checkpoint publication phase executes with mocked components and handles missing tasks gracefully. All tests pass deterministically without external dependencies, race detection enabled (7.101s), existing tests continue to pass. Coverage improved from 40.3% to 48.6%, representing meaningful progress toward better test coverage of the execution flow. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 
 CP81 Bootstrap integration complete. Implemented single-call deterministic bootstrap integration as specified in the V3-RUNTIME-FIRST-ROADMAP.md owner requirement (post-CP79). Created `runtime/v3/bootstrap.go` with `Bootstrap()` function that resolves authorized execution state and assembles a compact execution packet without intermediate LLM reasoning for mechanical initialization. The implementation reuses existing R1-R7 capabilities: R1 state/authority controller validation, R4 context budget enforcement (completed-request telemetry), and R5 Git reconciliation. Bootstrap packet structure includes READY/BLOCKED status with precise blocker reasons, repository identity, branch, upstream, checkpoint number, current authorized objective, authority level, bounded context payload references, separately accounted operational/project budgets, physical capacity constraints, and freshness timestamp. Created comprehensive test suite `bootstrap_test.go` with 10 test functions covering: clean synchronized state validation, packet structure verification, authority parsing, CURRENT task extraction, authority extraction, checkpoint extraction, budget info structure validation, capacity info structure validation, context payload assembly, and performance benchmarking. All tests pass (0.018s), full race-enabled test suite passes (6.851s + 7.090s). The bootstrap correctly detects dirty working tree state and returns BLOCKED with precise reason. This improves deterministic entry-point behavior and prepares for future integration validation before replacing the existing V2 entry path. Attempt 1/1, failures 0. Parent R6 failures 5 preserved.
 

@@ -1,12 +1,14 @@
 # CWAL V2 Handoff
 Package ID: V3-P001
-Checkpoint: 102
+Checkpoint: 103
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R7-SELECTIVE-LOAD-UNLOAD
-Status: COMPLETE
-Baseline: 6ac2536
+CURRENT: V3-P001-R7-DELTA-RECONCILIATION
+Status: IN_PROGRESS
+Baseline: 0cd9a2837ecf619113042e6a64812a59479511ad (recovery baseline; enclosing commit publishes CP103)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
+
+CP103 owner-authorized recovery: CP102 implementation 6ac2536bffba66721daea8549dfeecf0116b9227 and publication 0cd9a2837ecf619113042e6a64812a59479511ad preserved. CP102 logical load/unload reported 14/14 focused tests, race suite and vet passing; independently inspected implementation, not rerun tests. State header 101 and checkpoint pointer 99 were stale; CP102 standalone checkpoint missing. CP101/CP102 are reported implementation milestones, not independent acceptance. CP102-RESUME-LOOP-1 recorded once separately from successful implementation. No runtime changes.
 
 CP102 selective load/unload complete. Implemented LoadEntry/UnloadEntry operations with mandatory constraint enforcement and token budget checking. Extended WorkingSetEntry with Loaded field to track active context membership. Added GetLoadedEntries, IsEntryLoaded, and CheckLoadBudget methods. Added comprehensive tests covering load/unload lifecycle, constraint validation, budget integration, and timestamp tracking (14/14 pass). Full race suite passes (`runtime/v3` 6.370s); `go vet` clean. No live sessions, model launches or self-certification; readiness gates retained.
 
@@ -35,7 +37,8 @@ CP90 unknown-attribution capacity accounting complete. Fixed the accounting path
 CP89 context usage measurement infrastructure complete. Implemented `extractContextAttribution()` function in bootstrap.go to extract completed-request telemetry and attempt attribution to operational vs project context categories. Added comprehensive test suite (4/4 tests passing) verifying attribution behavior with unknown telemetry, valid telemetry, documentation, and integration with context accounting evaluation. Current implementation conservatively reports UNKNOWN when attribution is ambiguous, preserving fail-closed behavior. Framework supports future enhancement paths: tool usage pattern analysis, explicit context markers, message content classification, and incremental attribution. Full race-enabled suite passes (6.286s). Attempt 1/1, failures 0; parent R7 failures 0. No live sessions, model launches or self-certification; independent readiness gates retained.
 
 ## Next exact action
-CP102 selective load/unload complete. Implemented LoadEntry/UnloadEntry operations with mandatory constraint enforcement and token budget checking. Extended WorkingSetEntry with Loaded field to track active context membership. Added comprehensive tests covering load/unload lifecycle, constraint validation, and budget integration (14/14 pass). Continue autonomous acceptance-driven corrections under the existing roadmap. Remaining R7 work includes dependency-aware delta reconciliation, allocation/placement optimization, and harness integration. Elaborate and size one bounded slice at the next checkpoint. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
+Implement a bounded pure working-set delta planner (add/remove/retain/replace/revalidate) over supplied snapshots. Read working_set.go and this task once; implement and test the actual planner. Do not re-run CP102 verification before changing inputs. After publication autonomously elaborate and promote the next eligible slice under PLAN.md; preserve CP59 authority and independent gates.
+Use coverage outside checkout. No recursive workflow glob, historical audit or repeated unchanged-input tests. Read versions/v2/PLAN.md only when elaborating next slice. Stop only on existing permitted conditions; no routine owner review.
 
 ## Earlier reported evidence (historical, not next actions)
 

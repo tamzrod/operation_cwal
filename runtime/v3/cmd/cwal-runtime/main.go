@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -26,6 +28,7 @@ type RuntimeConfig struct {
 	MaxRetries      int
 	DryRun          bool
 	Verbose         bool
+	Bootstrap       bool   // Run one deterministic bootstrap call and print the packet
 	SessionID       string // Session ID to register for managed execution
 }
 
@@ -49,6 +52,17 @@ func main() {
 		log.SetFlags(0)
 	}
 
+	// Bootstrap is one deterministic entry-to-packet call. It does not
+	// initialize the adapter, watchdog, or checkpoint system, and it performs
+	// no model-driven mechanical analysis. The existing execution path below
+	// remains unchanged when the flag is absent.
+	if config.Bootstrap {
+		if err := runBootstrapMode(config, os.Stdout); err != nil {
+			log.Fatalf("Bootstrap failed: %v", err)
+		}
+		return
+	}
+
 	runtime, err := NewRuntime(config)
 	if err != nil {
 		log.Fatalf("Failed to initialize runtime: %v", err)
@@ -69,6 +83,7 @@ func parseFlags() *RuntimeConfig {
 	flag.IntVar(&config.WarningTokens, "warning-tokens", 16000, "Context budget warning threshold")
 	flag.IntVar(&config.MaxRetries, "max-retries", 3, "Maximum retry attempts")
 	flag.BoolVar(&config.DryRun, "dry-run", false, "Dry run mode (no actual execution)")
+	flag.BoolVar(&config.Bootstrap, "bootstrap", false, "Run one deterministic bootstrap call and print the packet as JSON")
 	flag.BoolVar(&config.Verbose, "verbose", false, "Verbose logging")
 	flag.BoolVar(&config.Verbose, "v", false, "Verbose logging (shorthand)")
 
@@ -87,6 +102,60 @@ func parseFlags() *RuntimeConfig {
 	config.SessionID = *sessionID
 
 	return config
+}
+
+// bootstrapCall is the deterministic bootstrap entry point. It is a package
+// variable so the CLI wiring can be tested without invoking Git or the host
+// checkout; the production value is the real v3.Bootstrap implementation.
+var bootstrapCall = v3.Bootstrap
+
+// bootstrapConfigFromRuntime maps CLI/runtime configuration to the bootstrap
+// contract. No additional mechanical analysis or derived state is introduced.
+func bootstrapConfigFromRuntime(config *RuntimeConfig) *v3.BootstrapConfig {
+	if config == nil {
+		return nil
+	}
+
+	return &v3.BootstrapConfig{
+		PackageID:       config.PackageID,
+		Branch:          config.Branch,
+		TrustedUpstream: config.TrustedUpstream,
+		TargetTokens:    config.TargetTokens,
+		WarningTokens:   config.WarningTokens,
+		SessionID:       config.SessionID,
+	}
+}
+
+// writeBootstrapPacket emits the assembled packet as JSON. The packet is
+// printed before status handling so a BLOCKED result still exposes its precise
+// reason to the caller.
+func writeBootstrapPacket(w io.Writer, packet *v3.BootstrapPacket) error {
+	encoder := json.NewEncoder(w)
+	encoder.SetIndent("", "  ")
+	return encoder.Encode(packet)
+}
+
+// runBootstrapMode performs exactly one bootstrap call and reports a non-nil
+// error for BLOCKED, nil-packet, or write failures. A BLOCKED packet is still
+// written so the caller can inspect the reason.
+func runBootstrapMode(config *RuntimeConfig, out io.Writer) error {
+	packet, err := bootstrapCall(context.Background(), bootstrapConfigFromRuntime(config))
+	if err != nil {
+		return fmt.Errorf("bootstrap call failed: %w", err)
+	}
+	if packet == nil {
+		return fmt.Errorf("bootstrap returned no packet")
+	}
+
+	if err := writeBootstrapPacket(out, packet); err != nil {
+		return fmt.Errorf("failed to write bootstrap packet: %w", err)
+	}
+
+	if packet.Status != "READY" {
+		return fmt.Errorf("bootstrap status %s: %s", packet.Status, packet.Reason)
+	}
+
+	return nil
 }
 
 // NewRuntime creates a new CWAL runtime instance.

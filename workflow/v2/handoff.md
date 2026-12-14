@@ -3,15 +3,15 @@ Package ID: V3-P001
 Checkpoint: 86
 Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-CHECKPOINT-CONSISTENCY
-Status: COMPLETE
-Baseline: 1548dce (CP86 checkpoint consistency validation complete)
+CURRENT: V3-P001-R4-SEPARATE-CONTEXT-ACCOUNTING
+Status: IN_PROGRESS
+Baseline: cd1d740 (CP86 metadata update)
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
-CP86 checkpoint consistency validation complete. Implemented bounded deterministic preflight that ensures one authoritative CURRENT/checkpoint identity across state.md, task record, and handoff.md before execution or publication. New `ValidateCheckpointConsistency()` function performs fail-closed validation with precise error reporting (field, expected, actual, file). Regression tests cover coherent metadata, checkpoint mismatch (CP84-RESUME-LOOP-1 style), missing task records, CURRENT task mismatches, and invalid checkpoint numbers. All focused tests pass (10/10, 0.004s); full race-enabled suite passes (6.180s + 7.193s). This prevents recurrence of metadata reconciliation loops by rejecting contradictory records before execution rather than discovering conflicts through repeated queries. Attempt 1/1, failures 0; parent R6 failures 6 preserved. No live sessions, model launches or self-certification; independent readiness gates retained.
+CP86 checkpoint consistency validation complete and published. Promoted next bounded slice: V3-P001-R4-SEPARATE-CONTEXT-ACCOUNTING to implement separately accounted operational and project context budgets per post-CP77 owner clarification. The 20K token target is project-specific working-context budget on top of Operation CWAL operational context, not a combined prompt ceiling. Bootstrap() currently has placeholder implementations for OperationalBudget (Phase 6) and PhysicalCapacity (Phase 7) that need actual values.
 
 ## Next exact action
-Continue autonomous acceptance-driven corrections under the existing roadmap, particularly bootstrap integration validation and separate context accounting implementation. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
+Inspect current bootstrap.go placeholder implementations (Phase 6 operational budget, Phase 7 physical capacity) and implement the smallest production-path correction with regression evidence. Do not re-audit historical checkpoints or pursue arbitrary coverage percentages. Read the promoted task once. No recursive workflow glob or historical audit. If immutable records conflict again, report the exact blocker once and stop rather than repeating equivalent queries. Continue eligible slices under CP59 without routine review; preserve all independent gates. Generate coverage artifacts outside the working tree; do not delete or untrack existing files without a scoped authorized change. Resume with operation cwal alone.
 
 ## Earlier reported evidence (historical, not next actions)
 

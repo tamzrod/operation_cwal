@@ -12,12 +12,12 @@ Research baseline: 589a05ae34b7721c90e912f6d7d2a8518b3da8a0
 Authority: CP59 owner clarification: autonomous execution covers the approved runtime-first roadmap, not just one prewritten microtask. Supersedes CP57/CP58 slice-only and missing-review-text stopping restrictions. Under PLAN/EXECUTE, the implementer is authorized to analyze remaining in-scope defects, progressively elaborate, size, promote and execute successive independently testable microtasks, run deterministic tests, publish coherent non-force checkpoints on v3-preparation, and continue without routine owner review. Missing full Codex MT02–MT07 text does not prohibit independently deriving bounded corrective tasks from current source and roadmap; do not claim such tasks reproduce unseen review. Preserve independent role/readiness gates, frozen criteria, no live trials/child launches/live controls/unrelated sessions/permission escalation/main/PR/merge/force. Existing 20K target, 16K warning, single writer, supervised bounds, owner-managed fresh context and maximum split depth remain. Stop only genuine blocker, authority/independent gate, resource limit or completion; checkpoint and resume fresh when needed. Prior authority preserved at CP58 and earlier commits.
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
-Task: V3-P001-R6-CHECKPOINT-CONSISTENCY
-Status: COMPLETE
-Task record: workflow/v2/tasks/V3-P001-R6-CHECKPOINT-CONSISTENCY.md
+Task: V3-P001-R4-SEPARATE-CONTEXT-ACCOUNTING
+Status: IN_PROGRESS
+Task record: workflow/v2/tasks/V3-P001-R4-SEPARATE-CONTEXT-ACCOUNTING.md
 Role: bounded corrective implementer; independent readiness gate retained
-Next action: Continue autonomous acceptance-driven corrections under the existing roadmap, particularly bootstrap integration validation and separate context accounting implementation.
-HEAD: 1548dce (CP86 checkpoint consistency validation complete)
+Next action: Inspect current bootstrap.go placeholder implementations (Phase 6 operational budget, Phase 7 physical capacity) and implement the smallest production-path correction with regression evidence.
+HEAD: cd1d740 (CP86 metadata update)
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

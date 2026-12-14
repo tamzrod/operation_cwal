@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 129
+Checkpoint: 130
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -17,8 +17,8 @@ Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-TRANSITION-INTEGRATION.md
 Role: bounded implementer
 Attempt: 1
-Next action: Implement checkpoint transition integration to atomically publish state/task/checkpoint changes with verified remote SHA.
-HEAD: 4672be4914442972db44e96e0edb3a9f8dff6cac
+Next action: Integrate checkpoint transition into the runtime execution path and add comprehensive fixtures for crash/replay scenarios, failed push handling, and diverged upstream detection.
+HEAD: ab1c0700b70f927501a721fdb7a7403985a68467
 Baseline meaning: immutable parent of CP129 promotion.
 ## Queued objectives
 - PRIORITY: canonical V3 state validation and idempotent attempt registration; then integrate checkpoint transition, scoped publication, isolated clean-exit/bare-command fixtures and independent adoption.

@@ -17,7 +17,7 @@ Status: COMPLETE
 Task record: workflow/v2/tasks/V3-P001-R6-CORE-FLOW-TESTS.md
 Role: bounded test coverage implementer; independent readiness gate retained
 Next action: Analyze next bounded corrective unit or mark R6 complete if all acceptance criteria met.
-HEAD: ef2eaa7 (verified against origin/v3-preparation)
+HEAD: db9308c (verified against origin/v3-preparation)
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter

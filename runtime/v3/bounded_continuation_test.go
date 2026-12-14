@@ -116,9 +116,9 @@ func TestBoundedContinuation_ResumeInterruptedWork(t *testing.T) {
 	os.WriteFile(testFile, []byte("package v3\n"), 0644)
 	
 	// Create state file for authority validation
-	stateDir := filepath.Join(workDir, "workflow/v2")
+	stateDir := filepath.Join(workDir, "workflow/v3")
 	os.MkdirAll(stateDir, 0755)
-	stateContent := `# CWAL V2 State
+	stateContent := `# CWAL V3 State
 Package ID: V3-P001
 
 ## CURRENT

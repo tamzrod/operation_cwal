@@ -5,7 +5,7 @@ Date: 2026-12-14
 Execution: ARMED_AUTONOMOUS
 CURRENT: V3-P001-R7-SELECTIVE-LOAD-UNLOAD
 Status: COMPLETE
-Baseline: 224fe4acad48e784939944bb46fea705b2b1d400
+Baseline: 6ac2536
 Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
 
 CP102 selective load/unload complete. Implemented LoadEntry/UnloadEntry operations with mandatory constraint enforcement and token budget checking. Extended WorkingSetEntry with Loaded field to track active context membership. Added GetLoadedEntries, IsEntryLoaded, and CheckLoadBudget methods. Added comprehensive tests covering load/unload lifecycle, constraint validation, budget integration, and timestamp tracking (14/14 pass). Full race suite passes (`runtime/v3` 6.370s); `go vet` clean. No live sessions, model launches or self-certification; readiness gates retained.

@@ -18,8 +18,8 @@ Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
 Attempt: 2
 Next action: Continue bounded corrections within roadmap/CP59 authority. Independent adoption review required for production readiness. Exercise production entry-to-packet and completion-to-next-task in disposable fixtures with negative controls, actual exit status, race/vet, clean exit and remote SHA verification.
-HEAD: 08f2990
-Baseline meaning: CLI runtime corrected to read V3 state; production-path integration tests added for selector usage, bare-command integration, and durable verification.
+HEAD: d823871
+Baseline meaning: CLI runtime corrected to read V3 state; production-path integration tests added for selector usage, bare-command integration, and durable verification. .cwal directory added to gitignore.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending

@@ -146,18 +146,19 @@ func (r *VerificationTransitionRegistry) RecordVerifiedPublication(key string, b
 // ResolveTransition resolves a verified publication into exactly one next
 // action. Unchanged verified inputs do not trigger reruns: the transition is
 // resolved once and repeated identical verification yields an explicit stop
-// with a concrete reason. Changed or unknown inputs require bounded
-// verification (Advance=true so the next authorized action runs).
+// with a concrete reason. Unknown or unbound evidence cannot dispatch execution;
+// it stops with a precise reason requiring bounded verification.
 func (r *VerificationTransitionRegistry) ResolveTransition(key string, binding *VerificationBinding, nextAction string) TransitionDecision {
 	if r == nil || key == "" {
 		return TransitionDecision{Stop: true, Reason: "invalid transition request"}
 	}
 
 	if binding == nil || len(binding.InputFingerprints) == 0 {
-		// Unknown inputs require bounded verification before advancing.
+		// Unknown or unbound evidence cannot dispatch execution. Stop with a
+		// precise reason requiring bounded verification before any advancement.
 		return TransitionDecision{
-			Advance: true,
-			Reason:  "inputs unknown or unbound; bounded verification required",
+			Stop:   true,
+			Reason: "inputs unknown or unbound; bounded verification required before dispatch",
 		}
 	}
 

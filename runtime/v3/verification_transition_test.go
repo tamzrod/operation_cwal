@@ -145,15 +145,18 @@ func TestResolveTransitionChangedInputsRequireVerification(t *testing.T) {
 		t.Fatalf("changed inputs must require bounded verification and may advance, got %+v", second)
 	}
 
-	// Unknown inputs require bounded verification rather than reuse.
+	// Unknown inputs cannot dispatch execution; they stop with a precise reason.
 	unknown := &VerificationBinding{
 		InputFingerprints: map[string]string{},
 		EnvironmentPolicy: "ARMED_AUTONOMOUS",
 		ExitStatus:        0,
 	}
 	third := registry.ResolveTransition("CP126", unknown, "next action")
-	if !third.Advance || third.Reason == "" {
-		t.Fatalf("unknown inputs must require bounded verification, got %+v", third)
+	if third.Advance {
+		t.Fatalf("unknown inputs must not advance, got %+v", third)
+	}
+	if !third.Stop || third.Reason == "" {
+		t.Fatalf("unknown inputs must stop with concrete reason, got %+v", third)
 	}
 }
 

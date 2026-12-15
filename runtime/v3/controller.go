@@ -6,17 +6,21 @@ import (
 
 // Controller orchestrates the deterministic state machine for V3-P001 package lifecycle.
 type Controller struct {
-	state        *PackageState
-	singleWriter *SingleWriter
-	budget       *ContextBudget
+	state              *PackageState
+	singleWriter       *SingleWriter
+	budget             *ContextBudget
+	transitions        *VerificationTransitionRegistry
+	nextTaskSelector   *NextTaskSelector
 }
 
 // NewController creates a new controller with the given package ID.
 func NewController(packageID string) *Controller {
 	return &Controller{
-		state:        NewPackageState(packageID),
-		singleWriter: NewSingleWriter(),
-		budget:       NewContextBudget(),
+		state:              NewPackageState(packageID),
+		singleWriter:       NewSingleWriter(),
+		budget:             NewContextBudget(),
+		transitions:        NewVerificationTransitionRegistry(10),
+		nextTaskSelector:   NewNextTaskSelector(),
 	}
 }
 
@@ -129,4 +133,25 @@ func (c *Controller) ReleaseWriter(writerID string) error {
 // This should be called when a new session is registered for managed execution.
 func (c *Controller) SetCurrentSession(sessionID string) {
 	c.state.CurrentSession = sessionID
+}
+
+// ResolveTransition resolves a verified publication into exactly one next action
+// using the integrated verification transition registry. This ensures that
+// unchanged verified inputs do not trigger reruns and failed verifications never
+// advance.
+func (c *Controller) ResolveTransition(key string, binding *VerificationBinding, nextAction string) TransitionDecision {
+	return c.transitions.ResolveTransition(key, binding, nextAction)
+}
+
+// SelectNextTask deterministically selects the next task from queued objectives
+// based on current state and authority. Returns an empty string when no next
+// task is available or when selection is not authorized.
+func (c *Controller) SelectNextTask() (string, error) {
+	// Only select next task when in a valid state for advancement
+	if c.state.State != StateExecuteMicrotask && c.state.State != StateVerify {
+		return "", nil // Not in a state that allows advancement
+	}
+	
+	// Use the deterministic selector to choose the next task
+	return c.nextTaskSelector.SelectNext(c.state)
 }

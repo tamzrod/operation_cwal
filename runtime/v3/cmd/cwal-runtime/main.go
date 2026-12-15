@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -51,6 +53,26 @@ type Runtime struct {
 	// different checkout's files.
 	repoRoot     string
 	rootResolver func() (string, error) // Injectable for deterministic fixtures; nil uses real Git
+
+	// snapshot caches the authoritative identity hydrated from state.md (MT06)
+	// so authority checks and attempt validation reuse the same validated
+	// identity instead of re-reading or re-parsing state.
+	snapshot *v3.StateSnapshot
+
+	// pendingVerification holds the captured verification evidence awaiting a
+	// verified publication identity (MT05/MT06). It is never dispatched
+	// without one.
+	pendingVerification *v3.VerificationBinding
+
+	// captureEvidence captures verification evidence for the verify phase
+	// (MT06). Injectable for deterministic fixtures; nil uses the default
+	// fail-closed capture, which records no command exits and therefore can
+	// never dispatch on quiescence alone.
+	captureEvidence func(r *Runtime) (*v3.VerificationBinding, error)
+
+	// checkQuiescence verifies session quiescence (MT06). Injectable for
+	// deterministic fixtures; nil uses the adapter's real verification.
+	checkQuiescence func(ctx context.Context, sessionID string) error
 }
 
 // repositoryRoot resolves the Git repository root once per invocation and
@@ -329,6 +351,12 @@ func (r *Runtime) Run() error {
 		return fmt.Errorf("authority check failed: %w", err)
 	}
 
+	// Phase 3.5: Validate the registered attempt identity against the hydrated
+	// authoritative state (MT06). A mismatched attempt can never advance.
+	if err := r.validateAttemptIdentity(); err != nil {
+		return fmt.Errorf("attempt identity validation failed: %w", err)
+	}
+
 	// Phase 4: Execute microtask (placeholder for actual execution)
 	if err := r.executeMicrotask(); err != nil {
 		return fmt.Errorf("microtask execution failed: %w", err)
@@ -405,7 +433,11 @@ func (r *Runtime) reconcile() error {
 	return nil
 }
 
-// loadCurrentTask loads the current task from state.
+// loadCurrentTask hydrates the controller from authoritative state and loads
+// the current task (MT06). The non-default checkpoint, package identity and
+// CURRENT task are carried through the lifecycle; default substitution is
+// rejected fail-closed. The hydrated snapshot is cached for authority checks
+// and attempt validation.
 func (r *Runtime) loadCurrentTask() error {
 	log.Printf("Phase 2: Load current task")
 
@@ -419,42 +451,88 @@ func (r *Runtime) loadCurrentTask() error {
 		return fmt.Errorf("failed to read state file: %w", err)
 	}
 
-	taskID := extractCurrentTask(string(content))
-	if taskID == "" {
-		return fmt.Errorf("no CURRENT task found in state")
+	snapshot, err := v3.HydrateControllerFromState(r.controller, string(content))
+	if err != nil {
+		return err
 	}
+	r.snapshot = snapshot
 
-	log.Printf("Current task: %s", taskID)
+	log.Printf("Current task: %s (checkpoint %d)", snapshot.CurrentTask, snapshot.Checkpoint)
 
-	if err := r.controller.LoadCurrent(taskID); err != nil {
+	if err := r.controller.LoadCurrent(snapshot.CurrentTask); err != nil {
 		return err
 	}
 
 	return nil
 }
 
-// checkAuthority validates authority level.
+// checkAuthority validates authority level against the hydrated authoritative
+// snapshot when present; otherwise it parses state.md through the same
+// fail-closed contract (MT06).
 func (r *Runtime) checkAuthority() error {
 	log.Printf("Phase 3: Check authority")
 
-	// Read authority from V3 state.md resolved against the repository root.
-	statePath, err := r.stateFilePath()
-	if err != nil {
-		return err
-	}
-	content, err := os.ReadFile(statePath)
-	if err != nil {
-		return fmt.Errorf("failed to read state file: %w", err)
+	snapshot := r.snapshot
+	if snapshot == nil {
+		statePath, err := r.stateFilePath()
+		if err != nil {
+			return err
+		}
+		content, err := os.ReadFile(statePath)
+		if err != nil {
+			return fmt.Errorf("failed to read state file: %w", err)
+		}
+		snapshot, err = v3.ParseStateSnapshot(string(content))
+		if err != nil {
+			return err
+		}
 	}
 
-	authLevelStr := extractAuthority(string(content))
+	authLevelStr := snapshot.AuthorityRaw
 	log.Printf("Authority level: %s", authLevelStr)
 
-	auth := parseAuthority(authLevelStr)
-	if err := r.controller.CheckAuthority(auth); err != nil {
+	if err := r.controller.CheckAuthority(snapshot.Authority); err != nil {
 		return err
 	}
 
+	return nil
+}
+
+// validateAttemptIdentity carries the registered attempt identity through the
+// lifecycle (MT06). The attempt provenance record must match the hydrated
+// package, CURRENT task and checkpoint; a mismatched attempt can never
+// advance. Armed execution requires a registered attempt identity, consistent
+// with the bootstrap registration contract.
+func (r *Runtime) validateAttemptIdentity() error {
+	log.Printf("Phase 3.5: Validate attempt identity")
+
+	if r.snapshot == nil {
+		return fmt.Errorf("attempt validation requires hydrated authoritative state")
+	}
+	if strings.TrimSpace(r.config.AttemptID) == "" || strings.TrimSpace(r.config.WriterID) == "" {
+		return fmt.Errorf("execution requires registered attempt identity (writer-id and attempt-id)")
+	}
+
+	root, err := r.repositoryRoot()
+	if err != nil {
+		return err
+	}
+	store := v3.NewProvenanceStore(filepath.Join(root, ".cwal"))
+	record, err := store.LoadAttemptProvenance(r.config.AttemptID)
+	if err != nil {
+		return fmt.Errorf("attempt %s not registered in provenance store: %w", r.config.AttemptID, err)
+	}
+
+	haveCheckpoint := r.snapshot.Checkpoint
+	if record.TaskID != r.snapshot.CurrentTask ||
+		record.PackageID != r.config.PackageID ||
+		record.Checkpoint != haveCheckpoint {
+		return fmt.Errorf("mismatched attempt identity %s: registered task=%q package=%q checkpoint=%d, hydrated task=%q package=%q checkpoint=%d",
+			r.config.AttemptID, record.TaskID, record.PackageID, record.Checkpoint,
+			r.snapshot.CurrentTask, r.config.PackageID, haveCheckpoint)
+	}
+
+	log.Printf("Attempt identity %s matches hydrated authoritative state", r.config.AttemptID)
 	return nil
 }
 
@@ -626,7 +704,11 @@ func (r *Runtime) executeMicrotask() error {
 	return nil
 }
 
-// verify performs verification of the executed microtask.
+// verify performs verification of the executed microtask (MT06). Quiescence
+// alone is not evidence: after quiescence the runtime captures verification
+// evidence through the MT05 binding contract and fails closed when the
+// evidence is incomplete, so dispatch requires complete captured evidence
+// bound to a verified publication.
 func (r *Runtime) verify() error {
 	log.Printf("Phase 5: Verify")
 
@@ -646,18 +728,113 @@ func (r *Runtime) verify() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	// Verify session quiescence using the actual managed session
-	if err := r.adapter.VerifyQuiescence(ctx, sessionID); err != nil {
+	// Verify session quiescence using the actual managed session.
+	checkQuiescence := r.checkQuiescence
+	if checkQuiescence == nil {
+		checkQuiescence = func(ctx context.Context, sessionID string) error {
+			return r.adapter.VerifyQuiescence(ctx, sessionID)
+		}
+	}
+	if err := checkQuiescence(ctx, sessionID); err != nil {
 		return fmt.Errorf("session %s not quiescent: %w", sessionID, err)
 	}
 
-	log.Printf("Verification completed for session %s", sessionID)
+	// MT06: capture verification evidence through the MT05 binding contract.
+	// Quiescence alone can never advance: incomplete, malformed or failed
+	// evidence fails closed here and never reaches dispatch.
+	capture := r.captureEvidence
+	if capture == nil {
+		capture = defaultCaptureVerificationEvidence
+	}
+	binding, err := capture(r)
+	if err != nil {
+		return fmt.Errorf("verification evidence capture failed: %w", err)
+	}
+	// Pre-publication validation: everything except the publication identity,
+	// which is bound only by the verified publication at resolution time.
+	if err := binding.ValidateCapturedEvidence(); err != nil {
+		return fmt.Errorf("verification evidence incomplete (quiescence alone cannot advance): %w", err)
+	}
+
+	r.pendingVerification = binding
+	log.Printf("Verification completed for session %s with complete captured evidence", sessionID)
 	return nil
 }
 
-// checkpointAndPublish performs atomic checkpoint and publication.
+// defaultCaptureVerificationEvidence captures the evidence the runtime can
+// actually verify deterministically at this point: the immutable source
+// identity (HEAD SHA), the authoritative state fingerprint, the attempt
+// provenance fingerprint when registered, and the environment/policy context.
+// It records no command exits unless verification commands were actually
+// captured: an implicit zero is never evidence, so the default capture is
+// incomplete and fails closed until a production verification path supplies
+// captured command exits. Quiescence alone can never dispatch.
+func defaultCaptureVerificationEvidence(r *Runtime) (*v3.VerificationBinding, error) {
+	binding := &v3.VerificationBinding{
+		EnvironmentPolicy: fmt.Sprintf("authority=%s;target=%d;warning=%d",
+			r.controller.State().Authority, r.config.TargetTokens, r.config.WarningTokens),
+		InputFingerprints: make(map[string]string),
+	}
+
+	root, err := r.repositoryRoot()
+	if err != nil {
+		return nil, err
+	}
+
+	// Immutable source identity: the current HEAD SHA.
+	headCmd := exec.Command("git", "rev-parse", "HEAD")
+	headCmd.Dir = root
+	headOutput, err := headCmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve HEAD for source fingerprint: %w", err)
+	}
+	binding.SourceFingerprint = strings.TrimSpace(string(headOutput))
+
+	// Authoritative state fingerprint.
+	statePath, err := r.stateFilePath()
+	if err != nil {
+		return nil, err
+	}
+	stateContent, err := os.ReadFile(statePath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read state file for fingerprint: %w", err)
+	}
+	binding.InputFingerprints["workflow/v3/state.md"] = sha256Hex(stateContent)
+
+	// Attempt provenance fingerprint when an attempt is registered.
+	if strings.TrimSpace(r.config.AttemptID) != "" {
+		attemptPath := filepath.Join(root, ".cwal", "attempts", r.config.AttemptID+".json")
+		attemptContent, err := os.ReadFile(attemptPath)
+		if err == nil {
+			binding.InputFingerprints[".cwal/attempts/"+r.config.AttemptID+".json"] = sha256Hex(attemptContent)
+		}
+	}
+
+	return binding, nil
+}
+
+// sha256Hex returns the lowercase hex SHA-256 fingerprint of data.
+func sha256Hex(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// checkpointAndPublish performs atomic checkpoint and publication (MT06).
+// Dispatch requires a verified publication carrying the hydrated authoritative
+// identity: default checkpoint substitution is rejected before any publication,
+// captured verification evidence must exist, and exactly one coherent successor
+// is prepared only when the transition resolves on verified publication.
 func (r *Runtime) checkpointAndPublish() error {
 	log.Printf("Phase 6: Checkpoint and publish")
+
+	// Fail closed before any publication: the hydrated identity must be
+	// carried and complete captured evidence must exist.
+	if _, err := r.controller.TransitionKey(); err != nil {
+		return err
+	}
+	if r.pendingVerification == nil {
+		return fmt.Errorf("no captured verification evidence; dispatch requires verified publication")
+	}
 
 	if err := r.controller.CheckpointPublish(); err != nil {
 		return err
@@ -685,8 +862,51 @@ func (r *Runtime) checkpointAndPublish() error {
 		return fmt.Errorf("failed to publish checkpoint: %w", err)
 	}
 
+	// MT06: bind the verified publication identity and resolve exactly one
+	// coherent successor. Dispatch happens only on verified publication.
+	successor, err := r.resolveVerifiedSuccessor(checkpointData.GitSHA)
+	if err != nil {
+		return fmt.Errorf("verified publication resolution failed: %w", err)
+	}
+	if !successor.Decision.Advance {
+		return fmt.Errorf("publication not dispatched: %s", successor.Decision.Reason)
+	}
+
+	r.logVerifiedSuccessor(successor)
 	log.Printf("Checkpoint and publish completed (SHA: %s)", checkpointData.GitSHA)
 	return nil
+}
+
+// resolveVerifiedSuccessor binds the verified publication identity to the
+// captured verification evidence and resolves exactly one coherent successor
+// through the controller's MT05/MT06 completion resolution.
+func (r *Runtime) resolveVerifiedSuccessor(publicationSHA string) (*v3.VerifiedSuccessor, error) {
+	key, err := r.controller.TransitionKey()
+	if err != nil {
+		return nil, err
+	}
+	if r.pendingVerification == nil {
+		return nil, fmt.Errorf("no captured verification evidence; dispatch requires verified publication")
+	}
+
+	binding := *r.pendingVerification
+	binding.PublicationIdentity = publicationSHA
+	return r.controller.ResolveVerifiedPublication(key, &binding)
+}
+
+// logVerifiedSuccessor reports the single coherent successor prepared on a
+// verified publication: a next task identity or the persisted exhaustion
+// record.
+func (r *Runtime) logVerifiedSuccessor(successor *v3.VerifiedSuccessor) {
+	switch {
+	case successor.NextTask != "":
+		log.Printf("Verified publication dispatched successor task: %s", successor.NextTask)
+	case successor.PlanningAction != nil:
+		log.Printf("Verified publication exhausted eligible selection; persisted %s: %s",
+			successor.PlanningAction.Kind, successor.PlanningAction.Reason)
+	default:
+		log.Printf("Verified publication resolved with no successor action")
+	}
 }
 
 // validateController validates the controller state machine.

@@ -2,6 +2,7 @@ package v3
 
 import (
 	"fmt"
+	"strings"
 )
 
 // Controller orchestrates the deterministic state machine for V3-P001 package lifecycle.
@@ -12,6 +13,12 @@ type Controller struct {
 	transitions        *VerificationTransitionRegistry
 	nextTaskSelector   *EligibleTaskSelector
 	repoRoot           string
+
+	// hydratedCheckpoint records the authoritative checkpoint carried in from
+	// validated state (MT06). It is distinct from the live counter so a
+	// controller that was never hydrated can never derive a transition key:
+	// default checkpoint substitution is rejected fail-closed.
+	hydratedCheckpoint int
 }
 
 // NewController creates a new controller with the given package ID.
@@ -212,4 +219,95 @@ func (c *Controller) ResolveNextAction() (string, *PlanningActionRecord, error) 
 	}
 
 	return ResolveNextTaskAndPlanningAction(c.nextTaskSelector, c.state)
+}
+
+// TransitionKey derives the publication transition key from the hydrated
+// authoritative identity (checkpoint + CURRENT task). A controller that was
+// never hydrated from authoritative state fails closed: default checkpoint
+// substitution is rejected and can never dispatch.
+func (c *Controller) TransitionKey() (string, error) {
+	if c == nil {
+		return "", fmt.Errorf("controller is nil")
+	}
+	if c.hydratedCheckpoint <= 0 {
+		return "", fmt.Errorf("controller not hydrated from authoritative state: default checkpoint substitution rejected")
+	}
+	if strings.TrimSpace(c.state.CurrentTask) == "" {
+		return "", fmt.Errorf("no CURRENT task carried by controller: cannot derive transition key")
+	}
+	return fmt.Sprintf("CP%d/%s", c.hydratedCheckpoint, c.state.CurrentTask), nil
+}
+
+// VerifiedSuccessor is the outcome of MT06 completion resolution: the
+// verification transition decision plus exactly one coherent successor — a
+// next task identity or the persisted exhaustion record — prepared only when
+// the publication is verified.
+type VerifiedSuccessor struct {
+	// Decision is the MT05 transition decision for the verified publication.
+	Decision TransitionDecision
+
+	// NextTask is the selected successor task identity; empty when selection
+	// is exhausted and a planning action or blocker was persisted instead.
+	NextTask string
+
+	// PlanningAction is the persisted bounded planning action or explicit
+	// blocker when no eligible successor exists. Nil on successful selection.
+	PlanningAction *PlanningActionRecord
+}
+
+// ResolveVerifiedPublication carries the hydrated authoritative identity
+// through verification (MT05) and prepares exactly one coherent successor via
+// MT04 advancement only when the publication is verified (MT06). Successor
+// selection is pre-checked before the replay key is consumed, so a selection
+// failure never burns the key and a corrected valid request remains usable
+// exactly once. Failed, incomplete or stale evidence stops explicitly without
+// preparing or persisting any successor. This method is the completion
+// resolution point: it is invoked only after a verified publication exists,
+// which is why it does not re-gate on the lifecycle state.
+func (c *Controller) ResolveVerifiedPublication(key string, binding *VerificationBinding) (*VerifiedSuccessor, error) {
+	if c == nil || strings.TrimSpace(key) == "" {
+		return nil, fmt.Errorf("invalid transition request")
+	}
+
+	// Fail closed without an anchored repository root: concrete task records
+	// cannot be validated and exhaustion persistence would resolve against a
+	// relative path.
+	if strings.TrimSpace(c.repoRoot) == "" {
+		return &VerifiedSuccessor{Decision: TransitionDecision{
+			Stop:   true,
+			Reason: "repository root not anchored: cannot validate concrete task records for successor preparation",
+		}}, nil
+	}
+
+	// Pre-check successor selection before the replay key is consumed (MT05
+	// corrected-request semantics): a selection failure must not burn the key.
+	if _, err := c.nextTaskSelector.SelectNextEligible(c.state); err != nil {
+		return &VerifiedSuccessor{Decision: TransitionDecision{
+			Stop:   true,
+			Reason: fmt.Sprintf("next-task selection failed: %v", err),
+		}}, nil
+	}
+
+	hint := fmt.Sprintf("advance %s after verified publication", key)
+	decision := c.ResolveTransition(key, binding, hint)
+	successor := &VerifiedSuccessor{Decision: decision}
+	if !decision.Advance {
+		// Failed, incomplete, stale or replayed evidence never prepares a
+		// successor and never persists exhaustion artifacts.
+		return successor, nil
+	}
+
+	// Dispatch only on verified publication: prepare exactly one coherent
+	// successor through MT04 advancement. On exhaustion this persists the
+	// bounded planning action or explicit blocker in the .cwal store.
+	nextTask, planningAction, err := ResolveNextTaskAndPlanningAction(c.nextTaskSelector, c.state)
+	if err != nil {
+		return &VerifiedSuccessor{Decision: TransitionDecision{
+			Stop:   true,
+			Reason: fmt.Sprintf("successor preparation failed: %v", err),
+		}}, nil
+	}
+	successor.NextTask = nextTask
+	successor.PlanningAction = planningAction
+	return successor, nil
 }

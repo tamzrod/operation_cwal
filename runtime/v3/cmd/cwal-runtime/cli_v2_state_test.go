@@ -34,11 +34,13 @@ Task: V2-TASK
 `
 	os.WriteFile(v2StatePath, []byte(v2Content), 0644)
 	
-	// V3 state has a different task
+	// V3 state has a different task. MT06 hydration requires an
+	// authoritative checkpoint, so the fixture carries one.
 	v3Content := `# CWAL V3 State
 Version: 3
 Package ID: V3-P001
 Execution: ARMED_AUTONOMOUS
+Checkpoint: 143
 
 ## CURRENT
 Task: V3-TASK

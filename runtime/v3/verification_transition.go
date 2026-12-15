@@ -124,6 +124,53 @@ func (vb *VerificationBinding) Validate() error {
 	return nil
 }
 
+// ValidateCapturedEvidence checks the captured verification evidence that does
+// not depend on the publication identity: explicit successful exit, captured
+// command identity, immutable source fingerprint, environment policy and input
+// fingerprints (MT06). The publication identity is bound only by the verified
+// publication at resolution time; a binding that passes this check but lacks a
+// publication identity still cannot dispatch until ResolveTransition binds one.
+func (vb *VerificationBinding) ValidateCapturedEvidence() error {
+	if vb == nil {
+		return fmt.Errorf("verification evidence missing")
+	}
+	if strings.TrimSpace(vb.CommandIdentity) == "" {
+		return fmt.Errorf("command identity missing")
+	}
+	if !validEvidenceHex(vb.SourceFingerprint) {
+		if strings.TrimSpace(vb.SourceFingerprint) == "" {
+			return fmt.Errorf("source fingerprint blank")
+		}
+		return fmt.Errorf("source fingerprint malformed: %q", vb.SourceFingerprint)
+	}
+	if strings.TrimSpace(vb.EnvironmentPolicy) == "" {
+		return fmt.Errorf("environment policy missing")
+	}
+	if len(vb.InputFingerprints) == 0 {
+		return fmt.Errorf("input fingerprints missing")
+	}
+	keys := make([]string, 0, len(vb.InputFingerprints))
+	for k := range vb.InputFingerprints {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if strings.TrimSpace(k) == "" {
+			return fmt.Errorf("input fingerprint name blank")
+		}
+		if !validEvidenceHex(vb.InputFingerprints[k]) {
+			return fmt.Errorf("input fingerprint %q malformed: %q", k, vb.InputFingerprints[k])
+		}
+	}
+	if !vb.ExitRecorded {
+		return fmt.Errorf("exit status not explicitly recorded (implicit zero)")
+	}
+	if vb.ExitStatus != 0 {
+		return fmt.Errorf("verification failed with exit status %d", vb.ExitStatus)
+	}
+	return nil
+}
+
 // ComputeBindingFingerprint returns a deterministic fingerprint of the binding
 // components: captured command identity, immutable source identity, verified
 // publication identity, sorted input fingerprints, environment/policy and the

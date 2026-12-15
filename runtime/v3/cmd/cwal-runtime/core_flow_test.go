@@ -33,10 +33,12 @@ func TestLoadCurrentTaskComprehensive(t *testing.T) {
 			t.Fatalf("Failed to create workflow directory: %v", err)
 		}
 
-		// Create a valid state.md file
+		// Create a valid state.md file. MT06 hydration requires the
+		// authoritative checkpoint, so the fixture carries a non-default one.
 		stateContent := `# CWAL V3 State
 Package ID: test-package
 Execution: ARMED_AUTONOMOUS
+Checkpoint: 143
 
 ## CURRENT
 Task: V3-P001-R6-TEST-TASK
@@ -89,8 +91,12 @@ Some other content
 			t.Fatalf("Failed to create workflow directory: %v", err)
 		}
 
-		// Create a state.md file with extra whitespace
+		// Create a state.md file with extra whitespace. MT06 hydration
+		// requires package identity and an authoritative checkpoint.
 		stateContent := `# CWAL V3 State
+Package ID: test-package
+Checkpoint: 143
+
 ## CURRENT
 Task:   V3-P001-R6-WHITESPACE-TASK  
 Status: ARMED

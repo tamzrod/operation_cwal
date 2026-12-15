@@ -209,8 +209,11 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	// Phase 4.5: Register attempt provenance before any task mutation.
 	// This durably records the unique attempt identity and enables recovery
 	// of interrupted work by distinguishing attributable unfinished work.
+	// The store is anchored at the resolved repository root so the same
+	// attempt identity resolves to one record regardless of cwd; a nested
+	// cwd must never create or consult a nested .cwal store.
 	if config.AttemptID != "" && config.WriterID != "" {
-		provenanceStore := NewProvenanceStore(".cwal")
+		provenanceStore := NewProvenanceStore(filepath.Join(repoRoot, ".cwal"))
 		
 		// Get baseline SHA for provenance record - this is mandatory for armed authority
 		baselineSHA := ""

@@ -22,6 +22,7 @@ type AtomicCheckpoint struct {
 	crashRecovery        *CrashRecovery
 	lastPublishedSHA     string
 	publishedCheckpoints map[int]string // checkpoint number -> SHA
+	repoRoot             string
 }
 
 // CheckpointData represents the coherent state/task data for a checkpoint (state-only continuation).
@@ -77,6 +78,23 @@ func NewAtomicCheckpoint(controller *Controller, adapter *OpenCodeAdapter, budge
 		crashRecovery:        NewCrashRecovery(3),
 		publishedCheckpoints: make(map[int]string),
 	}
+}
+
+// SetRepoRoot anchors git operations to the resolved repository root.
+// When set, publication commands run from the root so a nested cwd cannot
+// stage or commit against a different path interpretation.
+func (ac *AtomicCheckpoint) SetRepoRoot(root string) {
+	ac.mu.Lock()
+	defer ac.mu.Unlock()
+	ac.repoRoot = root
+}
+
+func (ac *AtomicCheckpoint) gitCommand(name string, args ...string) *exec.Cmd {
+	cmd := exec.Command(name, args...)
+	if ac.repoRoot != "" {
+		cmd.Dir = ac.repoRoot
+	}
+	return cmd
 }
 
 // NewProgressDeduplicator creates a new progress deduplicator.
@@ -327,7 +345,7 @@ func (ac *AtomicCheckpoint) stageCheckpointFiles() error {
 	}
 
 	for _, file := range filesToStage {
-		cmd := exec.Command("git", "add", file)
+		cmd := ac.gitCommand("git", "add", file)
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("failed to stage %s: %w", file, err)
 		}
@@ -337,7 +355,7 @@ func (ac *AtomicCheckpoint) stageCheckpointFiles() error {
 }
 
 func (ac *AtomicCheckpoint) createGitCommit(message string) error {
-	cmd := exec.Command("git", "commit", "-m", message)
+	cmd := ac.gitCommand("git", "commit", "-m", message)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to create git commit: %w", err)
 	}
@@ -346,7 +364,7 @@ func (ac *AtomicCheckpoint) createGitCommit(message string) error {
 }
 
 func (ac *AtomicCheckpoint) getCurrentGitSHA() (string, error) {
-	cmd := exec.Command("git", "rev-parse", "HEAD")
+	cmd := ac.gitCommand("git", "rev-parse", "HEAD")
 	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("failed to get current git SHA: %w", err)
@@ -356,7 +374,7 @@ func (ac *AtomicCheckpoint) getCurrentGitSHA() (string, error) {
 }
 
 func (ac *AtomicCheckpoint) pushToRemote() error {
-	cmd := exec.Command("git", "push", "origin", "v3-preparation")
+	cmd := ac.gitCommand("git", "push", "origin", "v3-preparation")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to push to remote: %w", err)
 	}
@@ -365,7 +383,7 @@ func (ac *AtomicCheckpoint) pushToRemote() error {
 }
 
 func (ac *AtomicCheckpoint) getRemoteGitSHA() (string, error) {
-	cmd := exec.Command("git", "ls-remote", "origin", "v3-preparation")
+	cmd := ac.gitCommand("git", "ls-remote", "origin", "v3-preparation")
 	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("failed to get remote git SHA: %w", err)
@@ -386,7 +404,7 @@ func (ac *AtomicCheckpoint) getRemoteGitSHA() (string, error) {
 
 func (ac *AtomicCheckpoint) attemptGitRecovery() error {
 	// Check git status for any issues
-	cmd := exec.Command("git", "status", "--porcelain")
+	cmd := ac.gitCommand("git", "status", "--porcelain")
 	output, err := cmd.Output()
 	if err != nil {
 		return fmt.Errorf("failed to check git status: %w", err)

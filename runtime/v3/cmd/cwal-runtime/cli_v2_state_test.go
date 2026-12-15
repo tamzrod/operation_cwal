@@ -15,6 +15,7 @@ import (
 func TestCLIReadsV3StateNotV2(t *testing.T) {
 	// Create a temporary directory structure with both V2 and V3 state files
 	tmpDir := t.TempDir()
+	initGitFixture(t, tmpDir)
 	
 	v2StatePath := filepath.Join(tmpDir, "workflow", "v2", "state.md")
 	v3StatePath := filepath.Join(tmpDir, "workflow", "v3", "state.md")

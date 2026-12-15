@@ -43,6 +43,57 @@ type Runtime struct {
 	budgetEnforcer *v3.ContextBudgetEnforcer
 	checkpoint     *v3.AtomicCheckpoint
 	startTime      time.Time
+
+	// repoRoot caches the repository root resolved once per invocation. All
+	// state, task and provenance paths resolve against it instead of the
+	// current working directory, so nested cwds cannot read or write a
+	// different checkout's files.
+	repoRoot     string
+	rootResolver func() (string, error) // Injectable for deterministic fixtures; nil uses real Git
+}
+
+// repositoryRoot resolves the Git repository root once per invocation and
+// caches it. Resolution failure is an explicit error: there is no fallback to
+// the current working directory, because a nested or foreign cwd must never
+// silently substitute for the repository root.
+func (r *Runtime) repositoryRoot() (string, error) {
+	if r.repoRoot != "" {
+		return r.repoRoot, nil
+	}
+
+	var (
+		root string
+		err  error
+	)
+	if r.rootResolver != nil {
+		root, err = r.rootResolver()
+	} else {
+		var output []byte
+		output, err = exec.Command("git", "rev-parse", "--show-toplevel").Output()
+		root = strings.TrimSpace(string(output))
+	}
+	if err != nil {
+		return "", fmt.Errorf("failed to resolve repository root: %w", err)
+	}
+	if root == "" {
+		return "", fmt.Errorf("failed to resolve repository root: empty result")
+	}
+
+	r.repoRoot = root
+	if r.checkpoint != nil {
+		r.checkpoint.SetRepoRoot(root)
+	}
+	return r.repoRoot, nil
+}
+
+// stateFilePath returns the V3 state path resolved against the repository
+// root rather than the current working directory.
+func (r *Runtime) stateFilePath() (string, error) {
+	root, err := r.repositoryRoot()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, "workflow", "v3", "state.md"), nil
 }
 
 func main() {
@@ -355,8 +406,11 @@ func (r *Runtime) reconcile() error {
 func (r *Runtime) loadCurrentTask() error {
 	log.Printf("Phase 2: Load current task")
 
-	// Read state.md to extract CURRENT task from V3 state
-	statePath := filepath.Join("workflow", "v3", "state.md")
+	// Read state.md resolved against the repository root, not the cwd.
+	statePath, err := r.stateFilePath()
+	if err != nil {
+		return err
+	}
 	content, err := os.ReadFile(statePath)
 	if err != nil {
 		return fmt.Errorf("failed to read state file: %w", err)
@@ -380,8 +434,11 @@ func (r *Runtime) loadCurrentTask() error {
 func (r *Runtime) checkAuthority() error {
 	log.Printf("Phase 3: Check authority")
 
-	// Read authority from V3 state.md
-	statePath := filepath.Join("workflow", "v3", "state.md")
+	// Read authority from V3 state.md resolved against the repository root.
+	statePath, err := r.stateFilePath()
+	if err != nil {
+		return err
+	}
 	content, err := os.ReadFile(statePath)
 	if err != nil {
 		return fmt.Errorf("failed to read state file: %w", err)
@@ -739,9 +796,14 @@ func (r *Runtime) validateCheckpoint() error {
 	return nil
 }
 
-// checkGitStatus checks the current Git status.
+// checkGitStatus checks the current Git status from the repository root.
 func (r *Runtime) checkGitStatus() (string, error) {
+	root, err := r.repositoryRoot()
+	if err != nil {
+		return "", err
+	}
 	cmd := exec.Command("git", "status", "--short")
+	cmd.Dir = root
 	output, err := cmd.Output()
 	if err != nil {
 		return "", err
@@ -749,9 +811,14 @@ func (r *Runtime) checkGitStatus() (string, error) {
 	return strings.TrimSpace(string(output)), nil
 }
 
-// fetchUpstream fetches from the trusted upstream.
+// fetchUpstream fetches from the trusted upstream from the repository root.
 func (r *Runtime) fetchUpstream() error {
+	root, err := r.repositoryRoot()
+	if err != nil {
+		return err
+	}
 	cmd := exec.Command("git", "fetch", r.config.TrustedUpstream)
+	cmd.Dir = root
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("git fetch failed: %w\nOutput: %s", err, string(output))

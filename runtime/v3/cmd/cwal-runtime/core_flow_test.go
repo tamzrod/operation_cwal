@@ -2,17 +2,31 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
 	v3 "github.com/tamzrod/operation_cwal/runtime/v3"
 )
 
+// initGitFixture turns dir into a Git repository so production root
+// resolution (git rev-parse --show-toplevel) succeeds in tests. State paths
+// resolve against the resolved repository root, never the cwd.
+func initGitFixture(t *testing.T, dir string) {
+	t.Helper()
+	cmd := exec.Command("git", "init")
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("failed to initialize git fixture: %v\n%s", err, out)
+	}
+}
+
 // TestLoadCurrentTaskComprehensive tests the loadCurrentTask function with various scenarios.
 func TestLoadCurrentTaskComprehensive(t *testing.T) {
 	t.Run("successful_task_loading", func(t *testing.T) {
 		// Create a temporary directory structure for testing
 		tempDir := t.TempDir()
+		initGitFixture(t, tempDir)
 		workflowDir := filepath.Join(tempDir, "workflow", "v3")
 		err := os.MkdirAll(workflowDir, 0755)
 		if err != nil {
@@ -68,6 +82,7 @@ Some other content
 	t.Run("task_loading_with_whitespace", func(t *testing.T) {
 		// Create a temporary directory structure for testing
 		tempDir := t.TempDir()
+		initGitFixture(t, tempDir)
 		workflowDir := filepath.Join(tempDir, "workflow", "v3")
 		err := os.MkdirAll(workflowDir, 0755)
 		if err != nil {
@@ -116,6 +131,7 @@ Status: ARMED
 	t.Run("task_loading_no_current_section", func(t *testing.T) {
 		// Create a temporary directory structure for testing
 		tempDir := t.TempDir()
+		initGitFixture(t, tempDir)
 		workflowDir := filepath.Join(tempDir, "workflow", "v3")
 		err := os.MkdirAll(workflowDir, 0755)
 		if err != nil {
@@ -167,6 +183,7 @@ func TestCheckAuthorityComprehensive(t *testing.T) {
 	t.Run("successful_authority_validation_armed_autonomous", func(t *testing.T) {
 		// Create a temporary directory structure for testing
 		tempDir := t.TempDir()
+		initGitFixture(t, tempDir)
 		workflowDir := filepath.Join(tempDir, "workflow", "v3")
 		err := os.MkdirAll(workflowDir, 0755)
 		if err != nil {
@@ -229,6 +246,7 @@ Status: ARMED
 	t.Run("successful_authority_validation_owner_authorized", func(t *testing.T) {
 		// Create a temporary directory structure for testing
 		tempDir := t.TempDir()
+		initGitFixture(t, tempDir)
 		workflowDir := filepath.Join(tempDir, "workflow", "v3")
 		err := os.MkdirAll(workflowDir, 0755)
 		if err != nil {

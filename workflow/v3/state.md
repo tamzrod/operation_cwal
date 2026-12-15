@@ -13,12 +13,12 @@ Authority: CP59 owner clarification: autonomous execution covers the approved ru
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
 Task: V3-P001-BOOTSTRAP-REGISTRATION-INTEGRATION
-Status: IN_PROGRESS
+Status: COMPLETED
 Task record: workflow/v3/tasks/V3-P001-BOOTSTRAP-REGISTRATION-INTEGRATION.md
 Role: bounded implementer
 Attempt: 1
-Next action: Implement mandatory attempt identity registration on armed bootstrap (including missing/partial identities, baseline lookup failure and replay), then wire existing verification/transition helpers into actual controller/bootstrap execution and deterministic next-task selection.
-HEAD: 587bc6f1ae4ced4da02720bbb68a345c0ac193bf
+Next action: Wire existing verification/transition helpers into actual controller/bootstrap execution with deterministic next-task selection, then promote to CP133 checkpoint.
+HEAD: da5a173
 Baseline meaning: immutable parent of CP132 promotion.
 ## Queued objectives
 - PRIORITY: correct R5 scoped publication and actual remote verification; then R1 mandatory registration and deterministic next-task advancement, isolated bare-command integration and independent adoption.

@@ -188,19 +188,35 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 		return packet, nil
 	}
 
+	// Phase 4.2: Validate attempt registration requirements for armed authority
+	if err := validateBootstrapAttemptRegistration(config, auth); err != nil {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("attempt registration validation failed: %v", err)
+		return packet, nil
+	}
+
 	// Phase 4.5: Register attempt provenance before any task mutation.
 	// This durably records the unique attempt identity and enables recovery
 	// of interrupted work by distinguishing attributable unfinished work.
 	if config.AttemptID != "" && config.WriterID != "" {
 		provenanceStore := NewProvenanceStore(".cwal")
 		
-		// Get baseline SHA for provenance record
+		// Get baseline SHA for provenance record - this is mandatory for armed authority
 		baselineSHA := ""
-		if shaOutput, err := runner.Run("git", "rev-parse", "HEAD"); err == nil {
-			baselineSHA = strings.TrimSpace(string(shaOutput))
+		shaOutput, err := runner.Run("git", "rev-parse", "HEAD")
+		if err != nil {
+			packet.Status = "BLOCKED"
+			packet.Reason = fmt.Sprintf("failed to resolve baseline SHA for attempt registration: %v", err)
+			return packet, nil
+		}
+		baselineSHA = strings.TrimSpace(string(shaOutput))
+		if baselineSHA == "" {
+			packet.Status = "BLOCKED"
+			packet.Reason = "baseline SHA is empty; cannot register attempt provenance"
+			return packet, nil
 		}
 		
-		_, err := provenanceStore.RecordAttemptStart(
+		_, err = provenanceStore.RecordAttemptStart(
 			config.AttemptID,
 			currentTask,
 			config.PackageID,
@@ -710,6 +726,28 @@ func validateBootstrapConfig(config *BootstrapConfig) error {
 		return fmt.Errorf("bootstrap warning tokens (%d) must be below target tokens (%d)",
 			config.WarningTokens, config.TargetTokens)
 	}
+	return nil
+}
+
+// validateBootstrapAttemptRegistration validates that attempt identity fields are
+// present and coherent for the given authority level. ARMED_AUTONOMOUS requires
+// both AttemptID and WriterID; other authority levels may omit them for backward
+// compatibility.
+func validateBootstrapAttemptRegistration(config *BootstrapConfig, auth Authority) error {
+	if config == nil {
+		return fmt.Errorf("bootstrap config is nil")
+	}
+	
+	// ARMED_AUTONOMOUS requires mandatory attempt registration
+	if auth == AuthorityArmedAutonomous {
+		if strings.TrimSpace(config.AttemptID) == "" {
+			return fmt.Errorf("ARMED_AUTONOMOUS authority requires non-empty AttemptID")
+		}
+		if strings.TrimSpace(config.WriterID) == "" {
+			return fmt.Errorf("ARMED_AUTONOMOUS authority requires non-empty WriterID")
+		}
+	}
+	
 	return nil
 }
 

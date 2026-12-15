@@ -63,6 +63,9 @@ func fixtureBootstrapConfig() *BootstrapConfig {
 		// Empty session keeps telemetry unavailable deterministically; the
 		// budget path must remain non-blocking and explicit UNKNOWN.
 		SessionID: "",
+		// ARMED_AUTONOMOUS requires attempt registration fields
+		AttemptID: "fixture-attempt-001",
+		WriterID:  "fixture-writer-001",
 	}
 }
 
@@ -82,6 +85,8 @@ func newReadyBootstrapFixture(t *testing.T) (*fixtureBootstrapRunner, string) {
 	runner.set("", "git", "status", "--short")
 	runner.set("0\t0\n", "git", "rev-list", "--left-right", "--count", "origin/v3-preparation...HEAD")
 	runner.set(fixtureBootstrapState("V3-P001", "ARMED_AUTONOMOUS", fixtureBootstrapTask), "cat", "workflow/v3/state.md")
+	// Baseline SHA for attempt registration
+	runner.set("fixture-baseline-sha-12345\n", "git", "rev-parse", "HEAD")
 
 	return runner, root
 }

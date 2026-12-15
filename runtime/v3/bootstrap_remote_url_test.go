@@ -67,6 +67,16 @@ func TestParseBootstrapRepositoryName(t *testing.T) {
 			remoteURL: "https://github.com/operation_cwal.git",
 			wantErr:   "unexpected remote URL format",
 		},
+		{
+			name:      "nested scheme path is ambiguous",
+			remoteURL: "https://gitlab.com/group/sub/repo.git",
+			wantErr:   "ambiguous remote URL",
+		},
+		{
+			name:      "deep ssh scheme path is ambiguous",
+			remoteURL: "ssh://git@host/a/b/c/repo.git",
+			wantErr:   "ambiguous remote URL",
+		},
 	}
 
 	for _, tt := range tests {

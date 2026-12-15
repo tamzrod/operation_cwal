@@ -20,18 +20,19 @@ const version = "0.1.0"
 
 // RuntimeConfig holds configuration for the CWAL runtime.
 type RuntimeConfig struct {
-	PackageID       string
-	Branch          string
-	TrustedUpstream string
-	TargetTokens    int
-	WarningTokens   int
-	MaxRetries      int
-	DryRun          bool
-	Verbose         bool
-	Bootstrap       bool   // Run one deterministic bootstrap call and print the packet
-	SessionID       string // Session ID to register for managed execution
-	WriterID        string // Unique writer identity for attempt registration
-	AttemptID       string // Unique attempt identity for this execution
+	PackageID         string
+	Branch            string
+	TrustedRepository string // Trusted owner/repository target; empty means unconstrained
+	TrustedUpstream   string
+	TargetTokens      int
+	WarningTokens     int
+	MaxRetries        int
+	DryRun            bool
+	Verbose           bool
+	Bootstrap         bool   // Run one deterministic bootstrap call and print the packet
+	SessionID         string // Session ID to register for managed execution
+	WriterID          string // Unique writer identity for attempt registration
+	AttemptID         string // Unique attempt identity for this execution
 }
 
 // Runtime is the main CWAL runtime orchestrator.
@@ -131,6 +132,7 @@ func parseFlags() *RuntimeConfig {
 
 	flag.StringVar(&config.PackageID, "package", "V3-P001", "Package ID")
 	flag.StringVar(&config.Branch, "branch", "v3-preparation", "Target branch")
+	flag.StringVar(&config.TrustedRepository, "repository", "", "Trusted owner/repository target (e.g. tamzrod/operation_cwal); empty means unconstrained")
 	flag.StringVar(&config.TrustedUpstream, "upstream", "origin/v3-preparation", "Trusted upstream")
 	flag.IntVar(&config.TargetTokens, "target-tokens", 20000, "Context budget target tokens")
 	flag.IntVar(&config.WarningTokens, "warning-tokens", 16000, "Context budget warning threshold")
@@ -176,14 +178,15 @@ func bootstrapConfigFromRuntime(config *RuntimeConfig) *v3.BootstrapConfig {
 	}
 
 	return &v3.BootstrapConfig{
-		PackageID:       config.PackageID,
-		Branch:          config.Branch,
-		TrustedUpstream: config.TrustedUpstream,
-		TargetTokens:    config.TargetTokens,
-		WarningTokens:   config.WarningTokens,
-		SessionID:       config.SessionID,
-		WriterID:        config.WriterID,
-		AttemptID:       config.AttemptID,
+		PackageID:         config.PackageID,
+		Branch:            config.Branch,
+		TrustedRepository: config.TrustedRepository,
+		TrustedUpstream:   config.TrustedUpstream,
+		TargetTokens:      config.TargetTokens,
+		WarningTokens:     config.WarningTokens,
+		SessionID:         config.SessionID,
+		WriterID:          config.WriterID,
+		AttemptID:         config.AttemptID,
 	}
 }
 

@@ -13,20 +13,20 @@ import (
 
 // BootstrapPacket represents the execution packet assembled by deterministic bootstrap.
 type BootstrapPacket struct {
-	Status           string                 `json:"status"`            // "READY" or "BLOCKED"
-	Reason           string                 `json:"reason,omitempty"`  // Precise blocker reason when BLOCKED
-	Repository       string                 `json:"repository"`        // Repository identity
-	Branch           string                 `json:"branch"`            // Current branch
-	Upstream         string                 `json:"upstream"`          // Trusted upstream
-	Checkpoint       int                    `json:"checkpoint"`        // Current checkpoint number
-	CurrentTask      string                 `json:"current_task"`      // Authorized objective
-	NextTask         string                 `json:"next_task,omitempty"` // Next authorized objective from queue
-	Authority        string                 `json:"authority"`         // Authority level
-	ContextPayload   map[string]interface{} `json:"context_payload"`   // Bounded context references
-	OperationalBudget BudgetInfo            `json:"operational_budget"` // Separately accounted operational budget
-	ProjectBudget    BudgetInfo             `json:"project_budget"`     // Separately accounted project budget
-	PhysicalCapacity CapacityInfo           `json:"physical_capacity"`  // Combined physical capacity constraints
-	Freshness        time.Time              `json:"freshness"`         // Packet generation timestamp
+	Status            string                 `json:"status"`              // "READY" or "BLOCKED"
+	Reason            string                 `json:"reason,omitempty"`    // Precise blocker reason when BLOCKED
+	Repository        string                 `json:"repository"`          // Repository identity
+	Branch            string                 `json:"branch"`              // Current branch
+	Upstream          string                 `json:"upstream"`            // Trusted upstream
+	Checkpoint        int                    `json:"checkpoint"`          // Current checkpoint number
+	CurrentTask       string                 `json:"current_task"`        // Authorized objective
+	NextTask          string                 `json:"next_task,omitempty"` // Next authorized objective from queue
+	Authority         string                 `json:"authority"`           // Authority level
+	ContextPayload    map[string]interface{} `json:"context_payload"`     // Bounded context references
+	OperationalBudget BudgetInfo             `json:"operational_budget"`  // Separately accounted operational budget
+	ProjectBudget     BudgetInfo             `json:"project_budget"`      // Separately accounted project budget
+	PhysicalCapacity  CapacityInfo           `json:"physical_capacity"`   // Combined physical capacity constraints
+	Freshness         time.Time              `json:"freshness"`           // Packet generation timestamp
 }
 
 // BudgetInfo represents context budget information.
@@ -39,23 +39,24 @@ type BudgetInfo struct {
 
 // CapacityInfo represents physical capacity constraints.
 type CapacityInfo struct {
-	ModelLimit        int    `json:"model_limit"`         // Model/engine limit (uncertified when !Verified)
-	GenerationReserve int    `json:"generation_reserve"`  // Reserve for generation
-	AvailableForUse   int    `json:"available_for_use"`   // Available after reserve; -1 when UNKNOWN
-	Verified          bool   `json:"verified"`            // True only when measured against the actual engine
-	Status            string `json:"status"`              // "VERIFIED" or "UNKNOWN"
+	ModelLimit        int    `json:"model_limit"`        // Model/engine limit (uncertified when !Verified)
+	GenerationReserve int    `json:"generation_reserve"` // Reserve for generation
+	AvailableForUse   int    `json:"available_for_use"`  // Available after reserve; -1 when UNKNOWN
+	Verified          bool   `json:"verified"`           // True only when measured against the actual engine
+	Status            string `json:"status"`             // "VERIFIED" or "UNKNOWN"
 }
 
 // BootstrapConfig holds configuration for bootstrap execution.
 type BootstrapConfig struct {
-	PackageID       string
-	Branch          string
-	TrustedUpstream string
-	TargetTokens    int
-	WarningTokens   int
-	SessionID       string
-	WriterID        string // Unique writer identity for attempt registration
-	AttemptID       string // Unique attempt identity for this execution
+	PackageID         string
+	Branch            string
+	TrustedRepository string // Trusted owner/repository target (e.g. "tamzrod/operation_cwal"); empty means unconstrained
+	TrustedUpstream   string
+	TargetTokens      int
+	WarningTokens     int
+	SessionID         string
+	WriterID          string // Unique writer identity for attempt registration
+	AttemptID         string // Unique attempt identity for this execution
 }
 
 // bootstrapCommandRunner executes one command and returns stdout. Injecting it
@@ -127,6 +128,16 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	}
 
 	if err := validateBootstrapIdentity(config, repoInfo, upstream); err != nil {
+		packet.Status = "BLOCKED"
+		packet.Reason = err.Error()
+		return packet, nil
+	}
+
+	// Validate the resolved repository identity against the configured trusted
+	// target before any attempt registration. A substituted owner/repo or a
+	// missing/ambiguous identity must block with no attempt write even when the
+	// package, branch and upstream labels match.
+	if err := validateBootstrapTrustedTarget(config, repoInfo); err != nil {
 		packet.Status = "BLOCKED"
 		packet.Reason = err.Error()
 		return packet, nil
@@ -214,7 +225,7 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	// cwd must never create or consult a nested .cwal store.
 	if config.AttemptID != "" && config.WriterID != "" {
 		provenanceStore := NewProvenanceStore(filepath.Join(repoRoot, ".cwal"))
-		
+
 		// Get baseline SHA for provenance record - this is mandatory for armed authority
 		baselineSHA := ""
 		shaOutput, err := runner.Run("git", "rev-parse", "HEAD")
@@ -229,7 +240,7 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 			packet.Reason = "baseline SHA is empty; cannot register attempt provenance"
 			return packet, nil
 		}
-		
+
 		_, err = provenanceStore.RecordAttemptStart(
 			config.AttemptID,
 			currentTask,
@@ -244,7 +255,7 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 			config.SessionID,
 			"", // ModelID not available at bootstrap time
 		)
-		
+
 		if err != nil {
 			packet.Status = "BLOCKED"
 			packet.Reason = fmt.Sprintf("failed to register attempt provenance: %v", err)
@@ -266,7 +277,7 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 		packet.ProjectBudget = *budgetInfo
 		if budgetInfo.Status == "TRIPPED" {
 			packet.Status = "BLOCKED"
-			packet.Reason = fmt.Sprintf("context budget exceeded: %d >= target %d", 
+			packet.Reason = fmt.Sprintf("context budget exceeded: %d >= target %d",
 				budgetInfo.CurrentUsage, budgetInfo.TargetTokens)
 			return packet, nil
 		}
@@ -276,17 +287,17 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	// project budget must come from the configured thresholds; the package
 	// defaults are only a fallback for fields the caller did not set.
 	contextConfig := newBootstrapContextAccountingConfig(config)
-	
+
 	// Validate budgets are coherent before using them
 	if err := ValidateBootstrapBudgets(contextConfig); err != nil {
 		packet.Status = "BLOCKED"
 		packet.Reason = fmt.Sprintf("invalid context accounting configuration: %v", err)
 		return packet, nil
 	}
-	
+
 	// Extract telemetry for context attribution
 	operationalUsage, projectUsage := extractContextAttribution(ctx, config)
-	
+
 	accounting := EvaluateContextBudget(contextConfig, operationalUsage, projectUsage)
 	packet.OperationalBudget = accounting.GetOperationalBudgetInfo(contextConfig)
 
@@ -345,19 +356,19 @@ func extractContextAttribution(ctx context.Context, config *BootstrapConfig) (op
 	// Create controller and adapter for telemetry extraction
 	controller := NewController(config.PackageID)
 	adapter := NewOpenCodeAdapter(controller)
-	
+
 	// Attempt session-based attribution using tool usage patterns
 	attribution, err := AnalyzeSessionForAttribution(ctx, adapter, config.SessionID)
 	if err != nil || attribution == nil {
 		// Attribution failed - report UNKNOWN for both categories
 		return -1, -1
 	}
-	
+
 	// Only use attributed values when confidence is sufficient
 	if attribution.Confidence < MinimumConfidence {
 		return -1, -1
 	}
-	
+
 	return attribution.OperationalTokens, attribution.ProjectTokens
 }
 
@@ -369,10 +380,10 @@ type RepositoryInfo struct {
 
 // GitBootstrapStatus holds Git reconciliation state for bootstrap.
 type GitBootstrapStatus struct {
-	Dirty             bool
-	Summary           string
-	Diverged          bool
-	DivergenceDetail  string
+	Dirty            bool
+	Summary          string
+	Diverged         bool
+	DivergenceDetail string
 }
 
 // resolveRepositoryIdentity determines repository and branch from Git.
@@ -407,6 +418,9 @@ func resolveRepositoryIdentity(runner bootstrapCommandRunner) (*RepositoryInfo, 
 // parseBootstrapRepositoryName extracts owner/repository from a Git remote
 // URL. It supports scheme URLs, scp-like SSH remotes, and plain paths; the old
 // slash-splitting approach reported scp-like remotes with the host attached.
+// Scheme URLs must carry exactly one owner/repository path: nested segments
+// (for example subgroup layouts) do not identify a unique owner and are
+// rejected as ambiguous instead of silently picking the last two segments.
 func parseBootstrapRepositoryName(remoteURL string) (string, error) {
 	raw := strings.TrimSpace(remoteURL)
 	if raw == "" {
@@ -414,8 +428,10 @@ func parseBootstrapRepositoryName(remoteURL string) (string, error) {
 	}
 
 	path := raw
+	isSchemeURL := false
 	if schemeIndex := strings.Index(path, "://"); schemeIndex >= 0 {
 		// Strip scheme and authority, leaving the repository path.
+		isSchemeURL = true
 		path = path[schemeIndex+3:]
 		if slashIndex := strings.Index(path, "/"); slashIndex >= 0 {
 			path = path[slashIndex+1:]
@@ -432,6 +448,9 @@ func parseBootstrapRepositoryName(remoteURL string) (string, error) {
 	path = strings.Trim(path, "/")
 
 	parts := strings.Split(path, "/")
+	if isSchemeURL && len(parts) > 2 {
+		return "", fmt.Errorf("ambiguous remote URL %s: nested path segments do not identify a unique owner/repository", remoteURL)
+	}
 	if len(parts) < 2 {
 		return "", fmt.Errorf("unexpected remote URL format: %s", remoteURL)
 	}
@@ -499,12 +518,12 @@ func resolveRepositoryRoot(runner bootstrapCommandRunner) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to resolve repository root: %w", err)
 	}
-	
+
 	root := strings.TrimSpace(string(output))
 	if root == "" {
 		return "", fmt.Errorf("repository root is empty")
 	}
-	
+
 	return root, nil
 }
 
@@ -638,13 +657,13 @@ func checkBootstrapBudget(ctx context.Context, config *BootstrapConfig, taskID s
 	// Create controller and adapter for telemetry extraction
 	controller := NewController(config.PackageID)
 	adapter := NewOpenCodeAdapter(controller)
-	
+
 	// Extract completed-request telemetry
 	telemetry, err := adapter.GetCompletedRequestTelemetry(ctx, config.SessionID)
 	if err != nil {
 		return nil, fmt.Errorf("telemetry extraction failed: %w", err)
 	}
-	
+
 	if telemetry == nil {
 		return &BudgetInfo{
 			TargetTokens:  config.TargetTokens,
@@ -653,19 +672,19 @@ func checkBootstrapBudget(ctx context.Context, config *BootstrapConfig, taskID s
 			Status:        "UNKNOWN",
 		}, nil
 	}
-	
+
 	// Evaluate budget decision
 	budgetEnforcer := NewContextBudgetEnforcer()
 	budgetEnforcer.SetBudgetTargets(config.TargetTokens, config.WarningTokens)
-	
+
 	decision := budgetEnforcer.EvaluateCompletedRequest(telemetry)
-	
+
 	info := &BudgetInfo{
 		TargetTokens:  config.TargetTokens,
 		WarningTokens: config.WarningTokens,
 		CurrentUsage:  decision.Occupancy,
 	}
-	
+
 	switch decision.Decision {
 	case CompletedRequestDecisionTrip:
 		info.Status = "TRIPPED"
@@ -678,7 +697,7 @@ func checkBootstrapBudget(ctx context.Context, config *BootstrapConfig, taskID s
 	default:
 		info.Status = "UNKNOWN"
 	}
-	
+
 	return info, nil
 }
 
@@ -808,7 +827,7 @@ func validateBootstrapAttemptRegistration(config *BootstrapConfig, auth Authorit
 	if config == nil {
 		return fmt.Errorf("bootstrap config is nil")
 	}
-	
+
 	// ARMED_AUTONOMOUS requires mandatory attempt registration
 	if auth == AuthorityArmedAutonomous {
 		if strings.TrimSpace(config.AttemptID) == "" {
@@ -818,7 +837,7 @@ func validateBootstrapAttemptRegistration(config *BootstrapConfig, auth Authorit
 			return fmt.Errorf("ARMED_AUTONOMOUS authority requires non-empty WriterID")
 		}
 	}
-	
+
 	return nil
 }
 
@@ -843,6 +862,51 @@ func validateBootstrapIdentity(config *BootstrapConfig, repo *RepositoryInfo, up
 		if upstream != config.TrustedUpstream {
 			return fmt.Errorf("unexpected upstream %q: configured %q", upstream, config.TrustedUpstream)
 		}
+	}
+
+	return nil
+}
+
+// validBootstrapRepoIdentity reports whether s is a well-formed owner/repository
+// identity: exactly one slash with non-empty owner and repository segments.
+func validBootstrapRepoIdentity(s string) bool {
+	parts := strings.Split(s, "/")
+	if len(parts) != 2 {
+		return false
+	}
+	return parts[0] != "" && parts[1] != ""
+}
+
+// validateBootstrapTrustedTarget validates the resolved repository identity
+// against the configured trusted target before attempt registration. The
+// resolved identity must be present and unambiguous; a configured trusted
+// target must itself be well-formed and match the resolved identity exactly.
+// An empty configured target means "not constrained" and only requires a
+// well-formed resolved identity. This check runs before any attempt write, so
+// a substituted owner/repo or missing/ambiguous identity blocks with no
+// registration even when package, branch and upstream labels match.
+func validateBootstrapTrustedTarget(config *BootstrapConfig, repo *RepositoryInfo) error {
+	if config == nil {
+		return fmt.Errorf("bootstrap config is nil")
+	}
+	if repo == nil {
+		return fmt.Errorf("repository identity is nil")
+	}
+
+	resolved := strings.TrimSpace(repo.Repository)
+	if !validBootstrapRepoIdentity(resolved) {
+		return fmt.Errorf("missing or ambiguous repository identity %q: expected owner/repository", repo.Repository)
+	}
+
+	trusted := strings.TrimSpace(config.TrustedRepository)
+	if trusted == "" {
+		return nil
+	}
+	if !validBootstrapRepoIdentity(trusted) {
+		return fmt.Errorf("ambiguous configured trusted target %q: expected owner/repository", config.TrustedRepository)
+	}
+	if resolved != trusted {
+		return fmt.Errorf("unexpected repository %q: configured trusted target %q", resolved, trusted)
 	}
 
 	return nil

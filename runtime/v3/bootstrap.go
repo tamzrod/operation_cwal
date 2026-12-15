@@ -220,34 +220,19 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	return packet, nil
 }
 
-// extractContextAttribution attempts to attribute completed-request telemetry tokens
-// to operational vs project context categories. Returns (operationalUsage, projectUsage)
-// where -1 indicates UNKNOWN when attribution is not possible.
-//
-// Attribution methodology:
-// - Analyze session message patterns to classify tool usage as operational or project
-// - Operational: CWAL principles, authority, methodology, ICC navigation (state reads, workflow docs)
-// - Project: task-specific source, documents, tool results (source edits, tests, builds)
-// - Apply confidence thresholds; report UNKNOWN when attribution is ambiguous
-// - Conservative approach: fail closed on insufficient confidence to avoid false precision
+// extractContextAttribution reports the operational and project usage for the
+// deterministic bootstrap entry. MT13 instrumentation found that attributing
+// completed-request telemetry here invoked the model/service boundary (opencode
+// session export) on every READY packet, contradicting the documented contract
+// that bootstrap performs no model-driven mechanical analysis. The bare-command
+// lifecycle precedes any managed model session, so attribution is not possible
+// at this entry: both categories are reported as explicit UNKNOWN (-1) without
+// invoking the boundary. Session-based attribution remains available to the
+// execution path through AnalyzeSessionForAttribution; reconnecting it to
+// bootstrap would require an injectable, boundary-free seam and its own bounded
+// microtask.
 func extractContextAttribution(ctx context.Context, config *BootstrapConfig) (operationalUsage int, projectUsage int) {
-	// Create controller and adapter for telemetry extraction
-	controller := NewController(config.PackageID)
-	adapter := NewOpenCodeAdapter(controller)
-
-	// Attempt session-based attribution using tool usage patterns
-	attribution, err := AnalyzeSessionForAttribution(ctx, adapter, config.SessionID)
-	if err != nil || attribution == nil {
-		// Attribution failed - report UNKNOWN for both categories
-		return -1, -1
-	}
-
-	// Only use attributed values when confidence is sufficient
-	if attribution.Confidence < MinimumConfidence {
-		return -1, -1
-	}
-
-	return attribution.OperationalTokens, attribution.ProjectTokens
+	return UnknownUsage, UnknownUsage
 }
 
 // RepositoryInfo holds repository identity information.
@@ -530,53 +515,25 @@ func parseBootstrapAuthority(s string) Authority {
 	}
 }
 
-// checkBootstrapBudget checks context budget using completed-request telemetry.
+// checkBootstrapBudget reports the project budget for the deterministic
+// bootstrap entry. MT13 instrumentation found that consulting completed-request
+// telemetry here invoked the model/service boundary (opencode session export)
+// on every READY packet, contradicting the documented contract that bootstrap
+// performs no model-driven mechanical analysis and the roadmap requirement of
+// no intermediate model-driven mechanical analysis. The bare-command lifecycle
+// precedes any managed model session, so completed-request telemetry is
+// unavailable at this entry by construction: the budget is reported as explicit
+// UNKNOWN without invoking the boundary. The execution path (Runtime.
+// executeMicrotask) remains the sole consumer of completed-request telemetry
+// gating; reconnecting a live telemetry source to bootstrap would require an
+// injectable, boundary-free seam and its own bounded microtask.
 func checkBootstrapBudget(ctx context.Context, config *BootstrapConfig, taskID string) (*BudgetInfo, error) {
-	// Create controller and adapter for telemetry extraction
-	controller := NewController(config.PackageID)
-	adapter := NewOpenCodeAdapter(controller)
-
-	// Extract completed-request telemetry
-	telemetry, err := adapter.GetCompletedRequestTelemetry(ctx, config.SessionID)
-	if err != nil {
-		return nil, fmt.Errorf("telemetry extraction failed: %w", err)
-	}
-
-	if telemetry == nil {
-		return &BudgetInfo{
-			TargetTokens:  config.TargetTokens,
-			WarningTokens: config.WarningTokens,
-			CurrentUsage:  -1,
-			Status:        "UNKNOWN",
-		}, nil
-	}
-
-	// Evaluate budget decision
-	budgetEnforcer := NewContextBudgetEnforcer()
-	budgetEnforcer.SetBudgetTargets(config.TargetTokens, config.WarningTokens)
-
-	decision := budgetEnforcer.EvaluateCompletedRequest(telemetry)
-
-	info := &BudgetInfo{
+	return &BudgetInfo{
 		TargetTokens:  config.TargetTokens,
 		WarningTokens: config.WarningTokens,
-		CurrentUsage:  decision.Occupancy,
-	}
-
-	switch decision.Decision {
-	case CompletedRequestDecisionTrip:
-		info.Status = "TRIPPED"
-	case CompletedRequestDecisionWarning:
-		info.Status = "WARNING"
-	case CompletedRequestDecisionVerified:
-		info.Status = "WITHIN_BUDGET"
-	case CompletedRequestDecisionStale, CompletedRequestDecisionUnknown:
-		info.Status = "UNKNOWN"
-	default:
-		info.Status = "UNKNOWN"
-	}
-
-	return info, nil
+		CurrentUsage:  UnknownUsage,
+		Status:        "UNKNOWN",
+	}, nil
 }
 
 // newBootstrapContextAccountingConfig derives the separate context accounting

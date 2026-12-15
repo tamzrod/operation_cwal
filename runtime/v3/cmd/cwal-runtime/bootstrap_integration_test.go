@@ -2,11 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	v3 "github.com/tamzrod/operation_cwal/runtime/v3"
 )
@@ -27,6 +28,14 @@ import (
 //   - the upstream-broken fixture (negative control) breaks only the upstream
 //     and requires an upstream blocker exit 1; neither the READY nor the dirty
 //     test may pass on this diagnostic.
+//
+// MT13 additionally instruments every repaired fixture at the model and child
+// invocation boundaries with deterministic counting fakes (`opencode` for the
+// model boundary, `python3` for the ICC child boundary): successful
+// initialization and each blocked path must record zero invocations, replacing
+// the previous elapsed-time and substring proxies. A negative control proves
+// the forbidden-call assertion detects a deliberately invoked fake without any
+// live execution.
 
 const (
 	mt12TaskID     = "MT12-TASK"
@@ -103,16 +112,97 @@ func mt12ArmedArgs() []string {
 	}
 }
 
+// ---------------------------------------------------------------------------
+// MT13 — Instrument the repaired MT12 fixtures at model and child invocation
+// boundaries with deterministic counting fakes.
+//
+// The CLI binary remains unmodified production code; the fakes are the only
+// counting mechanism, installed as PATH shims exactly like the MT11 wrappers:
+//
+//   - the model invocation boundary fake (`opencode`) records every model or
+//     session invocation the OpenCode adapter could make;
+//   - the child invocation boundary fake (`python3`) records every ICC query
+//     engine child process the runtime could spawn.
+//
+// Together with the legitimate deterministic Git/state child processes already
+// counted by the MT11 wrappers, these are the complete child-process surface of
+// the v3 runtime: nothing else is ever exec'd. On successful initialization and
+// on each blocked path the fixtures require zero recorded invocations at both
+// boundaries, replacing the previous elapsed-time and substring proxies.
+// ---------------------------------------------------------------------------
+
+// mt13FakeExitStatus is the deterministic exit status of every counting fake.
+const mt13FakeExitStatus = 97
+
+// mt13InstallCountingFakes installs deterministic counting fakes at the model
+// and child invocation boundaries and returns the shared invocation log path.
+// Build the CLI before installing: the build must never run through the fakes.
+func mt13InstallCountingFakes(t *testing.T) string {
+	t.Helper()
+	bin := t.TempDir()
+	logPath := filepath.Join(bin, "invocations.log")
+
+	for _, name := range []string{"opencode", "python3"} {
+		script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"%s $*\" >> \"$MT13_LOG\"\nexit %d\n",
+			name, mt13FakeExitStatus)
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
+			t.Fatalf("write %s fake: %v", name, err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("MT13_LOG", logPath)
+	return logPath
+}
+
+// mt13ForbiddenCalls returns every invocation recorded at the model or child
+// invocation boundary fakes, in recording order. A missing log means zero
+// invocations: the fakes create it only when invoked.
+func mt13ForbiddenCalls(t *testing.T, logPath string) []string {
+	t.Helper()
+	data, err := os.ReadFile(logPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		t.Fatalf("read invocation log: %v", err)
+	}
+	var calls []string
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			calls = append(calls, line)
+		}
+	}
+	return calls
+}
+
+// mt13CheckForbiddenCalls is the detection logic behind the forbidden-call
+// assertion: any recorded invocation at a forbidden boundary is an error.
+func mt13CheckForbiddenCalls(calls []string) error {
+	if len(calls) > 0 {
+		return fmt.Errorf("forbidden model/child invocations recorded (%d): %v", len(calls), calls)
+	}
+	return nil
+}
+
+// mt13AssertNoForbiddenCalls fails the test when any forbidden invocation is
+// recorded at the model or child invocation boundary.
+func mt13AssertNoForbiddenCalls(t *testing.T, logPath string) {
+	t.Helper()
+	if err := mt13CheckForbiddenCalls(mt13ForbiddenCalls(t, logPath)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestBootstrapIntegrationReady requires the actual CLI to exit 0 with a READY
 // packet on the repaired fixture and asserts the packet's full identity.
 func TestBootstrapIntegrationReady(t *testing.T) {
 	root, _ := mt12FixtureRepo(t)
 	bin := mt11BuildCLI(t)
+	logPath := mt13InstallCountingFakes(t)
 	head := strings.TrimSpace(mt11RunGit(t, root, "rev-parse", "HEAD"))
 
-	start := time.Now()
 	stdout, stderr, exit := mt11RunCLI(t, bin, root, mt12ArmedArgs()...)
-	elapsed := time.Since(start)
 
 	if exit != 0 {
 		t.Fatalf("actual CLI READY exit = %d, want 0; stderr: %s", exit, stderr)
@@ -167,7 +257,9 @@ func TestBootstrapIntegrationReady(t *testing.T) {
 		t.Fatalf("attempt identity = %+v (head %s)", record, head)
 	}
 
-	t.Logf("Bootstrap integration READY passed in %v", elapsed)
+	// MT13: successful initialization records zero invocations at the model and
+	// child invocation boundaries.
+	mt13AssertNoForbiddenCalls(t, logPath)
 }
 
 // TestBootstrapIntegrationDirtyReachesDirtyCheck requires the dirty fixture to
@@ -178,6 +270,7 @@ func TestBootstrapIntegrationDirtyReachesDirtyCheck(t *testing.T) {
 	root, _ := mt12FixtureRepo(t)
 	mt11WriteFile(t, root, "dirty.txt", "uncommitted change\n")
 	bin := mt11BuildCLI(t)
+	logPath := mt13InstallCountingFakes(t)
 
 	stdout, stderr, exit := mt11RunCLI(t, bin, root, mt12ArmedArgs()...)
 	if exit != 1 {
@@ -205,6 +298,10 @@ func TestBootstrapIntegrationDirtyReachesDirtyCheck(t *testing.T) {
 	if _, err := os.Stat(attemptPath); !os.IsNotExist(err) {
 		t.Fatalf("attempt record must not exist for a dirty fixture; stat error = %v", err)
 	}
+
+	// MT13: the blocked path records zero invocations at the model and child
+	// invocation boundaries.
+	mt13AssertNoForbiddenCalls(t, logPath)
 }
 
 // TestBootstrapIntegrationUpstreamBroken is the negative control: the upstream
@@ -224,6 +321,7 @@ func TestBootstrapIntegrationUpstreamBroken(t *testing.T) {
 		t.Fatalf("remove bare remote: %v", err)
 	}
 	bin := mt11BuildCLI(t)
+	logPath := mt13InstallCountingFakes(t)
 
 	stdout, stderr, exit := mt11RunCLI(t, bin, root, mt12ArmedArgs()...)
 	if exit != 1 {
@@ -250,32 +348,79 @@ func TestBootstrapIntegrationUpstreamBroken(t *testing.T) {
 	if _, err := os.Stat(attemptPath); !os.IsNotExist(err) {
 		t.Fatalf("attempt record must not exist for an upstream-broken fixture; stat error = %v", err)
 	}
+
+	// MT13: the blocked path records zero invocations at the model and child
+	// invocation boundaries.
+	mt13AssertNoForbiddenCalls(t, logPath)
 }
 
 // TestBootstrapIntegrationNoModelAnalysis verifies that bootstrap performs no
-// model-driven mechanical analysis on the repaired fixture: the actual CLI
-// completes quickly with a READY packet and emits no adapter/watchdog output.
+// model-driven mechanical analysis on the repaired fixture. MT13 replaced the
+// previous elapsed-time and substring proxies with deterministic counting fakes
+// at the model and child invocation boundaries: the actual CLI must complete
+// with a READY packet while recording zero invocations at both boundaries.
 func TestBootstrapIntegrationNoModelAnalysis(t *testing.T) {
 	root, _ := mt12FixtureRepo(t)
 	bin := mt11BuildCLI(t)
+	logPath := mt13InstallCountingFakes(t)
 
-	start := time.Now()
 	stdout, stderr, exit := mt11RunCLI(t, bin, root, mt12ArmedArgs()...)
-	elapsed := time.Since(start)
 
 	if exit != 0 {
 		t.Fatalf("actual CLI exit = %d, want 0; stderr: %s", exit, stderr)
 	}
-	// Bootstrap should complete in well under 2 seconds for a fixture repo
-	// (no model calls, no network, just Git and file checks).
-	if elapsed > 2*time.Second {
-		t.Errorf("bootstrap took %v, suggesting model-driven analysis may have occurred", elapsed)
-	}
-	if strings.Contains(stdout, "adapter") || strings.Contains(stdout, "watchdog") {
-		t.Error("bootstrap output suggests adapter/watchdog initialization occurred")
+	packet := mt11ParsePacket(t, stdout)
+	if packet.Status != "READY" || packet.Reason != "" {
+		t.Fatalf("packet = %s (%s), want READY with no reason", packet.Status, packet.Reason)
 	}
 
-	t.Logf("Bootstrap completed in %v (no model analysis detected)", elapsed)
+	// MT13: the counting fakes are present and recording; a READY bootstrap
+	// must have invoked neither boundary. This replaces the elapsed-time proxy
+	// (bootstrap duration suggested model analysis) and the substring proxy
+	// (adapter/watchdog text in output suggested initialization).
+	mt13AssertNoForbiddenCalls(t, logPath)
+}
+
+// TestMT13NegativeControlDetectsDeliberateFakeInvocation is the MT13 negative
+// control: each counting fake is deliberately invoked in harness control — no
+// CLI execution and no live model session — and the forbidden-call assertion's
+// detection logic must detect it. This proves the zero-call assertions are not
+// vacuous: the fakes record, and the same check used by the assertions flags
+// any recorded invocation.
+func TestMT13NegativeControlDetectsDeliberateFakeInvocation(t *testing.T) {
+	logPath := mt13InstallCountingFakes(t)
+
+	// Sanity: with nothing invoked, the detection logic passes on an empty log.
+	if err := mt13CheckForbiddenCalls(mt13ForbiddenCalls(t, logPath)); err != nil {
+		t.Fatalf("detection logic must pass on an empty log: %v", err)
+	}
+
+	// Deliberately invoke each fake in harness control. The fakes exit with the
+	// deterministic fake status; only the recorded invocation matters.
+	deliberate := [][2]string{
+		{"opencode", "session list"},       // model invocation boundary
+		{"python3", "icc_query.py --json"}, // child invocation boundary
+	}
+	for _, inv := range deliberate {
+		cmd := exec.Command(inv[0], strings.Fields(inv[1])...)
+		cmd.Dir = t.TempDir()
+		if err := cmd.Run(); err == nil {
+			t.Fatalf("fake %s must exit with the deterministic fake status %d", inv[0], mt13FakeExitStatus)
+		}
+	}
+
+	// The forbidden-call assertion's detection logic must detect both.
+	calls := mt13ForbiddenCalls(t, logPath)
+	if err := mt13CheckForbiddenCalls(calls); err == nil {
+		t.Fatalf("forbidden-call assertion did not detect deliberate fake invocations; recorded: %v", calls)
+	}
+	var want []string
+	for _, inv := range deliberate {
+		want = append(want, strings.TrimSpace(inv[0]+" "+inv[1]))
+	}
+	if got, wantJoined := strings.Join(calls, "|"), strings.Join(want, "|"); got != wantJoined {
+		t.Fatalf("recorded invocations = %q, want exactly %q", got, wantJoined)
+	}
 }
 
 // TestBootstrapIntegrationToolCallCount verifies that bootstrap performs a

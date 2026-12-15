@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 133
+Checkpoint: 134
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -17,9 +17,9 @@ Status: COMPLETED
 Task record: workflow/v3/tasks/V3-P001-VERIFICATION-TRANSITION-INTEGRATION.md
 Role: bounded implementer
 Attempt: 1
-Next action: Promote to CP134 checkpoint with verification/transition integration and deterministic next-task selection.
-HEAD: de08fbf
-Baseline meaning: immutable parent of CP134 promotion.
+Next action: Promote to CP135 checkpoint with verification/transition integration and deterministic next-task selection.
+HEAD: 182b36f
+Baseline meaning: immutable parent of CP135 promotion.
 ## Queued objectives
 - PRIORITY: correct R5 scoped publication and actual remote verification; then R1 mandatory registration and deterministic next-task advancement, isolated bare-command integration and independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending
@@ -40,7 +40,7 @@ Attempt IDs/outcomes: prior detailed ledger preserved at immutable CP115 state; 
 Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 integration pending dependencies; MT09 metadata reconciliation recorded. Prior detailed lineage in CP115 state.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP133.md
+Checkpoint record: workflow/v3/checkpoints/CP134.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP121 V2 control snapshot preserved at f57aaf5836c06d9e4d8a461c658cc2b4423030f8; owner authorizes V3 governance migration at CP122. Owner reports CP123 looping execution stopped; local quiescence and overlay unverified. Reconcile before edits. Prior corrective attempt outcome unknown; no failure inferred. CP123 interruption is not a completed failed attempt; preserve counters. Migration attempt registration was not demonstrated (state remained 0). CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

@@ -3,6 +3,7 @@ package v3
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -79,12 +80,15 @@ func newReadyBootstrapFixture(t *testing.T) (*fixtureBootstrapRunner, string) {
 	t.Chdir(root)
 
 	runner := newFixtureBootstrapRunner()
+	runner.set(root+"\n", "git", "rev-parse", "--show-toplevel")
 	runner.set("https://github.com/tamzrod/operation_cwal.git\n", "git", "config", "--get", "remote.origin.url")
 	runner.set("v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "HEAD")
 	runner.set("origin/v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	runner.set("", "git", "status", "--short")
 	runner.set("0\t0\n", "git", "rev-list", "--left-right", "--count", "origin/v3-preparation...HEAD")
-	runner.set(fixtureBootstrapState("V3-P001", "ARMED_AUTONOMOUS", fixtureBootstrapTask), "cat", "workflow/v3/state.md")
+	
+	statePath := filepath.Join(root, "workflow", "v3", "state.md")
+	runner.set(fixtureBootstrapState("V3-P001", "ARMED_AUTONOMOUS", fixtureBootstrapTask), "cat", statePath)
 	// Baseline SHA for attempt registration
 	runner.set("fixture-baseline-sha-12345\n", "git", "rev-parse", "HEAD")
 
@@ -136,90 +140,96 @@ func TestBootstrapFixtureProductionReady(t *testing.T) {
 func TestBootstrapFixtureProductionBlocked(t *testing.T) {
 	tests := []struct {
 		name       string
-		mutate     func(*fixtureBootstrapRunner)
+		mutate     func(*fixtureBootstrapRunner, string)
 		wantReason string
 	}{
 		{
 			name: "dirty working tree",
-			mutate: func(r *fixtureBootstrapRunner) {
+			mutate: func(r *fixtureBootstrapRunner, root string) {
 				r.set(" M runtime/v3/bootstrap.go\n", "git", "status", "--short")
 			},
 			wantReason: "working tree is dirty",
 		},
 		{
 			name: "diverged upstream",
-			mutate: func(r *fixtureBootstrapRunner) {
+			mutate: func(r *fixtureBootstrapRunner, root string) {
 				r.set("1\t2\n", "git", "rev-list", "--left-right", "--count", "origin/v3-preparation...HEAD")
 			},
 			wantReason: "branch has diverged",
 		},
 		{
 			name: "reconciliation unavailable",
-			mutate: func(r *fixtureBootstrapRunner) {
+			mutate: func(r *fixtureBootstrapRunner, root string) {
 				r.setErr(fmt.Errorf("bad revision"), "git", "rev-list", "--left-right", "--count", "origin/v3-preparation...HEAD")
 			},
 			wantReason: "failed to compare with upstream",
 		},
 		{
 			name: "missing repository",
-			mutate: func(r *fixtureBootstrapRunner) {
+			mutate: func(r *fixtureBootstrapRunner, root string) {
 				r.setErr(fmt.Errorf("not a git repository"), "git", "config", "--get", "remote.origin.url")
 			},
 			wantReason: "failed to resolve repository identity",
 		},
 		{
 			name: "unresolvable configured upstream",
-			mutate: func(r *fixtureBootstrapRunner) {
+			mutate: func(r *fixtureBootstrapRunner, root string) {
 				r.setErr(fmt.Errorf("no upstream"), "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 			},
 			wantReason: "failed to resolve configured upstream",
 		},
 		{
 			name: "branch mismatch",
-			mutate: func(r *fixtureBootstrapRunner) {
+			mutate: func(r *fixtureBootstrapRunner, root string) {
 				r.set("main\n", "git", "rev-parse", "--abbrev-ref", "HEAD")
 			},
 			wantReason: "unexpected branch",
 		},
 		{
 			name: "missing state file",
-			mutate: func(r *fixtureBootstrapRunner) {
-				r.setErr(fmt.Errorf("no such file"), "cat", "workflow/v3/state.md")
+			mutate: func(r *fixtureBootstrapRunner, root string) {
+				statePath := filepath.Join(root, "workflow", "v3", "state.md")
+				r.setErr(fmt.Errorf("no such file"), "cat", statePath)
 			},
 			wantReason: "failed to read state file",
 		},
 		{
 			name: "package mismatch",
-			mutate: func(r *fixtureBootstrapRunner) {
-				r.set(fixtureBootstrapState("V3-OTHER", "ARMED_AUTONOMOUS", fixtureBootstrapTask), "cat", "workflow/v3/state.md")
+			mutate: func(r *fixtureBootstrapRunner, root string) {
+				statePath := filepath.Join(root, "workflow", "v3", "state.md")
+				r.set(fixtureBootstrapState("V3-OTHER", "ARMED_AUTONOMOUS", fixtureBootstrapTask), "cat", statePath)
 			},
 			wantReason: "unexpected state package ID",
 		},
 		{
 			name: "missing current task",
-			mutate: func(r *fixtureBootstrapRunner) {
-				r.set("# CWAL V3 State\nPackage ID: V3-P001\nExecution: ARMED_AUTONOMOUS\n", "cat", "workflow/v3/state.md")
+			mutate: func(r *fixtureBootstrapRunner, root string) {
+				statePath := filepath.Join(root, "workflow", "v3", "state.md")
+				r.set("# CWAL V3 State\nPackage ID: V3-P001\nExecution: ARMED_AUTONOMOUS\n", "cat", statePath)
 			},
 			wantReason: "no CURRENT task found",
 		},
 		{
 			name: "unknown authority",
-			mutate: func(r *fixtureBootstrapRunner) {
-				r.set(fixtureBootstrapState("V3-P001", "INVALID", fixtureBootstrapTask), "cat", "workflow/v3/state.md")
+			mutate: func(r *fixtureBootstrapRunner, root string) {
+				statePath := filepath.Join(root, "workflow", "v3", "state.md")
+				r.set(fixtureBootstrapState("V3-P001", "INVALID", fixtureBootstrapTask), "cat", statePath)
 			},
 			wantReason: "authority unknown or invalid",
 		},
 		{
 			name: "insufficient authority",
-			mutate: func(r *fixtureBootstrapRunner) {
-				r.set(fixtureBootstrapState("V3-P001", "READ_ONLY", fixtureBootstrapTask), "cat", "workflow/v3/state.md")
+			mutate: func(r *fixtureBootstrapRunner, root string) {
+				statePath := filepath.Join(root, "workflow", "v3", "state.md")
+				r.set(fixtureBootstrapState("V3-P001", "READ_ONLY", fixtureBootstrapTask), "cat", statePath)
 			},
 			wantReason: "insufficient authority",
 		},
 		{
 			name: "missing context reference",
-			mutate: func(r *fixtureBootstrapRunner) {
-				r.set(fixtureBootstrapState("V3-P001", "ARMED_AUTONOMOUS", "V3-P001-MISSING-TASK"), "cat", "workflow/v3/state.md")
+			mutate: func(r *fixtureBootstrapRunner, root string) {
+				statePath := filepath.Join(root, "workflow", "v3", "state.md")
+				r.set(fixtureBootstrapState("V3-P001", "ARMED_AUTONOMOUS", "V3-P001-MISSING-TASK"), "cat", statePath)
 			},
 			wantReason: "missing required context reference",
 		},
@@ -227,8 +237,8 @@ func TestBootstrapFixtureProductionBlocked(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			runner, _ := newReadyBootstrapFixture(t)
-			tt.mutate(runner)
+			runner, root := newReadyBootstrapFixture(t)
+			tt.mutate(runner, root)
 
 			packet, err := bootstrapWithRunner(context.Background(), fixtureBootstrapConfig(), runner)
 			if err != nil {

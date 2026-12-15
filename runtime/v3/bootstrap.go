@@ -95,6 +95,16 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 		ContextPayload: make(map[string]interface{}),
 	}
 
+	// Phase 0.5: Resolve repository root once for all subsequent path operations.
+	// This ensures state, task, provenance and context paths are resolved relative
+	// to the repository root, not the current working directory.
+	repoRoot, err := resolveRepositoryRoot(runner)
+	if err != nil {
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("failed to resolve repository root: %v", err)
+		return packet, nil
+	}
+
 	// Phase 1: Resolve repository identity and Git state
 	repoInfo, err := resolveRepositoryIdentity(runner)
 	if err != nil {
@@ -143,8 +153,8 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 		return packet, nil
 	}
 
-	// Phase 3: Load and validate state.md
-	stateContent, err := readStateFile(runner)
+	// Phase 3: Load and validate state.md from repository root
+	stateContent, err := readStateFileFromRoot(runner, repoRoot)
 	if err != nil {
 		packet.Status = "BLOCKED"
 		packet.Reason = fmt.Sprintf("failed to read state file: %v", err)
@@ -279,8 +289,8 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	// Phase 7: Set physical capacity constraints using verified configuration
 	packet.PhysicalCapacity = accounting.GetPhysicalCapacityInfo(contextConfig)
 
-	// Phase 8: Assemble context payload with verified bounded references
-	payload, err := assembleBootstrapContextPayload(currentTask)
+	// Phase 8: Assemble context payload with verified bounded references from repository root
+	payload, err := assembleBootstrapContextPayloadFromRoot(currentTask, repoRoot)
 	if err != nil {
 		packet.Status = "BLOCKED"
 		packet.Reason = fmt.Sprintf("context payload unavailable: %v", err)
@@ -455,11 +465,38 @@ func checkBootstrapGitStatus(runner bootstrapCommandRunner, upstream string) (*G
 	return status, nil
 }
 
+// resolveRepositoryRoot determines the repository root directory using Git.
+// This ensures all subsequent path operations are relative to the repository root,
+// not the current working directory.
+func resolveRepositoryRoot(runner bootstrapCommandRunner) (string, error) {
+	output, err := runner.Run("git", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", fmt.Errorf("failed to resolve repository root: %w", err)
+	}
+	
+	root := strings.TrimSpace(string(output))
+	if root == "" {
+		return "", fmt.Errorf("repository root is empty")
+	}
+	
+	return root, nil
+}
+
 // readStateFile reads the state.md file content.
 func readStateFile(runner bootstrapCommandRunner) (string, error) {
 	output, err := runner.Run("cat", "workflow/v3/state.md")
 	if err != nil {
 		return "", fmt.Errorf("failed to read state file: %w", err)
+	}
+	return string(output), nil
+}
+
+// readStateFileFromRoot reads the state.md file content from the repository root.
+func readStateFileFromRoot(runner bootstrapCommandRunner, repoRoot string) (string, error) {
+	statePath := filepath.Join(repoRoot, "workflow", "v3", "state.md")
+	output, err := runner.Run("cat", statePath)
+	if err != nil {
+		return "", fmt.Errorf("failed to read state file from %s: %w", statePath, err)
 	}
 	return string(output), nil
 }
@@ -652,14 +689,22 @@ type bootstrapContextReference struct {
 // reported; the reference bodies are deliberately not loaded or claimed as
 // model context.
 func assembleBootstrapContextPayload(currentTask string) (map[string]interface{}, error) {
+	return assembleBootstrapContextPayloadFromRoot(currentTask, ".")
+}
+
+// assembleBootstrapContextPayloadFromRoot validates the bounded context references
+// from the repository root instead of emitting unconditional paths. A READY packet
+// therefore cannot point at missing, empty, or unsafe references. Observed byte sizes
+// are reported; the reference bodies are deliberately not loaded or claimed as model context.
+func assembleBootstrapContextPayloadFromRoot(currentTask string, repoRoot string) (map[string]interface{}, error) {
 	if !bootstrapTaskIDPattern.MatchString(currentTask) {
 		return nil, fmt.Errorf("invalid CURRENT task identifier %q", currentTask)
 	}
 
 	references := []bootstrapContextReference{
-		{Key: "state_file", Path: filepath.Join("workflow", "v3", "state.md"), Required: true},
-		{Key: "task_record", Path: filepath.Join("workflow", "v3", "tasks", currentTask+".md"), Required: true},
-		{Key: "roadmap", Path: filepath.Join("planning", "V3-RUNTIME-FIRST-ROADMAP.md"), Required: true},
+		{Key: "state_file", Path: filepath.Join(repoRoot, "workflow", "v3", "state.md"), Required: true},
+		{Key: "task_record", Path: filepath.Join(repoRoot, "workflow", "v3", "tasks", currentTask+".md"), Required: true},
+		{Key: "roadmap", Path: filepath.Join(repoRoot, "planning", "V3-RUNTIME-FIRST-ROADMAP.md"), Required: true},
 	}
 
 	payload := make(map[string]interface{}, len(references)*2)

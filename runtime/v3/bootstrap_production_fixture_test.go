@@ -85,8 +85,10 @@ func newReadyBootstrapFixture(t *testing.T) (*fixtureBootstrapRunner, string) {
 	runner.set("v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "HEAD")
 	runner.set("origin/v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	runner.set("", "git", "status", "--short")
+	// MT10: the trusted upstream is fetched exactly once during initialization.
+	runner.set("", "git", "fetch", "origin")
 	runner.set("0\t0\n", "git", "rev-list", "--left-right", "--count", "origin/v3-preparation...HEAD")
-	
+
 	statePath := filepath.Join(root, "workflow", "v3", "state.md")
 	runner.set(fixtureBootstrapState("V3-P001", "ARMED_AUTONOMOUS", fixtureBootstrapTask), "cat", statePath)
 	// Baseline SHA for attempt registration

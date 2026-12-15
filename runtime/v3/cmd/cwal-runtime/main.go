@@ -60,6 +60,17 @@ type Runtime struct {
 	// identity instead of re-reading or re-parsing state.
 	snapshot *v3.StateSnapshot
 
+	// initialization caches the single consolidated initialization result (MT10):
+	// one call resolves root, authority, writer, branch, tracking and
+	// cleanliness, fetches once and fast-forwards only clean strictly behind.
+	// The controller consumes this same result instead of re-resolving Git or
+	// re-reading state.
+	initialization *v3.InitializationResult
+
+	// initialize is the injectable consolidated initialization seam (MT10); nil
+	// uses the production v3.InitializeProduction path with the real Git runner.
+	initialize func(cfg *RuntimeConfig) (*v3.InitializationResult, error)
+
 	// pendingVerification holds the captured verification evidence awaiting a
 	// verified publication identity (MT05/MT06). It is never dispatched
 	// without one.
@@ -410,7 +421,13 @@ func (r *Runtime) runDryRun() error {
 	return nil
 }
 
-// reconcile performs Git reconciliation.
+// reconcile performs Git reconciliation through the single consolidated
+// initialization call (MT10): one call resolves root, authority, writer,
+// branch, tracking and cleanliness, fetches the trusted upstream once and
+// fast-forwards only a clean strictly-behind checkout. The controller consumes
+// the same result; no duplicate manual Git or state resolution happens here.
+// Any negative control (dirty, wrong target/ref, ahead, diverged, failed fetch,
+// second writer, unknown authority) blocks before execution without discard.
 func (r *Runtime) reconcile() error {
 	log.Printf("Phase 1: Reconciliation")
 
@@ -418,41 +435,71 @@ func (r *Runtime) reconcile() error {
 		return err
 	}
 
-	// Check Git status
-	status, err := r.checkGitStatus()
+	result, err := r.consolidatedInitialization()
 	if err != nil {
-		return fmt.Errorf("failed to check git status: %w", err)
+		return fmt.Errorf("consolidated initialization failed: %w", err)
 	}
+	r.initialization = result
 
-	log.Printf("Git status: %s", status)
-
-	// Fetch from upstream
-	if err := r.fetchUpstream(); err != nil {
-		return fmt.Errorf("failed to fetch upstream: %w", err)
+	// The controller consumes the same result: the resolved root is anchored
+	// and the authoritative state content is carried for hydration.
+	if err := r.controller.ConsumeInitialization(result); err != nil {
+		return fmt.Errorf("controller initialization consumption failed: %w", err)
 	}
+	if r.checkpoint != nil {
+		r.checkpoint.SetRepoRoot(result.RepoRoot)
+	}
+	// The consolidated result is the sole root authority for this invocation:
+	// later phases must reuse its resolution, never an earlier independent one.
+	r.repoRoot = result.RepoRoot
+
+	log.Printf("Initialization: repository=%s branch=%s upstream=%s clean=%t fetched=%t fast-forwarded=%t ahead=%d behind=%d",
+		result.Repository, result.Branch, result.Upstream, result.Clean, result.Fetched, result.FastForwarded, result.Ahead, result.Behind)
 
 	return nil
+}
+
+// consolidatedInitialization performs (or returns the cached) single
+// consolidated initialization call for this invocation (MT10).
+func (r *Runtime) consolidatedInitialization() (*v3.InitializationResult, error) {
+	if r.initialization != nil {
+		return r.initialization, nil
+	}
+
+	initialize := r.initialize
+	if initialize == nil {
+		initialize = func(cfg *RuntimeConfig) (*v3.InitializationResult, error) {
+			return v3.InitializeProduction(bootstrapConfigFromRuntime(cfg))
+		}
+	}
+	return initialize(r.config)
 }
 
 // loadCurrentTask hydrates the controller from authoritative state and loads
 // the current task (MT06). The non-default checkpoint, package identity and
 // CURRENT task are carried through the lifecycle; default substitution is
 // rejected fail-closed. The hydrated snapshot is cached for authority checks
-// and attempt validation.
+// and attempt validation. When the consolidated initialization result is
+// present (MT10), its carried state content is consumed instead of re-reading
+// the state file.
 func (r *Runtime) loadCurrentTask() error {
 	log.Printf("Phase 2: Load current task")
 
-	// Read state.md resolved against the repository root, not the cwd.
-	statePath, err := r.stateFilePath()
-	if err != nil {
-		return err
-	}
-	content, err := os.ReadFile(statePath)
-	if err != nil {
-		return fmt.Errorf("failed to read state file: %w", err)
+	content := r.controller.InitializationStateContent()
+	if content == "" {
+		// Read state.md resolved against the repository root, not the cwd.
+		statePath, err := r.stateFilePath()
+		if err != nil {
+			return err
+		}
+		fileContent, err := os.ReadFile(statePath)
+		if err != nil {
+			return fmt.Errorf("failed to read state file: %w", err)
+		}
+		content = string(fileContent)
 	}
 
-	snapshot, err := v3.HydrateControllerFromState(r.controller, string(content))
+	snapshot, err := v3.HydrateControllerFromState(r.controller, content)
 	if err != nil {
 		return err
 	}

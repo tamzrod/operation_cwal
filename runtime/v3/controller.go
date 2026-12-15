@@ -7,28 +7,33 @@ import (
 
 // Controller orchestrates the deterministic state machine for V3-P001 package lifecycle.
 type Controller struct {
-	state              *PackageState
-	singleWriter       *SingleWriter
-	budget             *ContextBudget
-	transitions        *VerificationTransitionRegistry
-	nextTaskSelector   *EligibleTaskSelector
-	repoRoot           string
+	state            *PackageState
+	singleWriter     *SingleWriter
+	budget           *ContextBudget
+	transitions      *VerificationTransitionRegistry
+	nextTaskSelector *EligibleTaskSelector
+	repoRoot         string
 
 	// hydratedCheckpoint records the authoritative checkpoint carried in from
 	// validated state (MT06). It is distinct from the live counter so a
 	// controller that was never hydrated can never derive a transition key:
 	// default checkpoint substitution is rejected fail-closed.
 	hydratedCheckpoint int
+
+	// initializationContent carries the authoritative state content from the
+	// consolidated initialization result (MT10) so hydration reuses the same
+	// validated identity instead of re-reading state.
+	initializationContent string
 }
 
 // NewController creates a new controller with the given package ID.
 func NewController(packageID string) *Controller {
 	return &Controller{
-		state:              NewPackageState(packageID),
-		singleWriter:       NewSingleWriter(),
-		budget:             NewContextBudget(),
-		transitions:        NewVerificationTransitionRegistry(10),
-		nextTaskSelector:   NewEligibleTaskSelector(""),
+		state:            NewPackageState(packageID),
+		singleWriter:     NewSingleWriter(),
+		budget:           NewContextBudget(),
+		transitions:      NewVerificationTransitionRegistry(10),
+		nextTaskSelector: NewEligibleTaskSelector(""),
 	}
 }
 
@@ -39,6 +44,33 @@ func NewController(packageID string) *Controller {
 func (c *Controller) SetRepositoryRoot(root string) {
 	c.repoRoot = root
 	c.nextTaskSelector.RepositoryRoot = root
+}
+
+// ConsumeInitialization anchors the controller at the consolidated
+// initialization result (MT10). The repository root resolved by the single
+// initialization call is anchored for concrete task-record validation, and the
+// authoritative state content is carried so later phases hydrate from the same
+// validated identity instead of re-resolving Git or re-reading state.
+func (c *Controller) ConsumeInitialization(result *InitializationResult) error {
+	if c == nil {
+		return fmt.Errorf("controller is nil")
+	}
+	if result == nil {
+		return fmt.Errorf("initialization result is nil")
+	}
+	if strings.TrimSpace(result.RepoRoot) == "" {
+		return fmt.Errorf("initialization result carries no repository root")
+	}
+	c.SetRepositoryRoot(result.RepoRoot)
+	c.initializationContent = result.StateContent
+	return nil
+}
+
+// InitializationStateContent returns the authoritative state content carried
+// from the consolidated initialization result, or empty when the controller
+// was not initialized from one.
+func (c *Controller) InitializationStateContent() string {
+	return c.initializationContent
 }
 
 // SetQueuedObjectives populates the queued objectives from validated state

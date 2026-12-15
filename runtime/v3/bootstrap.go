@@ -13,21 +13,21 @@ import (
 
 // BootstrapPacket represents the execution packet assembled by deterministic bootstrap.
 type BootstrapPacket struct {
-	Status            string                 `json:"status"`              // "READY" or "BLOCKED"
-	Reason            string                 `json:"reason,omitempty"`    // Precise blocker reason when BLOCKED
-	Repository        string                 `json:"repository"`          // Repository identity
-	Branch            string                 `json:"branch"`              // Current branch
-	Upstream          string                 `json:"upstream"`            // Trusted upstream
-	Checkpoint        int                    `json:"checkpoint"`          // Current checkpoint number
-	CurrentTask       string                 `json:"current_task"`        // Authorized objective
-	NextTask          string                 `json:"next_task,omitempty"` // Next authorized objective from queue
+	Status            string                 `json:"status"`                    // "READY" or "BLOCKED"
+	Reason            string                 `json:"reason,omitempty"`          // Precise blocker reason when BLOCKED
+	Repository        string                 `json:"repository"`                // Repository identity
+	Branch            string                 `json:"branch"`                    // Current branch
+	Upstream          string                 `json:"upstream"`                  // Trusted upstream
+	Checkpoint        int                    `json:"checkpoint"`                // Current checkpoint number
+	CurrentTask       string                 `json:"current_task"`              // Authorized objective
+	NextTask          string                 `json:"next_task,omitempty"`       // Next authorized objective from queue
 	PlanningAction    *PlanningActionRecord  `json:"planning_action,omitempty"` // Bounded planning action or explicit blocker persisted on selection exhaustion (MT04)
-	Authority         string                 `json:"authority"`           // Authority level
-	ContextPayload    map[string]interface{} `json:"context_payload"`     // Bounded context references
-	OperationalBudget BudgetInfo             `json:"operational_budget"`  // Separately accounted operational budget
-	ProjectBudget     BudgetInfo             `json:"project_budget"`      // Separately accounted project budget
-	PhysicalCapacity  CapacityInfo           `json:"physical_capacity"`   // Combined physical capacity constraints
-	Freshness         time.Time              `json:"freshness"`           // Packet generation timestamp
+	Authority         string                 `json:"authority"`                 // Authority level
+	ContextPayload    map[string]interface{} `json:"context_payload"`           // Bounded context references
+	OperationalBudget BudgetInfo             `json:"operational_budget"`        // Separately accounted operational budget
+	ProjectBudget     BudgetInfo             `json:"project_budget"`            // Separately accounted project budget
+	PhysicalCapacity  CapacityInfo           `json:"physical_capacity"`         // Combined physical capacity constraints
+	Freshness         time.Time              `json:"freshness"`                 // Packet generation timestamp
 }
 
 // BudgetInfo represents context budget information.
@@ -74,6 +74,14 @@ func (execBootstrapCommandRunner) Run(name string, args ...string) ([]byte, erro
 	return exec.Command(name, args...).Output()
 }
 
+// RunIn executes the command in dir, anchoring Git operations at the resolved
+// repository root instead of the process working directory (MT10).
+func (execBootstrapCommandRunner) RunIn(dir, name string, args ...string) ([]byte, error) {
+	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
+	return cmd.Output()
+}
+
 // Bootstrap performs deterministic bootstrap integration and assembles execution packet.
 // This function resolves authorized execution state without intermediate LLM reasoning.
 func Bootstrap(ctx context.Context, config *BootstrapConfig) (*BootstrapPacket, error) {
@@ -98,171 +106,29 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 		ContextPayload: make(map[string]interface{}),
 	}
 
-	// Phase 0.5: Resolve repository root once for all subsequent path operations.
-	// This ensures state, task, provenance and context paths are resolved relative
-	// to the repository root, not the current working directory.
-	repoRoot, err := resolveRepositoryRoot(runner)
+	// MT10: one consolidated initialization call resolves root, identity,
+	// authority, writer, branch, tracking and cleanliness, fetches the trusted
+	// upstream exactly once and fast-forwards only a clean strictly-behind
+	// checkout. The packet consumes this same result; no duplicate Git or state
+	// resolution happens here. Every negative control (dirty, wrong target/ref,
+	// ahead, diverged, failed fetch, second writer, unknown authority) blocks
+	// before execution without discard.
+	initResult, err := Initialize(config, runner)
 	if err != nil {
-		packet.Status = "BLOCKED"
-		packet.Reason = fmt.Sprintf("failed to resolve repository root: %v", err)
-		return packet, nil
-	}
-
-	// Phase 1: Resolve repository identity and Git state
-	repoInfo, err := resolveRepositoryIdentity(runner)
-	if err != nil {
-		packet.Status = "BLOCKED"
-		packet.Reason = fmt.Sprintf("failed to resolve repository identity: %v", err)
-		return packet, nil
-	}
-
-	packet.Repository = repoInfo.Repository
-	packet.Branch = repoInfo.Branch
-
-	// Resolve the actual upstream and verify the checkout identity against the
-	// configured expectation. Never report the configured string as evidence.
-	upstream, upstreamErr := resolveBootstrapUpstream(runner)
-	if upstreamErr != nil && config.TrustedUpstream != "" {
-		packet.Status = "BLOCKED"
-		packet.Reason = fmt.Sprintf("failed to resolve configured upstream %q: %v", config.TrustedUpstream, upstreamErr)
-		return packet, nil
-	}
-
-	if err := validateBootstrapIdentity(config, repoInfo, upstream); err != nil {
 		packet.Status = "BLOCKED"
 		packet.Reason = err.Error()
 		return packet, nil
 	}
 
-	// Validate the resolved repository identity against the configured trusted
-	// target before any attempt registration. A substituted owner/repo or a
-	// missing/ambiguous identity must block with no attempt write even when the
-	// package, branch and upstream labels match.
-	if err := validateBootstrapTrustedTarget(config, repoInfo); err != nil {
-		packet.Status = "BLOCKED"
-		packet.Reason = err.Error()
-		return packet, nil
-	}
+	repoRoot := initResult.RepoRoot
+	currentTask := initResult.Snapshot.CurrentTask
 
-	packet.Upstream = upstream
-
-	// Phase 2: Check Git reconciliation state against the verified upstream.
-	gitStatus, err := checkBootstrapGitStatus(runner, upstream)
-	if err != nil {
-		packet.Status = "BLOCKED"
-		packet.Reason = fmt.Sprintf("failed to check git status: %v", err)
-		return packet, nil
-	}
-
-	if gitStatus.Dirty {
-		packet.Status = "BLOCKED"
-		packet.Reason = fmt.Sprintf("working tree is dirty: %s", gitStatus.Summary)
-		return packet, nil
-	}
-
-	if gitStatus.Diverged {
-		packet.Status = "BLOCKED"
-		packet.Reason = fmt.Sprintf("branch has diverged from upstream: %s", gitStatus.DivergenceDetail)
-		return packet, nil
-	}
-
-	// Phase 3: Load and validate state.md from repository root
-	stateContent, err := readStateFileFromRoot(runner, repoRoot)
-	if err != nil {
-		packet.Status = "BLOCKED"
-		packet.Reason = fmt.Sprintf("failed to read state file: %v", err)
-		return packet, nil
-	}
-
-	// Verify the state belongs to the configured package before trusting its
-	// CURRENT task or authority. A mismatched or missing package ID would
-	// otherwise let bootstrap assemble a packet from another package's state.
-	if err := validateBootstrapPackageID(config, stateContent); err != nil {
-		packet.Status = "BLOCKED"
-		packet.Reason = err.Error()
-		return packet, nil
-	}
-
-	currentTask := extractBootstrapCurrentTask(stateContent)
-	if currentTask == "" {
-		packet.Status = "BLOCKED"
-		packet.Reason = "no CURRENT task found in state"
-		return packet, nil
-	}
-
-	authorityStr := extractBootstrapAuthority(stateContent)
-	checkpointNum := extractBootstrapCheckpoint(stateContent)
-
+	packet.Repository = initResult.Repository
+	packet.Branch = initResult.Branch
+	packet.Upstream = initResult.Upstream
 	packet.CurrentTask = currentTask
-	packet.Authority = authorityStr
-	packet.Checkpoint = checkpointNum
-
-	// Phase 4: Validate authority level
-	auth := parseBootstrapAuthority(authorityStr)
-	if auth == AuthorityUnknown {
-		packet.Status = "BLOCKED"
-		packet.Reason = fmt.Sprintf("authority unknown or invalid: %s", authorityStr)
-		return packet, nil
-	}
-
-	if auth < AuthorityArmedAutonomous {
-		packet.Status = "BLOCKED"
-		packet.Reason = fmt.Sprintf("insufficient authority for execution: %s (requires ARMED_AUTONOMOUS)", authorityStr)
-		return packet, nil
-	}
-
-	// Phase 4.2: Validate attempt registration requirements for armed authority
-	if err := validateBootstrapAttemptRegistration(config, auth); err != nil {
-		packet.Status = "BLOCKED"
-		packet.Reason = fmt.Sprintf("attempt registration validation failed: %v", err)
-		return packet, nil
-	}
-
-	// Phase 4.5: Register attempt provenance before any task mutation.
-	// This durably records the unique attempt identity and enables recovery
-	// of interrupted work by distinguishing attributable unfinished work.
-	// The store is anchored at the resolved repository root so the same
-	// attempt identity resolves to one record regardless of cwd; a nested
-	// cwd must never create or consult a nested .cwal store.
-	if config.AttemptID != "" && config.WriterID != "" {
-		provenanceStore := NewProvenanceStore(filepath.Join(repoRoot, ".cwal"))
-
-		// Get baseline SHA for provenance record - this is mandatory for armed authority
-		baselineSHA := ""
-		shaOutput, err := runner.Run("git", "rev-parse", "HEAD")
-		if err != nil {
-			packet.Status = "BLOCKED"
-			packet.Reason = fmt.Sprintf("failed to resolve baseline SHA for attempt registration: %v", err)
-			return packet, nil
-		}
-		baselineSHA = strings.TrimSpace(string(shaOutput))
-		if baselineSHA == "" {
-			packet.Status = "BLOCKED"
-			packet.Reason = "baseline SHA is empty; cannot register attempt provenance"
-			return packet, nil
-		}
-
-		_, err = provenanceStore.RecordAttemptStart(
-			config.AttemptID,
-			currentTask,
-			config.PackageID,
-			checkpointNum,
-			repoInfo.Repository,
-			repoInfo.Branch,
-			baselineSHA,
-			[]string{"runtime/v3/", "workflow/v3/"}, // Authorized scope
-			authorityStr,
-			config.WriterID,
-			config.SessionID,
-			"", // ModelID not available at bootstrap time
-		)
-
-		if err != nil {
-			packet.Status = "BLOCKED"
-			packet.Reason = fmt.Sprintf("failed to register attempt provenance: %v", err)
-			return packet, nil
-		}
-	}
+	packet.Authority = initResult.Snapshot.AuthorityRaw
+	packet.Checkpoint = initResult.Snapshot.Checkpoint
 
 	// Phase 5: Check context budget constraints (completed-request telemetry)
 	budgetInfo, err := checkBootstrapBudget(ctx, config, packet.CurrentTask)
@@ -325,16 +191,16 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	// store anchored at the repository root and reloaded unchanged by fresh
 	// processes while identity and exclusion evidence still match (MT04).
 	nextTaskSelector := NewEligibleTaskSelector(repoRoot)
-	objectives := ExtractQueuedObjectives(stateContent)
+	objectives := ExtractQueuedObjectives(initResult.StateContent)
 	nextTaskSelector.SetQueuedObjectives(objectives)
 
 	// Build the package state for next-task selection from validated inputs:
 	// the package identity was verified against state content, and authority
-	// and CURRENT come from the same validated state.
+	// and CURRENT come from the same consolidated initialization result.
 	tempState := NewPackageState(config.PackageID)
-	tempState.Authority = auth
+	tempState.Authority = initResult.Authority
 	tempState.CurrentTask = currentTask
-	tempState.Checkpoint = checkpointNum
+	tempState.Checkpoint = initResult.Snapshot.Checkpoint
 
 	nextTask, planningAction, err := ResolveNextTaskAndPlanningAction(nextTaskSelector, tempState)
 	if err != nil {

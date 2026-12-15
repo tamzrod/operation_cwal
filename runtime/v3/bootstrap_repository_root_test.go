@@ -93,6 +93,8 @@ Queue is not execution authority.
 	runner.set("v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "HEAD")
 	runner.set("origin/v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	runner.set("", "git", "status", "--short")
+	// MT10: the trusted upstream is fetched exactly once during initialization.
+	runner.set("", "git", "fetch", "origin")
 	runner.set("0\t0\n", "git", "rev-list", "--left-right", "--count", "origin/v3-preparation...HEAD")
 	
 	// The state file should be read from the repository root, not current directory
@@ -196,6 +198,8 @@ Queue is not execution authority.
 	runner.set("v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "HEAD")
 	runner.set("origin/v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	runner.set("", "git", "status", "--short")
+	// MT10: the trusted upstream is fetched exactly once during initialization.
+	runner.set("", "git", "fetch", "origin")
 	runner.set("0\t0\n", "git", "rev-list", "--left-right", "--count", "origin/v3-preparation...HEAD")
 	
 	statePath := filepath.Join(tmpDir, "workflow", "v3", "state.md")
@@ -255,6 +259,8 @@ func TestBootstrap_MissingStateFileFromNestedCwd(t *testing.T) {
 	runner.set("v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "HEAD")
 	runner.set("origin/v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	runner.set("", "git", "status", "--short")
+	// MT10: the trusted upstream is fetched exactly once during initialization.
+	runner.set("", "git", "fetch", "origin")
 	runner.set("0\t0\n", "git", "rev-list", "--left-right", "--count", "origin/v3-preparation...HEAD")
 	
 	// Simulate missing state file

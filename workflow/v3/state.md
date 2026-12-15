@@ -18,8 +18,8 @@ Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
 Attempt: 1
 Next action: Wire actual entry/CLI/controller/bootstrap to verification and transition mechanisms with single-call bare operation cwal initialization.
-HEAD: d2f4597
-Baseline meaning: Repository-root resolution, eligible task selector and verification transition binding corrected; interrupted next-task integration preserved at /tmp/opencode/recovery-snapshot.
+HEAD: 487db76
+Baseline meaning: Bootstrap next-task integration completed; deterministic selection from queued objectives wired into READY packet with comprehensive test coverage.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending

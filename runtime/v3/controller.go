@@ -10,7 +10,8 @@ type Controller struct {
 	singleWriter       *SingleWriter
 	budget             *ContextBudget
 	transitions        *VerificationTransitionRegistry
-	nextTaskSelector   *NextTaskSelector
+	nextTaskSelector   *EligibleTaskSelector
+	repoRoot           string
 }
 
 // NewController creates a new controller with the given package ID.
@@ -20,8 +21,23 @@ func NewController(packageID string) *Controller {
 		singleWriter:       NewSingleWriter(),
 		budget:             NewContextBudget(),
 		transitions:        NewVerificationTransitionRegistry(10),
-		nextTaskSelector:   NewNextTaskSelector(),
+		nextTaskSelector:   NewEligibleTaskSelector(""),
 	}
+}
+
+// SetRepositoryRoot anchors controller next-task selection at the repository
+// root so concrete task records resolve identically across fresh processes
+// (MT04). Without an anchored root, record paths cannot be validated and
+// selection fails closed.
+func (c *Controller) SetRepositoryRoot(root string) {
+	c.repoRoot = root
+	c.nextTaskSelector.RepositoryRoot = root
+}
+
+// SetQueuedObjectives populates the queued objectives from validated state
+// content for controller next-task selection.
+func (c *Controller) SetQueuedObjectives(objectives []string) {
+	c.nextTaskSelector.SetQueuedObjectives(objectives)
 }
 
 // SetAuthority sets the authority level for the controller.
@@ -143,15 +159,57 @@ func (c *Controller) ResolveTransition(key string, binding *VerificationBinding,
 	return c.transitions.ResolveTransition(key, binding, nextAction)
 }
 
-// SelectNextTask deterministically selects the next task from queued objectives
-// based on current state and authority. Returns an empty string when no next
-// task is available or when selection is not authorized.
+// SelectNextTask deterministically selects the next eligible task using the
+// MT03 selector against controller state and concrete task records. Returns an
+// empty string when no eligible task is available or when selection is not
+// authorized. Fails closed when candidates exist but no repository root is
+// anchored: unvalidated record paths must never dispatch.
 func (c *Controller) SelectNextTask() (string, error) {
 	// Only select next task when in a valid state for advancement
 	if c.state.State != StateExecuteMicrotask && c.state.State != StateVerify {
 		return "", nil // Not in a state that allows advancement
 	}
-	
-	// Use the deterministic selector to choose the next task
-	return c.nextTaskSelector.SelectNext(c.state)
+
+	// No queued objectives means no candidate; selection stays empty without
+	// requiring an anchored root.
+	if len(c.nextTaskSelector.QueuedObjectives) == 0 {
+		return "", nil
+	}
+
+	if c.repoRoot == "" {
+		return "", fmt.Errorf("repository root not anchored: cannot validate concrete task records for next-task selection")
+	}
+
+	// Use the MT03 eligible selector: promotion, authority, status, gates,
+	// dependencies and priority are enforced against concrete records.
+	return c.nextTaskSelector.SelectNextEligible(c.state)
+}
+
+// ResolveNextAction is the controller completion resolution (MT04): it selects
+// the next eligible task and, on exhaustion, persists a bounded planning action
+// or explicit blocker in the .cwal store anchored at the repository root,
+// reloading it unchanged while identity and exclusion evidence still match.
+// Fresh controllers therefore agree on the same next identity or the same
+// persisted exhaustion record across restarts. Returns an empty task and nil
+// record when not in an advancing state or when authority does not permit
+// autonomous selection; fails closed when candidates exist but no repository
+// root is anchored.
+func (c *Controller) ResolveNextAction() (string, *PlanningActionRecord, error) {
+	if c.state.State != StateExecuteMicrotask && c.state.State != StateVerify {
+		return "", nil, nil // Not in a state that allows advancement
+	}
+
+	if c.state.Authority < AuthorityArmedAutonomous {
+		return "", nil, nil // Insufficient authority for autonomous selection
+	}
+
+	if len(c.nextTaskSelector.QueuedObjectives) == 0 && c.repoRoot == "" {
+		return "", nil, nil // Nothing queued and nothing to anchor persistence
+	}
+
+	if c.repoRoot == "" {
+		return "", nil, fmt.Errorf("repository root not anchored: cannot validate concrete task records for next-action resolution")
+	}
+
+	return ResolveNextTaskAndPlanningAction(c.nextTaskSelector, c.state)
 }

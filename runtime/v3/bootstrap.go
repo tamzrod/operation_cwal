@@ -21,6 +21,7 @@ type BootstrapPacket struct {
 	Checkpoint        int                    `json:"checkpoint"`          // Current checkpoint number
 	CurrentTask       string                 `json:"current_task"`        // Authorized objective
 	NextTask          string                 `json:"next_task,omitempty"` // Next authorized objective from queue
+	PlanningAction    *PlanningActionRecord  `json:"planning_action,omitempty"` // Bounded planning action or explicit blocker persisted on selection exhaustion (MT04)
 	Authority         string                 `json:"authority"`           // Authority level
 	ContextPayload    map[string]interface{} `json:"context_payload"`     // Bounded context references
 	OperationalBudget BudgetInfo             `json:"operational_budget"`  // Separately accounted operational budget
@@ -316,24 +317,35 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	// Phase 9: Integrate deterministic next-task selection from queued objectives.
 	// This exposes the next authorized objective without interrupting CURRENT or
 	// promoting a parallel task; selection is bounded and authority-gated.
-	// Uses EligibleTaskSelector (requires concrete task record, eligibility,
-	// dependencies, completion status) rather than roadmap-label selection.
+	// Both bootstrap paths converge here: Bootstrap (production runner) and
+	// bootstrapWithRunner (injected runner, including the CLI bootstrap mode).
+	// Selection uses the MT03 EligibleTaskSelector against validated state and
+	// concrete task records rather than roadmap-label selection. On exhaustion a
+	// bounded planning action or explicit blocker is persisted in the .cwal
+	// store anchored at the repository root and reloaded unchanged by fresh
+	// processes while identity and exclusion evidence still match (MT04).
 	nextTaskSelector := NewEligibleTaskSelector(repoRoot)
 	objectives := ExtractQueuedObjectives(stateContent)
 	nextTaskSelector.SetQueuedObjectives(objectives)
 
-	// Build a temporary package state for next-task selection
+	// Build the package state for next-task selection from validated inputs:
+	// the package identity was verified against state content, and authority
+	// and CURRENT come from the same validated state.
 	tempState := NewPackageState(config.PackageID)
 	tempState.Authority = auth
 	tempState.CurrentTask = currentTask
+	tempState.Checkpoint = checkpointNum
 
-	nextTask, err := nextTaskSelector.SelectNextEligible(tempState)
+	nextTask, planningAction, err := ResolveNextTaskAndPlanningAction(nextTaskSelector, tempState)
 	if err != nil {
-		// Next-task selection failure is not blocking; log but continue with empty next task
-		packet.NextTask = ""
-	} else {
-		packet.NextTask = nextTask
+		// Selection or exhaustion persistence failed closed: a packet cannot
+		// claim an executable next identity it could not validate.
+		packet.Status = "BLOCKED"
+		packet.Reason = fmt.Sprintf("next-task selection failed: %v", err)
+		return packet, nil
 	}
+	packet.NextTask = nextTask
+	packet.PlanningAction = planningAction
 
 	// All checks passed - READY status
 	packet.Status = "READY"

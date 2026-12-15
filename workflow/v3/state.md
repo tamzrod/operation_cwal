@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 136
+Checkpoint: 137
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -17,9 +17,9 @@ Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
 Attempt: 2
-Next action: Exercise production entry-to-packet and completion-to-next-task in disposable fixtures with negative controls, actual exit status, race/vet, clean exit and remote SHA verification.
-HEAD: 710e037
-Baseline meaning: CLI bootstrap entry wired to attempt registration; WriterID and AttemptID flags exposed for ARMED_AUTONOMOUS authority.
+Next action: Continue bounded corrections within roadmap/CP59 authority. Independent adoption review required for production readiness. Exercise production entry-to-packet and completion-to-next-task in disposable fixtures with negative controls, actual exit status, race/vet, clean exit and remote SHA verification.
+HEAD: 08f2990
+Baseline meaning: CLI runtime corrected to read V3 state; production-path integration tests added for selector usage, bare-command integration, and durable verification.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending
@@ -40,7 +40,7 @@ Attempt IDs/outcomes: prior detailed ledger preserved at immutable CP115 state; 
 Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 integration pending dependencies; MT09 metadata reconciliation recorded. Prior detailed lineage in CP115 state.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP136.md
+Checkpoint record: workflow/v3/checkpoints/CP137.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP121 V2 control snapshot preserved at f57aaf5836c06d9e4d8a461c658cc2b4423030f8; owner authorizes V3 governance migration at CP122. Owner reports CP123 looping execution stopped; local quiescence and overlay unverified. Reconcile before edits. Prior corrective attempt outcome unknown; no failure inferred. CP123 interruption is not a completed failed attempt; preserve counters. Migration attempt registration was not demonstrated (state remained 0). CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

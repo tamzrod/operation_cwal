@@ -16,10 +16,10 @@ Task: V3-P001-PRODUCTION-PATH-INTEGRATION
 Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
-Attempt: 0
-Next action: Reconcile preserved interrupted local work without destructive cleanup; then correct repository-root resolution in production bootstrap and prove it with isolated fixtures.
-HEAD: 1e72562b82b8db2decaed76cf632148265815e6b
-Baseline meaning: immutable parent of CP135 owner promotion.
+Attempt: 1
+Next action: Correct repository-root resolution in production bootstrap and prove it with isolated fixtures.
+HEAD: 03a71ce1e5ccb257e3bf8d86a6e88988dda1affd
+Baseline meaning: CP135 owner promotion; interrupted next-task integration preserved at /tmp/opencode/recovery-snapshot.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending

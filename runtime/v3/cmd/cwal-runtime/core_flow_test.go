@@ -13,14 +13,14 @@ func TestLoadCurrentTaskComprehensive(t *testing.T) {
 	t.Run("successful_task_loading", func(t *testing.T) {
 		// Create a temporary directory structure for testing
 		tempDir := t.TempDir()
-		workflowDir := filepath.Join(tempDir, "workflow", "v2")
+		workflowDir := filepath.Join(tempDir, "workflow", "v3")
 		err := os.MkdirAll(workflowDir, 0755)
 		if err != nil {
 			t.Fatalf("Failed to create workflow directory: %v", err)
 		}
 
 		// Create a valid state.md file
-		stateContent := `# CWAL V2 State
+		stateContent := `# CWAL V3 State
 Package ID: test-package
 Execution: ARMED_AUTONOMOUS
 
@@ -68,14 +68,14 @@ Some other content
 	t.Run("task_loading_with_whitespace", func(t *testing.T) {
 		// Create a temporary directory structure for testing
 		tempDir := t.TempDir()
-		workflowDir := filepath.Join(tempDir, "workflow", "v2")
+		workflowDir := filepath.Join(tempDir, "workflow", "v3")
 		err := os.MkdirAll(workflowDir, 0755)
 		if err != nil {
 			t.Fatalf("Failed to create workflow directory: %v", err)
 		}
 
 		// Create a state.md file with extra whitespace
-		stateContent := `# CWAL V2 State
+		stateContent := `# CWAL V3 State
 ## CURRENT
 Task:   V3-P001-R6-WHITESPACE-TASK  
 Status: ARMED
@@ -116,14 +116,14 @@ Status: ARMED
 	t.Run("task_loading_no_current_section", func(t *testing.T) {
 		// Create a temporary directory structure for testing
 		tempDir := t.TempDir()
-		workflowDir := filepath.Join(tempDir, "workflow", "v2")
+		workflowDir := filepath.Join(tempDir, "workflow", "v3")
 		err := os.MkdirAll(workflowDir, 0755)
 		if err != nil {
 			t.Fatalf("Failed to create workflow directory: %v", err)
 		}
 
 		// Create a state.md file without CURRENT section
-		stateContent := `# CWAL V2 State
+		stateContent := `# CWAL V3 State
 Package ID: test-package
 Execution: ARMED_AUTONOMOUS
 
@@ -167,14 +167,14 @@ func TestCheckAuthorityComprehensive(t *testing.T) {
 	t.Run("successful_authority_validation_armed_autonomous", func(t *testing.T) {
 		// Create a temporary directory structure for testing
 		tempDir := t.TempDir()
-		workflowDir := filepath.Join(tempDir, "workflow", "v2")
+		workflowDir := filepath.Join(tempDir, "workflow", "v3")
 		err := os.MkdirAll(workflowDir, 0755)
 		if err != nil {
 			t.Fatalf("Failed to create workflow directory: %v", err)
 		}
 
 		// Create a valid state.md file with ARMED_AUTONOMOUS authority
-		stateContent := `# CWAL V2 State
+		stateContent := `# CWAL V3 State
 Package ID: test-package
 Execution: ARMED_AUTONOMOUS
 
@@ -229,14 +229,14 @@ Status: ARMED
 	t.Run("successful_authority_validation_owner_authorized", func(t *testing.T) {
 		// Create a temporary directory structure for testing
 		tempDir := t.TempDir()
-		workflowDir := filepath.Join(tempDir, "workflow", "v2")
+		workflowDir := filepath.Join(tempDir, "workflow", "v3")
 		err := os.MkdirAll(workflowDir, 0755)
 		if err != nil {
 			t.Fatalf("Failed to create workflow directory: %v", err)
 		}
 
 		// Create a valid state.md file with OWNER_AUTHORIZED authority
-		stateContent := `# CWAL V2 State
+		stateContent := `# CWAL V3 State
 Package ID: test-package
 Execution: OWNER_AUTHORIZED
 

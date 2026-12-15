@@ -355,8 +355,8 @@ func (r *Runtime) reconcile() error {
 func (r *Runtime) loadCurrentTask() error {
 	log.Printf("Phase 2: Load current task")
 
-	// Read state.md to extract CURRENT task
-	statePath := filepath.Join("workflow", "v2", "state.md")
+	// Read state.md to extract CURRENT task from V3 state
+	statePath := filepath.Join("workflow", "v3", "state.md")
 	content, err := os.ReadFile(statePath)
 	if err != nil {
 		return fmt.Errorf("failed to read state file: %w", err)
@@ -380,8 +380,8 @@ func (r *Runtime) loadCurrentTask() error {
 func (r *Runtime) checkAuthority() error {
 	log.Printf("Phase 3: Check authority")
 
-	// Read authority from state.md
-	statePath := filepath.Join("workflow", "v2", "state.md")
+	// Read authority from V3 state.md
+	statePath := filepath.Join("workflow", "v3", "state.md")
 	content, err := os.ReadFile(statePath)
 	if err != nil {
 		return fmt.Errorf("failed to read state file: %w", err)

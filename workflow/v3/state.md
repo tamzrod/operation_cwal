@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 147
+Checkpoint: 148
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -16,11 +16,11 @@ Task: V3-P001-PRODUCTION-PATH-INTEGRATION
 Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
-Microtask: MT09 — Inject deterministic crashes around MT08 recovery in disposable processes
-Attempt: 1 (registered under V3-P001-PRODUCTION-PATH-INTEGRATION; MT09 attempt 1)
-Next action: BigMoe, execute registered MT09 attempt 1: inject deterministic crashes around MT08 recovery in disposable processes — restart before commit, after commit, after push, after SHA verification and before consumption; reconcile each boundary and prove one mutation, one published successor and one consumption. Negative controls: restart again after consumption and simulate conflicting remote or lost acknowledgement; no duplicate push effects, skipped work or advance under uncertainty. Run focused tests then go test ./..., go vet ./..., go test -race ./...; publish scoped commit with evidence and MT10 next action. Automatically promote successive rows through MT14 on verified completion under CP59 without routine approval.
-HEAD: 9dbbaf32109c40f3f4749d5cdbb844c615cf8309
-Baseline meaning: CP147 published (parent 9dbbaf3). MT08 complete with evidence at workflow/v3/checkpoints/CP147.md. MT09 registered; execution pending. Counters preserved.
+Microtask: MT10 — Consolidate candidate CLI/bootstrap/controller initialization using MT01–04 identity and selection plus MT08–09 recovery
+Attempt: 1 (registered under V3-P001-PRODUCTION-PATH-INTEGRATION; MT10 attempt 1)
+Next action: BigMoe, execute registered MT10 attempt 1: consolidate candidate CLI/bootstrap/controller initialization — one call resolves root, authority, writer, branch, tracking and cleanliness, fetches once and fast-forwards only clean strictly behind; controller consumes the same result. Negative controls: dirty, wrong target/ref, ahead, diverged, failed fetch, second writer or unknown authority blocks before execution without discard. Run focused tests then go test ./..., go vet ./..., go test -race ./...; publish scoped commit with evidence and MT11 next action. Automatically promote successive rows through MT14 on verified completion under CP59 without routine approval.
+HEAD: 4ee2d1f623da3e444b788a06cb5e2ab2139422af
+Baseline meaning: CP148 published (parent 4ee2d1f). MT09 complete with evidence at workflow/v3/checkpoints/CP148.md. MT10 registered; execution pending. Counters preserved.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending
@@ -38,10 +38,10 @@ Current task failed attempts: 0; interrupted unpublished next-task integration a
 Parent R6 failed attempts: 6 (five preserved plus CP84-RESUME-LOOP-1; no reset)
 Current child attempts: 0; register unique attempt before execution. Current R7 continuation failures: 1 newly recorded at CP103; historical R7 count not reconciled.
 Attempt IDs/outcomes: prior detailed ledger preserved at immutable CP115 state; consult matching attempt only before counting/replaying. Owner interruption of post-CP115 corrective session: UNKNOWN local outcome, not counted as a completed failed attempt pending reconciliation.
-Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 complete at CP147; MT09 crash-injection recovery registered. Prior detailed lineage in CP115 state.
+Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 complete at CP147; MT09 crash-injection recovery complete at CP148; MT10 initialization consolidation registered. Prior detailed lineage in CP115 state.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP147.md
+Checkpoint record: workflow/v3/checkpoints/CP148.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP121 V2 control snapshot preserved at f57aaf5836c06d9e4d8a461c658cc2b4423030f8; owner authorizes V3 governance migration at CP122. Owner reports CP123 looping execution stopped; local quiescence and overlay unverified. Reconcile before edits. Prior corrective attempt outcome unknown; no failure inferred. CP123 interruption is not a completed failed attempt; preserve counters. Migration attempt registration was not demonstrated (state remained 0). CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

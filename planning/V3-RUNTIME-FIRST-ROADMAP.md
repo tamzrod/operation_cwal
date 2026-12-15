@@ -63,6 +63,8 @@ V3-P001 development governance is V3; V2 frozen at CP121. Active control: workfl
 
 CP135 owner rearm prioritizes production-path integration, not additional standalone helpers. CP132–134 reported publication, registration and transition implementations; review found stale state after publication, manual bare-command bootstrap, non-durable verification registry, unknown inputs allowed to advance, and selector treating roadmap labels as tasks. Interrupted next-task packet fixture failed on relative state path and repeated unchanged tests. Preserve unpublished work; reconcile positively attributable changes only under existing recovery rules. Correct repository-root resolution, eligible task selection, durable verified transition and actual entry wiring in existing components; validate isolated end-to-end lifecycle before independent adoption. No repeat inventory, new subsystem or handoff. R3/R4/R6/R7 and R8 obligations remain open. CP59 scope, counters, single writer, resource limits and frozen research gates unchanged.
 
+CP139 incorporates the [CP138 independent review](../workflow/v3/checkpoints/CP138-independent-review.md) into this priority via the [production-path task](../workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md#cp138-corrections-within-slices-15). P0 covers root and identity (MT01–02), selection (MT03–04), verification and durable publication (MT05–09). P1 covers candidate entry (MT10–11) and lifecycle evidence (MT12–14). Promote automatically on verified completion under CP59. State alone selects CURRENT. Keep the safe router until independent adoption.
+
 ## Ordered phases
 | Phase | Work | Acceptance |
 |---|---|---|

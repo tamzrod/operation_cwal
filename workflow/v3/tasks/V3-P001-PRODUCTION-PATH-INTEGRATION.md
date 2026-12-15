@@ -12,3 +12,50 @@ Ordered bounded slices:
 5. Exercise production entry-to-packet and completion-to-next-task in disposable fixtures, including negative controls, actual exit status (no masking pipelines), race/vet, clean exit and remote SHA verification. Independent adoption required, no self-certification.
 
 Use existing runtime/v3, versions/v3 and workflow/v3; preserve V1/V2, ICC, CP59 and all unresolved gates/counters. No new subsystem or handoff. Continue bounded corrections autonomously after safe reconciliation; no routine approval. Do not mark entire integration complete from helper tests.
+
+## CP138 corrections within slices 1–5
+
+[Independent evidence](../checkpoints/CP138-independent-review.md) at 91f6d9850f983e12c1af04103c2ebb97e86bc4af. Read only the corresponding slice if needed. These are local microtask IDs under this parent. Preserve all original obligations above, including the distinction between a missing-reference control and the historical interrupted failure. Record unavailable original inputs as unresolved.
+
+Each row depends on verified completion of the preceding row in addition to the inputs listed. MT01 starts from the registered CP138 findings. Each row closes only with its positive and negative assertions exercised through the affected production path in disposable fixtures, recorded actual command exits and diagnostics, relevant diffs, passing runtime/v3 go test ./..., go vet ./... and go test -race ./..., scoped publication, exact trusted remote SHA match and clean checkout. Capture failures without masking pipelines. Never count a different earlier blocker as a pass. Preserve interrupted work and register or resume the unique attempt in state before editing.
+
+Include row evidence, the next actionable microtask in state and its checkpoint together in one commit. Treat advancement as effective only after publication verification. On mismatch stop and reconcile without replay. Automatically promote in table order under CP59 without routine approval. At fresh-context boundaries leave the exact next action for owner-managed resume via operation cwal. Never launch another session. After MT14 request independent review of the immutable candidate and hold adoption. No row closes a readiness gate.
+
+### Slice 1 · P0
+
+| ID and scope | Required result | Negative controls |
+|---|---|---|
+| MT01 — Repository-root and provenance integrity. Trace bootstrap.go:209–215, cmd/cwal-runtime/main.go:355–395, provenance and publication callers. Resolve Git root once per invocation and pass it through all state, task, context, attempt and Git operations. | Run root then workflow/ and reverse in fresh processes with identical attempt and writer. Assert one root .cwal/attempts/a.json, identical identity and references, same publication target and no nested writes. | Change writer for the same ID across directories and require rejection without mutation. Seed nested decoys, remove required root references and run outside Git. Require specific failures for missing inputs, no fallback. |
+| MT02 — Check trusted target against resolved upstream before registration using MT01 root. | Accept configured trusted owner/repo, branch and tracking ref in isolated equivalent. Prove registration occurs only after identity validation. | Substitute owner, repo or missing/ambiguous identity while retaining matching package, branch and upstream label. Block with no attempt write. |
+
+### Slice 2 · P0
+
+| ID and scope | Required result | Negative controls |
+|---|---|---|
+| MT03 — Enforce promotion, authority, status, gates, dependencies and priority in eligible_task_selector.go using validated state and concrete records. | Resolve dependency completion in the same package. Select highest eligible explicit priority deterministically even on reordered input, with stable tie handling. | Exclude labels, unpromoted, blocked, deferred, completed, gated and unauthorized records. Reject missing, cyclic, stale or cross-package dependencies despite checked boxes. |
+| MT04 — Use MT03 selector in both bootstrap paths and controller completion. | Fresh processes agree on next identity. Persist bounded planning action or explicit blocker on exhaustion and reload it unchanged. | Completed CURRENT plus blocked R1 must never dispatch either. Repeat across restarts without R1/R2 oscillation, empty executable READY or duplicate promotion. |
+
+### Slice 3 · P0
+
+| ID and scope | Required result | Negative controls |
+|---|---|---|
+| MT05 — Bind verification_transition.go to captured command identity, explicit exit, immutable source, environment, policy fingerprints and verification time. | Accept only complete matching successful evidence. Require verified publication identity for dispatch and validate next action before consuming replay key. | Reject implicit zero, blank source, malformed, stale, missing, changed or failed evidence and empty action. Corrected valid request remains usable once. |
+| MT06 — Hydrate controller from authoritative state and wire MT05 into CLI verification and MT04 advancement. | Carry nondefault checkpoint, package, CURRENT and attempt through verify and prepare one coherent successor. Dispatch only on verified publication. | Mismatched attempt, stale state, failed command or quiescence alone cannot advance. Reject default checkpoint substitution. |
+| MT07 — Build explicit atomic_checkpoint.go publication manifest for MT06 successor, implementation, state, task and new checkpoint. | Compare actual commit paths and contents to manifest, include new records, verify remote SHA and clean exit. | Unrelated staged file, missing checkpoint or omitted implementation blocks publication. Preserve foreign changes untouched. |
+| MT08 — Persist MT07 publication and consumption identity in existing state, checkpoint and provenance. | Reconcile parent, local commit, trusted remote and consumed action on restart. Distinguish clean local-ahead from published and consumed. Resume only proven pending work. | Replay same request in process and fresh process. Reject duplicate dispatch, unknown remote and divergence without mutation or inferred success. |
+| MT09 — Inject deterministic crashes around MT08 recovery in disposable processes. | Restart before commit, after commit, after push, after SHA verification and before consumption. Reconcile each boundary and prove one mutation, one published successor and one consumption. | Restart again after consumption and simulate conflicting remote or lost acknowledgement. No duplicate push effects, skipped work or advance under uncertainty. |
+
+### Slice 4 · P1
+
+| ID and scope | Required result | Negative controls |
+|---|---|---|
+| MT10 — Consolidate candidate CLI/bootstrap/controller initialization using MT01–04 identity and selection plus MT08–09 recovery. | One call resolves root, authority, writer, branch, tracking and cleanliness, fetches once and fast-forwards only clean strictly behind. Controller consumes same result. | Dirty, wrong target/ref, ahead, diverged, failed fetch, second writer or unknown authority blocks before execution without discard. |
+| MT11 — Drive disposable bare-command equivalent through MT10 with existing safe development router unchanged. | Count one initialization and one compact actionable READY packet from root or nested cwd without duplicate manual reads. | Missing context and unauthorized fixtures yield specific BLOCKED and nonzero exit. No alternate entry, live launch or router switch. |
+
+### Slice 5 · P1
+
+| ID and scope | Required result | Negative controls |
+|---|---|---|
+| MT12 — Repair CLI and packet fixtures on MT11 path with synchronized bare remotes and complete armed attempt/writer inputs. | Require actual CLI READY exit 0. Dirty fixture reaches dirty check and exits 1 with exact intended reason. Assert packet identity. | Break upstream separately and require upstream blocker exit 1. Neither READY nor dirty test may pass on this diagnostic. |
+| MT13 — Instrument MT12 fixtures at model and child invocation boundaries with deterministic counting fakes. | Successful initialization and each blocked path record zero calls. Remove elapsed-time and substring proxies. | Deliberately invoke each fake in harness control and prove forbidden-call assertion detects it without live execution. |
+| MT14 — Exercise MT13 guarded real CLI completion, verification, publication and fresh bootstrap against disposable remote including MT09 recovery. | Assert exact previous and successor CURRENT, attempt continuity, single checkpoint increment, full manifest, clean tree, remote SHA equality and exactly one execution across restarts. Archive candidate evidence for independent review. | Failed verification, rejected push, remote mismatch and repeated restart cannot dispatch unverified or completed work. Recheck zero forbidden calls. |

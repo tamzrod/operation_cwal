@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 138
+Checkpoint: 139
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -16,10 +16,11 @@ Task: V3-P001-PRODUCTION-PATH-INTEGRATION
 Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
-Attempt: 2
-Next action: Independent adoption review required for production readiness. If new evidence identifies a bounded production-path defect, continue correction under roadmap/CP59 authority with disposable fixtures, actual exit status, race/vet, clean exit and remote SHA verification; do not self-certify adoption.
-HEAD: e9085aff675dc988eb824440595d1d6912204509
-Baseline meaning: Production entry-to-packet and completion-to-next-task exercised in disposable fixtures (go test/vet/race pass). Bootstrap next-task selection corrected to EligibleTaskSelector (concrete record/eligibility/completion/dependencies); vacuous selector tests fixed; negative controls retained. Independent adoption still required.
+Microtask: MT01 — Repository-root and provenance integrity
+Attempt: 0
+Next action: BigMoe, register unique MT01 attempt 1 under this parent before implementation. Follow the MT01 row and shared completion rules in the task record. Trace cwd-relative provenance, state and publication paths and prove root/nested identity in disposable fixtures. Automatically promote MT02 then successive rows through MT14 on verified completion under CP59 without routine approval. Respect owner-managed fresh contexts and independent adoption gate.
+HEAD: 91f6d9850f983e12c1af04103c2ebb97e86bc4af
+Baseline meaning: Reviewed CP138 parent. Independent adoption FAIL. CP139 registers evidence only. Parent attempt history retained in CP139 and Git. MT01 is a new child, unattempted.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending
@@ -40,7 +41,7 @@ Attempt IDs/outcomes: prior detailed ledger preserved at immutable CP115 state; 
 Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 integration pending dependencies; MT09 metadata reconciliation recorded. Prior detailed lineage in CP115 state.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP138.md
+Checkpoint record: workflow/v3/checkpoints/CP139.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP121 V2 control snapshot preserved at f57aaf5836c06d9e4d8a461c658cc2b4423030f8; owner authorizes V3 governance migration at CP122. Owner reports CP123 looping execution stopped; local quiescence and overlay unverified. Reconcile before edits. Prior corrective attempt outcome unknown; no failure inferred. CP123 interruption is not a completed failed attempt; preserve counters. Migration attempt registration was not demonstrated (state remained 0). CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

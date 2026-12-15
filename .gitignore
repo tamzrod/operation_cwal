@@ -16,3 +16,4 @@ htmlcov/
 # Worktrees
 /tmp/opencode/worktrees/runtime/v3/coverage.out
 runtime/v3/cwal-runtime
+runtime/v3/.cwal/

@@ -20,6 +20,7 @@ type BootstrapPacket struct {
 	Upstream         string                 `json:"upstream"`          // Trusted upstream
 	Checkpoint       int                    `json:"checkpoint"`        // Current checkpoint number
 	CurrentTask      string                 `json:"current_task"`      // Authorized objective
+	NextTask         string                 `json:"next_task,omitempty"` // Next authorized objective from queue
 	Authority        string                 `json:"authority"`         // Authority level
 	ContextPayload   map[string]interface{} `json:"context_payload"`   // Bounded context references
 	OperationalBudget BudgetInfo            `json:"operational_budget"` // Separately accounted operational budget
@@ -297,6 +298,26 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 		return packet, nil
 	}
 	packet.ContextPayload = payload
+
+	// Phase 9: Integrate deterministic next-task selection from queued objectives.
+	// This exposes the next authorized objective without interrupting CURRENT or
+	// promoting a parallel task; selection is bounded and authority-gated.
+	nextTaskSelector := NewNextTaskSelector()
+	objectives := ExtractQueuedObjectives(stateContent)
+	nextTaskSelector.SetQueuedObjectives(objectives)
+
+	// Build a temporary package state for next-task selection
+	tempState := NewPackageState(config.PackageID)
+	tempState.Authority = auth
+	tempState.CurrentTask = currentTask
+
+	nextTask, err := nextTaskSelector.SelectNext(tempState)
+	if err != nil {
+		// Next-task selection failure is not blocking; log but continue with empty next task
+		packet.NextTask = ""
+	} else {
+		packet.NextTask = nextTask
+	}
 
 	// All checks passed - READY status
 	packet.Status = "READY"

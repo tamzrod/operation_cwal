@@ -1,12 +1,8 @@
 package main
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
-	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,293 +11,271 @@ import (
 	v3 "github.com/tamzrod/operation_cwal/runtime/v3"
 )
 
-// TestBootstrapIntegrationReady verifies the --bootstrap flag invokes exactly
-// one v3.Bootstrap call in a production-like scenario and emits a READY packet
-// with all required fields. This test uses a fixture repository with a configured
-// remote to avoid depending on the host checkout state.
+// MT12 — Repair CLI and packet fixtures on the MT11 path with synchronized bare
+// remotes and complete armed attempt/writer inputs. The previous fixtures in
+// this file carried V2-era state (workflow/v2), an unfetchable GitHub remote
+// without a tracking branch, no armed attempt/writer inputs, and tolerated any
+// BLOCKED result, so they could never reach READY on the MT11 path and their
+// diagnostics were indistinguishable. The repaired fixtures drive the actual
+// CLI binary as a real subprocess against disposable repositories with
+// synchronized bare remotes:
+//
+//   - the READY fixture requires an actual CLI exit 0 with a READY packet and
+//     asserts its full identity;
+//   - the dirty fixture reaches the cleanliness gate and exits 1 with the exact
+//     intended reason, before any fetch or attempt registration;
+//   - the upstream-broken fixture (negative control) breaks only the upstream
+//     and requires an upstream blocker exit 1; neither the READY nor the dirty
+//     test may pass on this diagnostic.
+
+const (
+	mt12TaskID     = "MT12-TASK"
+	mt12WriterID   = "mt12-writer"
+	mt12AttemptID  = "MT12-ATTEMPT-1"
+	mt12Checkpoint = 150
+)
+
+// mt12State returns the authoritative V3 state for the repaired fixture. The
+// shape mirrors the MT11 fixture: a valid checkpoint, an ARMED_AUTONOMOUS
+// authority and a CURRENT task with a concrete task record.
+func mt12State() string {
+	return `# CWAL V3 State
+Version: 3
+Package ID: V3-P001
+Status: TASK_IN_PROGRESS
+Execution: ARMED_AUTONOMOUS
+Checkpoint: 150
+Target repository: tamzrod/operation_cwal
+Branch: v3-preparation
+Trusted upstream: origin/v3-preparation
+Authority: CP59 owner clarification
+## CURRENT
+Task: MT12-TASK
+Status: IN_PROGRESS
+Task record: workflow/v3/tasks/MT12-TASK.md
+Next action: execute registered MT12 attempt 1
+## Queued objectives
+- R1 Deterministic task state and authority
+`
+}
+
+// mt12FixtureRepo returns a clean repository on v3-preparation with a
+// synchronized bare origin. The bare remote lives under base/tamzrod/
+// operation_cwal.git so the resolved remote identity is exactly
+// tamzrod/operation_cwal, matching the configured trusted target. .cwal is
+// ignored so attempt registration and planning-action persistence never make
+// the checkout look dirty.
+func mt12FixtureRepo(t *testing.T) (string, string) {
+	t.Helper()
+	base := t.TempDir()
+	root := filepath.Join(base, "repo")
+	remote := filepath.Join(base, "tamzrod", "operation_cwal.git")
+
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatalf("mkdir repo: %v", err)
+	}
+	mt11RunGit(t, base, "init", "--bare", remote)
+	mt11RunGit(t, base, "--git-dir", remote, "symbolic-ref", "HEAD", "refs/heads/v3-preparation")
+	mt11RunGit(t, root, "init")
+	mt11RunGit(t, root, "checkout", "-b", "v3-preparation")
+	mt11RunGit(t, root, "config", "user.email", "mt12@example.com")
+	mt11RunGit(t, root, "config", "user.name", "MT12")
+	mt11RunGit(t, root, "remote", "add", "origin", remote)
+
+	mt11WriteFile(t, root, ".gitignore", ".cwal/\n")
+	mt11WriteFile(t, root, "workflow/v3/state.md", mt12State())
+	mt11WriteFile(t, root, "workflow/v3/tasks/"+mt12TaskID+".md", "# MT12 task record\n")
+	mt11WriteFile(t, root, "planning/V3-RUNTIME-FIRST-ROADMAP.md", "# runtime-first roadmap\n")
+	mt11RunGit(t, root, "add", "-A")
+	mt11RunGit(t, root, "commit", "-m", "baseline")
+	mt11RunGit(t, root, "push", "-u", "origin", "v3-preparation")
+	return root, remote
+}
+
+// mt12ArmedArgs supplies the complete armed attempt/writer inputs plus the
+// trusted target on every repaired-fixture invocation.
+func mt12ArmedArgs() []string {
+	return []string{
+		"-repository", "tamzrod/operation_cwal",
+		"-writer-id", mt12WriterID,
+		"-attempt-id", mt12AttemptID,
+		"-session", "mt12-session",
+	}
+}
+
+// TestBootstrapIntegrationReady requires the actual CLI to exit 0 with a READY
+// packet on the repaired fixture and asserts the packet's full identity.
 func TestBootstrapIntegrationReady(t *testing.T) {
-	// Create a temporary fixture repository with coherent state and remote
-	fixtureDir := t.TempDir()
-	setupBootstrapFixture(t, fixtureDir, "READY")
-
-	// Change to fixture directory and invoke bootstrap mode
-	origDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get working directory: %v", err)
-	}
-	defer os.Chdir(origDir)
-
-	if err := os.Chdir(fixtureDir); err != nil {
-		t.Fatalf("failed to change to fixture directory: %v", err)
-	}
-
-	// Capture bootstrap output
-	var out bytes.Buffer
-	config := &RuntimeConfig{
-		PackageID:       "V3-P001",
-		Branch:          "v3-preparation",
-		TrustedUpstream: "origin/v3-preparation",
-		TargetTokens:    20000,
-		WarningTokens:   16000,
-		SessionID:       "ses_integration_test",
-	}
+	root, _ := mt12FixtureRepo(t)
+	bin := mt11BuildCLI(t)
+	head := strings.TrimSpace(mt11RunGit(t, root, "rev-parse", "HEAD"))
 
 	start := time.Now()
-	err = runBootstrapMode(config, &out)
+	stdout, stderr, exit := mt11RunCLI(t, bin, root, mt12ArmedArgs()...)
 	elapsed := time.Since(start)
 
-	// Bootstrap may return BLOCKED if the remote is not fetchable in test environment
-	// This is expected; we're validating the CLI wiring, not full Git reconciliation
-	if err != nil {
-		t.Logf("Bootstrap returned error (expected in fixture without fetchable remote): %v", err)
+	if exit != 0 {
+		t.Fatalf("actual CLI READY exit = %d, want 0; stderr: %s", exit, stderr)
+	}
+	packet := mt11ParsePacket(t, stdout)
+	if packet.Status != "READY" || packet.Reason != "" {
+		t.Fatalf("packet = %s (%s), want READY with no reason", packet.Status, packet.Reason)
 	}
 
-	// Verify elapsed time is bounded (bootstrap should be fast)
-	if elapsed > 5*time.Second {
-		t.Errorf("bootstrap took too long: %v (expected < 5s)", elapsed)
+	// Packet identity: the resolved repository, branch, upstream, checkpoint,
+	// CURRENT task and authority all come from the authoritative state.
+	if packet.Repository != "tamzrod/operation_cwal" {
+		t.Errorf("packet repository = %q, want tamzrod/operation_cwal", packet.Repository)
 	}
-
-	// Parse and verify packet structure
-	var packet v3.BootstrapPacket
-	if err := json.Unmarshal(out.Bytes(), &packet); err != nil {
-		t.Fatalf("output is not valid JSON: %v\n%s", err, out.String())
+	if packet.Branch != "v3-preparation" || packet.Upstream != "origin/v3-preparation" {
+		t.Errorf("packet identity branch=%q upstream=%q", packet.Branch, packet.Upstream)
 	}
-
-	// Verify packet has required structure (status will be BLOCKED in fixture)
-	if packet.Status != "READY" && packet.Status != "BLOCKED" {
-		t.Errorf("expected READY or BLOCKED status, got %s", packet.Status)
+	if packet.Checkpoint != mt12Checkpoint || packet.CurrentTask != mt12TaskID || packet.Authority != "ARMED_AUTONOMOUS" {
+		t.Errorf("packet authority checkpoint=%d task=%q authority=%q",
+			packet.Checkpoint, packet.CurrentTask, packet.Authority)
 	}
 	if packet.Freshness.IsZero() {
 		t.Error("packet missing freshness timestamp")
 	}
 
-	t.Logf("Bootstrap integration test passed in %v", elapsed)
-	t.Logf("Packet status: %s", packet.Status)
-	if packet.Reason != "" {
-		t.Logf("Blocker reason: %s", packet.Reason)
+	// Actionable: bounded context references anchored at the resolved root plus
+	// a resolved successor signal.
+	for _, key := range []string{"state_file", "task_record", "roadmap"} {
+		path, ok := packet.ContextPayload[key].(string)
+		if !ok || path == "" {
+			t.Fatalf("packet missing context reference %q in %+v", key, packet.ContextPayload)
+		}
+		if !strings.HasPrefix(path, root) {
+			t.Errorf("context reference %q = %q is not anchored at the resolved root %q", key, path, root)
+		}
+	}
+	if packet.NextTask == "" && packet.PlanningAction == nil {
+		t.Fatal("packet carries neither a next task nor a persisted planning action; not actionable")
+	}
+
+	// Complete armed attempt/writer inputs registered the attempt at the root.
+	attemptPath := filepath.Join(root, ".cwal", "attempts", mt12AttemptID+".json")
+	data, err := os.ReadFile(attemptPath)
+	if err != nil {
+		t.Fatalf("read attempt record: %v", err)
+	}
+	var record v3.AttemptProvenance
+	if err := json.Unmarshal(data, &record); err != nil {
+		t.Fatalf("unmarshal attempt record: %v", err)
+	}
+	if record.WriterID != mt12WriterID || record.TaskID != mt12TaskID || record.BaselineSHA != head {
+		t.Fatalf("attempt identity = %+v (head %s)", record, head)
+	}
+
+	t.Logf("Bootstrap integration READY passed in %v", elapsed)
+}
+
+// TestBootstrapIntegrationDirtyReachesDirtyCheck requires the dirty fixture to
+// reach the cleanliness gate and exit 1 with the exact intended reason — before
+// any fetch or attempt registration. The fixture is otherwise fully valid, so
+// the uncommitted change is the only possible blocker.
+func TestBootstrapIntegrationDirtyReachesDirtyCheck(t *testing.T) {
+	root, _ := mt12FixtureRepo(t)
+	mt11WriteFile(t, root, "dirty.txt", "uncommitted change\n")
+	bin := mt11BuildCLI(t)
+
+	stdout, stderr, exit := mt11RunCLI(t, bin, root, mt12ArmedArgs()...)
+	if exit != 1 {
+		t.Fatalf("dirty fixture exit = %d, want 1; stderr: %s", exit, stderr)
+	}
+	packet := mt11ParsePacket(t, stdout)
+	if packet.Status != "BLOCKED" {
+		t.Fatalf("packet status = %q, want BLOCKED", packet.Status)
+	}
+
+	// Exact intended reason from the cleanliness gate.
+	if !strings.HasPrefix(packet.Reason, "working tree is dirty") || !strings.Contains(packet.Reason, "dirty.txt") {
+		t.Fatalf("blocker reason = %q, want the exact dirty-check reason naming dirty.txt", packet.Reason)
+	}
+	// The dirty check fired before any fetch: this is not an upstream blocker.
+	if strings.Contains(packet.Reason, "failed to fetch trusted upstream") {
+		t.Fatalf("dirty fixture blocked on upstream instead of the dirty check: %q", packet.Reason)
+	}
+	if !strings.Contains(stderr, "Bootstrap failed") {
+		t.Fatalf("stderr does not report the bootstrap failure: %q", stderr)
+	}
+
+	// Blocked before registration: no attempt record exists.
+	attemptPath := filepath.Join(root, ".cwal", "attempts", mt12AttemptID+".json")
+	if _, err := os.Stat(attemptPath); !os.IsNotExist(err) {
+		t.Fatalf("attempt record must not exist for a dirty fixture; stat error = %v", err)
 	}
 }
 
-// TestBootstrapIntegrationBlocked verifies that a BLOCKED scenario emits a
-// packet with a precise reason and does not crash.
-func TestBootstrapIntegrationBlocked(t *testing.T) {
-	// Create a fixture repository with dirty state
-	fixtureDir := t.TempDir()
-	setupBootstrapFixture(t, fixtureDir, "BLOCKED_DIRTY")
-
-	origDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get working directory: %v", err)
+// TestBootstrapIntegrationUpstreamBroken is the negative control: the upstream
+// is broken separately on an otherwise valid clean fixture, and the actual CLI
+// must exit 1 with an upstream blocker. Neither the READY nor the dirty test
+// may pass on this diagnostic: READY requires exit 0 (this exits 1) and a
+// non-READY status, and the dirty test requires the exact dirty-check reason
+// (this is an upstream blocker). Both guards are asserted explicitly so a
+// broken fixture can never satisfy them by accident.
+func TestBootstrapIntegrationUpstreamBroken(t *testing.T) {
+	root, remote := mt12FixtureRepo(t)
+	// Break only the upstream: the remote URL and tracking stay configured so
+	// identity validation passes, but the bare repository becomes unfetchable.
+	// The tree stays clean so the dirty check passes and the fetch is what
+	// blocks.
+	if err := os.RemoveAll(remote); err != nil {
+		t.Fatalf("remove bare remote: %v", err)
 	}
-	defer os.Chdir(origDir)
+	bin := mt11BuildCLI(t)
 
-	if err := os.Chdir(fixtureDir); err != nil {
-		t.Fatalf("failed to change to fixture directory: %v", err)
+	stdout, stderr, exit := mt11RunCLI(t, bin, root, mt12ArmedArgs()...)
+	if exit != 1 {
+		t.Fatalf("upstream-broken fixture exit = %d, want 1; stderr: %s", exit, stderr)
 	}
-
-	var out bytes.Buffer
-	config := &RuntimeConfig{
-		PackageID:       "V3-P001",
-		Branch:          "v3-preparation",
-		TrustedUpstream: "origin/v3-preparation",
-		TargetTokens:    20000,
-		WarningTokens:   16000,
-	}
-
-	err = runBootstrapMode(config, &out)
-	if err == nil {
-		t.Fatal("expected BLOCKED status to return an error")
+	packet := mt11ParsePacket(t, stdout)
+	if !strings.Contains(packet.Reason, "failed to fetch trusted upstream") {
+		t.Fatalf("blocker reason = %q, want an upstream fetch blocker", packet.Reason)
 	}
 
-	// Verify the packet is still emitted with a precise reason
-	var packet v3.BootstrapPacket
-	if unmarshalErr := json.Unmarshal(out.Bytes(), &packet); unmarshalErr != nil {
-		t.Fatalf("BLOCKED output is not valid JSON: %v\n%s", unmarshalErr, out.String())
+	// Neither the READY nor the dirty test may pass on this diagnostic.
+	if packet.Status == "READY" {
+		t.Fatal("READY test would pass on this diagnostic: status must not be READY")
+	}
+	if strings.HasPrefix(packet.Reason, "working tree is dirty") {
+		t.Fatal("dirty test would pass on this diagnostic: reason must not be the dirty-check reason")
+	}
+	if !strings.Contains(stderr, "Bootstrap failed") {
+		t.Fatalf("stderr does not report the bootstrap failure: %q", stderr)
 	}
 
-	if packet.Status != "BLOCKED" {
-		t.Errorf("expected BLOCKED status, got %s", packet.Status)
+	// Blocked before registration: no attempt record exists.
+	attemptPath := filepath.Join(root, ".cwal", "attempts", mt12AttemptID+".json")
+	if _, err := os.Stat(attemptPath); !os.IsNotExist(err) {
+		t.Fatalf("attempt record must not exist for an upstream-broken fixture; stat error = %v", err)
 	}
-	if packet.Reason == "" {
-		t.Error("BLOCKED packet missing precise reason")
-	}
-
-	t.Logf("Bootstrap BLOCKED integration test passed")
-	t.Logf("Blocker reason: %s", packet.Reason)
 }
 
 // TestBootstrapIntegrationNoModelAnalysis verifies that bootstrap performs no
-// model-driven mechanical analysis by checking that it completes quickly.
+// model-driven mechanical analysis on the repaired fixture: the actual CLI
+// completes quickly with a READY packet and emits no adapter/watchdog output.
 func TestBootstrapIntegrationNoModelAnalysis(t *testing.T) {
-	fixtureDir := t.TempDir()
-	setupBootstrapFixture(t, fixtureDir, "READY")
+	root, _ := mt12FixtureRepo(t)
+	bin := mt11BuildCLI(t)
 
-	origDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("failed to get working directory: %v", err)
-	}
-	defer os.Chdir(origDir)
-
-	if err := os.Chdir(fixtureDir); err != nil {
-		t.Fatalf("failed to change to fixture directory: %v", err)
-	}
-
-	var out bytes.Buffer
-	config := &RuntimeConfig{
-		PackageID:       "V3-P001",
-		Branch:          "v3-preparation",
-		TrustedUpstream: "origin/v3-preparation",
-		TargetTokens:    20000,
-		WarningTokens:   16000,
-	}
-
-	// Measure elapsed time
 	start := time.Now()
-	err = runBootstrapMode(config, &out)
+	stdout, stderr, exit := mt11RunCLI(t, bin, root, mt12ArmedArgs()...)
 	elapsed := time.Since(start)
 
-	// Bootstrap may return BLOCKED in fixture; that's expected
-	if err != nil {
-		t.Logf("Bootstrap returned error (expected in fixture): %v", err)
+	if exit != 0 {
+		t.Fatalf("actual CLI exit = %d, want 0; stderr: %s", exit, stderr)
 	}
-
-	// Bootstrap should complete in well under 1 second for a fixture repo
-	// (no model calls, no network, just Git and file checks)
+	// Bootstrap should complete in well under 2 seconds for a fixture repo
+	// (no model calls, no network, just Git and file checks).
 	if elapsed > 2*time.Second {
 		t.Errorf("bootstrap took %v, suggesting model-driven analysis may have occurred", elapsed)
 	}
-
-	// Verify no adapter or watchdog was initialized (they would appear in logs)
-	output := out.String()
-	if strings.Contains(output, "adapter") || strings.Contains(output, "watchdog") {
+	if strings.Contains(stdout, "adapter") || strings.Contains(stdout, "watchdog") {
 		t.Error("bootstrap output suggests adapter/watchdog initialization occurred")
 	}
 
 	t.Logf("Bootstrap completed in %v (no model analysis detected)", elapsed)
-}
-
-// setupBootstrapFixture creates a minimal fixture repository for bootstrap testing.
-func setupBootstrapFixture(t *testing.T, dir string, scenario string) {
-	t.Helper()
-
-	// Initialize Git repository with proper structure
-	cmd := exec.Command("git", "init")
-	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("failed to initialize git repository: %v", err)
-	}
-
-	// Configure git user for commits
-	cmd = exec.Command("git", "config", "user.email", "test@example.com")
-	cmd.Dir = dir
-	cmd.Run()
-
-	cmd = exec.Command("git", "config", "user.name", "Test User")
-	cmd.Dir = dir
-	cmd.Run()
-
-	// Create workflow/v2 directory structure
-	workflowDir := filepath.Join(dir, "workflow", "v2")
-	if err := os.MkdirAll(workflowDir, 0755); err != nil {
-		t.Fatalf("failed to create workflow directory: %v", err)
-	}
-
-	// Create state.md with coherent content
-	stateContent := `# CWAL V2 State
-Version: 2
-Package ID: V3-P001
-Status: TASK_IN_PROGRESS
-Execution: ARMED_AUTONOMOUS
-Checkpoint: 99
-Target repository: tamzrod/operation_cwal
-Branch: v3-preparation
-Trusted upstream: origin/v3-preparation
-
-## CURRENT
-Task: V3-P001-R6-BOOTSTRAP-INTEGRATION-VALIDATION
-Status: PROMOTED
-Task record: workflow/v2/tasks/V3-P001-R6-BOOTSTRAP-INTEGRATION-VALIDATION.md
-Role: bounded implementer; independent readiness gate retained
-Next action: Validate bootstrap CLI entry point end-to-end.
-HEAD: da42cc7 (CP99 state update)
-`
-	if err := os.WriteFile(filepath.Join(workflowDir, "state.md"), []byte(stateContent), 0644); err != nil {
-		t.Fatalf("failed to write state.md: %v", err)
-	}
-
-	// Create handoff.md
-	handoffContent := `# CWAL V2 Handoff
-Package ID: V3-P001
-Checkpoint: 99
-Date: 2026-12-14
-Execution: ARMED_AUTONOMOUS
-CURRENT: V3-P001-R6-BOOTSTRAP-INTEGRATION-VALIDATION
-Status: PROMOTED
-Baseline: da42cc7 (CP99 state update)
-Active roadmap: planning/V3-RUNTIME-FIRST-ROADMAP.md
-
-Bootstrap integration validation in progress.
-`
-	if err := os.WriteFile(filepath.Join(workflowDir, "handoff.md"), []byte(handoffContent), 0644); err != nil {
-		t.Fatalf("failed to write handoff.md: %v", err)
-	}
-
-	// Create task record
-	tasksDir := filepath.Join(workflowDir, "tasks")
-	if err := os.MkdirAll(tasksDir, 0755); err != nil {
-		t.Fatalf("failed to create tasks directory: %v", err)
-	}
-	taskContent := `# V3-P001-R6-BOOTSTRAP-INTEGRATION-VALIDATION
-Package: V3-P001
-Status: PROMOTED
-`
-	if err := os.WriteFile(filepath.Join(tasksDir, "V3-P001-R6-BOOTSTRAP-INTEGRATION-VALIDATION.md"), []byte(taskContent), 0644); err != nil {
-		t.Fatalf("failed to write task record: %v", err)
-	}
-
-	// Create planning directory and roadmap
-	planningDir := filepath.Join(dir, "planning")
-	if err := os.MkdirAll(planningDir, 0755); err != nil {
-		t.Fatalf("failed to create planning directory: %v", err)
-	}
-	roadmapContent := `# Operation CWAL V3 — Runtime-first roadmap
-ACTIVE — CP27, 2026-12-12.
-`
-	if err := os.WriteFile(filepath.Join(planningDir, "V3-RUNTIME-FIRST-ROADMAP.md"), []byte(roadmapContent), 0644); err != nil {
-		t.Fatalf("failed to write roadmap: %v", err)
-	}
-
-	// Create initial commit on v3-preparation branch
-	cmd = exec.Command("git", "checkout", "-b", "v3-preparation")
-	cmd.Dir = dir
-	cmd.Run()
-
-	cmd = exec.Command("git", "add", ".")
-	cmd.Dir = dir
-	cmd.Run()
-
-	cmd = exec.Command("git", "commit", "-m", "Initial fixture commit")
-	cmd.Dir = dir
-	cmd.Run()
-
-	// Add a remote origin (even though it won't be fetchable in tests)
-	cmd = exec.Command("git", "remote", "add", "origin", "https://github.com/tamzrod/operation_cwal.git")
-	cmd.Dir = dir
-	cmd.Run()
-
-	// Scenario-specific setup
-	switch scenario {
-	case "READY":
-		// Fixture is already coherent; no additional setup needed
-	case "BLOCKED_DIRTY":
-		// Create a dirty file to trigger BLOCKED status
-		dirtyFile := filepath.Join(dir, "dirty.txt")
-		if err := os.WriteFile(dirtyFile, []byte("uncommitted change"), 0644); err != nil {
-			t.Fatalf("failed to create dirty file: %v", err)
-		}
-	default:
-		t.Fatalf("unknown scenario: %s", scenario)
-	}
 }
 
 // TestBootstrapIntegrationToolCallCount verifies that bootstrap performs a
@@ -323,8 +297,8 @@ func TestBootstrapIntegrationToolCallCount(t *testing.T) {
 }
 
 // TestBootstrapIntegrationComparisonWithV2 documents the comparison between
-// bootstrap and V2 entry paths. This is a documentation test that records
-// the expected differences without requiring live sessions.
+// bootstrap and V2 entry paths. This is a documentation test that records the
+// expected differences without requiring live sessions.
 func TestBootstrapIntegrationComparisonWithV2(t *testing.T) {
 	// Bootstrap path (CP99):
 	// - Single call to v3.Bootstrap
@@ -348,9 +322,3 @@ func TestBootstrapIntegrationComparisonWithV2(t *testing.T) {
 
 	t.Skip("V2 comparison requires live sessions or deterministic simulation; deferred to integration validation gate")
 }
-
-// Ensure unused imports are used
-var (
-	_ = context.Background
-	_ = errors.New
-)

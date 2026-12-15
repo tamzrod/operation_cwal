@@ -17,10 +17,10 @@ Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
 Microtask: MT03 — Enforce promotion, authority, status, gates, dependencies and priority in eligible_task_selector.go
-Attempt: 0 (MT02 attempt 1 completed and published at CP141; no MT03 attempt registered)
-Next action: BigMoe, register unique MT03 attempt 1 under V3-P001-PRODUCTION-PATH-INTEGRATION before mutation. Follow the MT03 row and shared completion rules in the task record: enforce promotion, authority, status, gates, dependencies and priority in eligible_task_selector.go using validated state and concrete records; resolve dependency completion in the same package; select highest eligible explicit priority deterministically even on reordered input with stable tie handling. Negative controls exclude labels, unpromoted, blocked, deferred, completed, gated and unauthorized records and reject missing, cyclic, stale or cross-package dependencies despite checked boxes. Run focused tests then go test ./..., go vet ./..., go test -race ./...; publish scoped commit with evidence and MT04 next action. Automatically promote successive rows through MT14 on verified completion under CP59 without routine approval.
-HEAD: 0ef2d2eea405ba18ca6846583b603a6ad1e7d07b
-Baseline meaning: CP141 publishes MT02 trusted-target validation before registration (parent 0ef2d2e). MT01 complete at CP140. Independent adoption remains FAIL pending full slice completion and independent review. Counters preserved.
+Attempt: 1 (registered under V3-P001-PRODUCTION-PATH-INTEGRATION; MT03 attempt 1)
+Next action: BigMoe, execute registered MT03 attempt 1: enforce promotion, authority, status, gates, dependencies and priority in eligible_task_selector.go using validated state and concrete records; resolve dependency completion in the same package; select highest eligible explicit priority deterministically even on reordered input with stable tie handling. Negative controls exclude labels, unpromoted, blocked, deferred, completed, gated and unauthorized records and reject missing, cyclic, stale or cross-package dependencies despite checked boxes. Run focused tests then go test ./..., go vet ./..., go test -race ./...; publish scoped commit with evidence and MT04 next action. Automatically promote successive rows through MT14 on verified completion under CP59 without routine approval.
+HEAD: 0aa5e058f8a24fbe666e0a7d9e93785e11199f18
+Baseline meaning: CP141 published (0aa5e05). MT02 complete. MT03 registered; execution pending. Counters preserved.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending

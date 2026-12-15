@@ -17,9 +17,9 @@ Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
 Attempt: 1
-Next action: Bind verification and transition to actual successful command exits with durable replay.
-HEAD: af0485d
-Baseline meaning: Repository-root resolution and eligible task selector corrected; interrupted next-task integration preserved at /tmp/opencode/recovery-snapshot.
+Next action: Wire actual entry/CLI/controller/bootstrap to verification and transition mechanisms with single-call bare operation cwal initialization.
+HEAD: d2f4597
+Baseline meaning: Repository-root resolution, eligible task selector and verification transition binding corrected; interrupted next-task integration preserved at /tmp/opencode/recovery-snapshot.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending

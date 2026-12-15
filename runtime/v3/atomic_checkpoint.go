@@ -5,7 +5,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -35,6 +38,297 @@ type CheckpointData struct {
 	RemoteSHA        string                 `json:"remote_sha"`
 	Files            []string               `json:"files"`
 	Metadata         map[string]interface{} `json:"metadata"`
+
+	// Manifest is the explicit publication manifest (MT07) gating this
+	// publication. When attached, publication stages only manifest paths,
+	// blocks on unrelated staged files and compares actual commit paths and
+	// contents against the manifest before pushing. Nil keeps the legacy
+	// directory-scoped staging behavior for non-production callers.
+	Manifest *PublicationManifest `json:"manifest,omitempty"`
+}
+
+// PublicationManifest is the explicit publication manifest (MT07): the exact
+// set of repository-relative paths and their expected content fingerprints a
+// checkpoint publication commit must contain. It covers the MT06 successor —
+// implementation paths plus the new state, task record and checkpoint record.
+// Publication compares actual commit paths and contents against it: unrelated
+// staged files, missing records or omitted implementations block publication,
+// and foreign changes outside the manifest are never staged, reset or
+// discarded.
+type PublicationManifest struct {
+	// CheckpointNumber is the successor checkpoint the manifest publishes.
+	CheckpointNumber int `json:"checkpoint_number"`
+
+	// TaskID is the CURRENT task identity carried by the successor.
+	TaskID string `json:"task_id"`
+
+	// Paths is the sorted set of required repository-relative paths.
+	Paths []string `json:"paths"`
+
+	// Fingerprints maps each path to the SHA-256 hash of its expected content.
+	Fingerprints map[string]string `json:"fingerprints"`
+}
+
+// Manifest path conventions for V3 governance records.
+const (
+	// ManifestStatePath is the authoritative state record path.
+	ManifestStatePath = "workflow/v3/state.md"
+
+	manifestTaskDir       = "workflow/v3/tasks"
+	manifestCheckpointDir = "workflow/v3/checkpoints"
+
+	// emptyTreeSHA is the well-known empty tree object, used to inspect the
+	// staged index when HEAD is unborn.
+	emptyTreeSHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+)
+
+// BuildPublicationManifest constructs the explicit publication manifest for a
+// checkpoint successor (MT07). It fails closed on incomplete identity: a
+// non-positive checkpoint, missing CURRENT task or empty implementation set is
+// an error, never a default. Every required path — state, task record, new
+// checkpoint record and each implementation path — must exist in the worktree
+// at root; a missing record blocks publication instead of being silently
+// omitted. Fingerprints are SHA-256 hashes of the current worktree content.
+func BuildPublicationManifest(root string, checkpointNumber int, taskID string, implementationPaths []string) (*PublicationManifest, error) {
+	if strings.TrimSpace(root) == "" {
+		return nil, fmt.Errorf("publication manifest requires a resolved repository root")
+	}
+	if checkpointNumber <= 0 {
+		return nil, fmt.Errorf("publication manifest requires a positive checkpoint number; default substitution rejected")
+	}
+	taskID = strings.TrimSpace(taskID)
+	if taskID == "" {
+		return nil, fmt.Errorf("publication manifest requires a CURRENT task identity")
+	}
+
+	required := []string{
+		ManifestStatePath,
+		manifestTaskDir + "/" + taskID + ".md",
+		fmt.Sprintf("%s/CP%d.md", manifestCheckpointDir, checkpointNumber),
+	}
+	if len(implementationPaths) == 0 {
+		return nil, fmt.Errorf("omitted implementation blocks publication: manifest requires at least one implementation path")
+	}
+	for _, p := range implementationPaths {
+		p = strings.TrimSpace(filepath.ToSlash(p))
+		if p == "" {
+			return nil, fmt.Errorf("omitted implementation blocks publication: empty implementation path in manifest request")
+		}
+		required = append(required, p)
+	}
+
+	manifest := &PublicationManifest{
+		CheckpointNumber: checkpointNumber,
+		TaskID:           taskID,
+		Fingerprints:     make(map[string]string),
+	}
+	seen := make(map[string]bool)
+	for _, p := range required {
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p)))
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil, fmt.Errorf("missing required publication path %s: omitted records block publication", p)
+			}
+			return nil, fmt.Errorf("failed to read publication path %s: %w", p, err)
+		}
+		manifest.Fingerprints[p] = manifestContentSHA256(content)
+	}
+
+	manifest.Paths = make([]string, 0, len(seen))
+	for p := range seen {
+		manifest.Paths = append(manifest.Paths, p)
+	}
+	sort.Strings(manifest.Paths)
+	return manifest, nil
+}
+
+// contains reports whether path is a required manifest path.
+func (m *PublicationManifest) contains(path string) bool {
+	for _, p := range m.Paths {
+		if p == path {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidateCommitAgainstManifest compares the actual commit paths and contents
+// against the manifest (MT07). Every required manifest path must appear in the
+// commit with exactly the fingerprinted content, and no path outside the
+// manifest may be present: unrelated files in the commit block publication.
+func (ac *AtomicCheckpoint) ValidateCommitAgainstManifest(commitSHA string, manifest *PublicationManifest) error {
+	if manifest == nil {
+		return fmt.Errorf("publication manifest is required for manifest validation")
+	}
+	commitSHA = strings.TrimSpace(commitSHA)
+	if commitSHA == "" {
+		return fmt.Errorf("empty commit SHA: cannot validate publication against manifest")
+	}
+
+	output, err := ac.gitCommand("git", "show", "--pretty=format:", "--name-only", commitSHA).Output()
+	if err != nil {
+		return fmt.Errorf("failed to inspect commit %s: %w", commitSHA, err)
+	}
+
+	committed := make(map[string]bool)
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			committed[line] = true
+		}
+	}
+
+	var missing []string
+	for _, p := range manifest.Paths {
+		if !committed[p] {
+			missing = append(missing, p)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("commit %s omits required manifest path(s): %s", commitSHA, strings.Join(missing, ", "))
+	}
+
+	var extra []string
+	for p := range committed {
+		if !manifest.contains(p) {
+			extra = append(extra, p)
+		}
+	}
+	sort.Strings(extra)
+	if len(extra) > 0 {
+		return fmt.Errorf("commit %s contains unrelated path(s) outside the manifest: %s", commitSHA, strings.Join(extra, ", "))
+	}
+
+	for _, p := range manifest.Paths {
+		blob, err := ac.gitCommand("git", "show", commitSHA+":"+p).Output()
+		if err != nil {
+			return fmt.Errorf("failed to read committed content for %s: %w", p, err)
+		}
+		expected := manifest.Fingerprints[p]
+		actual := manifestContentSHA256(blob)
+		if actual != expected {
+			return fmt.Errorf("committed content for %s does not match manifest fingerprint (expected %s, got %s)", p, expected, actual)
+		}
+	}
+
+	return nil
+}
+
+// validateNoUnrelatedStaged blocks publication when the index already carries
+// staged files outside the manifest. Foreign changes are never unstaged, reset
+// or discarded: publication is blocked and the index is left exactly as found.
+func (ac *AtomicCheckpoint) validateNoUnrelatedStaged(manifest *PublicationManifest) error {
+	staged, err := ac.stagedPaths()
+	if err != nil {
+		return err
+	}
+
+	var unrelated []string
+	for _, p := range staged {
+		if !manifest.contains(p) {
+			unrelated = append(unrelated, p)
+		}
+	}
+	sort.Strings(unrelated)
+	if len(unrelated) > 0 {
+		return fmt.Errorf("unrelated staged file(s) block publication: %s", strings.Join(unrelated, ", "))
+	}
+	return nil
+}
+
+// validateStagedIndexAgainstManifest verifies the staged index after manifest
+// staging: no unrelated path may be staged and every required manifest path
+// must be present. Foreign changes are never unstaged, reset or discarded.
+func (ac *AtomicCheckpoint) validateStagedIndexAgainstManifest(manifest *PublicationManifest) error {
+	if err := ac.validateNoUnrelatedStaged(manifest); err != nil {
+		return err
+	}
+
+	staged, err := ac.stagedPaths()
+	if err != nil {
+		return err
+	}
+
+	var missing []string
+	for _, p := range manifest.Paths {
+		found := false
+		for _, s := range staged {
+			if s == p {
+				found = true
+				break
+			}
+		}
+		if !found {
+			missing = append(missing, p)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("staged index omits required manifest path(s): %s", strings.Join(missing, ", "))
+	}
+
+	return nil
+}
+
+// stagedPaths returns the repository-relative paths currently staged in the
+// index, resolved from the anchored repository root. An unborn HEAD is handled
+// by comparing the index against the empty tree.
+func (ac *AtomicCheckpoint) stagedPaths() ([]string, error) {
+	args := []string{"diff", "--cached", "--name-only"}
+	if err := ac.gitCommand("git", "rev-parse", "--verify", "--quiet", "HEAD").Run(); err != nil {
+		args = append(args, emptyTreeSHA)
+	}
+	output, err := ac.gitCommand("git", args...).Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to inspect staged index: %w", err)
+	}
+
+	var paths []string
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			paths = append(paths, line)
+		}
+	}
+	return paths, nil
+}
+
+// stageManifestFiles stages exactly the manifest paths — never whole
+// directories — so unrelated records cannot be swept into the publication.
+func (ac *AtomicCheckpoint) stageManifestFiles(manifest *PublicationManifest) error {
+	args := make([]string, 0, len(manifest.Paths)+2)
+	args = append(args, "add", "--")
+	args = append(args, manifest.Paths...)
+	out, err := ac.gitCommand("git", args...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("failed to stage manifest paths: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// verifyManifestPathsClean asserts a clean exit for the publication: every
+// manifest path is fully committed with no residual staged or unstaged change.
+func (ac *AtomicCheckpoint) verifyManifestPathsClean(manifest *PublicationManifest) error {
+	args := make([]string, 0, len(manifest.Paths)+3)
+	args = append(args, "status", "--porcelain", "--")
+	args = append(args, manifest.Paths...)
+	output, err := ac.gitCommand("git", args...).Output()
+	if err != nil {
+		return fmt.Errorf("failed to verify clean publication state: %w", err)
+	}
+	if strings.TrimSpace(string(output)) != "" {
+		return fmt.Errorf("manifest paths are not clean after publication: %s", strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
+// manifestContentSHA256 returns the lowercase hex SHA-256 fingerprint of data.
+func manifestContentSHA256(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 // TaskInfo represents task information for checkpoint.
@@ -175,8 +469,23 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 	// Create the commit with coherent state/task data
 	commitMessage := ac.createCommitMessage(checkpointData)
 
-	// Stage all relevant files
-	if err := ac.stageCheckpointFiles(); err != nil {
+	// MT07: when an explicit publication manifest is attached, the commit is
+	// gated on it end to end. Unrelated staged files block before any commit
+	// and foreign changes are left untouched; only manifest paths are staged;
+	// the actual commit paths and contents are compared against the manifest
+	// and a clean exit is required before anything is pushed.
+	manifest := checkpointData.Manifest
+	if manifest != nil {
+		if err := ac.validateNoUnrelatedStaged(manifest); err != nil {
+			return err
+		}
+		if err := ac.stageManifestFiles(manifest); err != nil {
+			return fmt.Errorf("failed to stage manifest files: %w", err)
+		}
+		if err := ac.validateStagedIndexAgainstManifest(manifest); err != nil {
+			return err
+		}
+	} else if err := ac.stageCheckpointFiles(); err != nil {
 		return fmt.Errorf("failed to stage checkpoint files: %w", err)
 	}
 
@@ -189,6 +498,19 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 	localSHA, err := ac.getCurrentGitSHA()
 	if err != nil {
 		return fmt.Errorf("failed to get local git SHA: %w", err)
+	}
+
+	// MT07: validate the actual commit against the manifest and require a
+	// clean exit for the manifest paths before any push. A mismatch blocks
+	// publication; the local commit is preserved for reconciliation, never
+	// discarded or force-pushed over.
+	if manifest != nil {
+		if err := ac.ValidateCommitAgainstManifest(localSHA, manifest); err != nil {
+			return fmt.Errorf("publication blocked by manifest validation: %w", err)
+		}
+		if err := ac.verifyManifestPathsClean(manifest); err != nil {
+			return fmt.Errorf("publication did not exit clean: %w", err)
+		}
 	}
 
 	// Push to remote (no force)

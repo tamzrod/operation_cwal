@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -857,6 +858,28 @@ func (r *Runtime) checkpointAndPublish() error {
 		return fmt.Errorf("failed to create checkpoint: %w", err)
 	}
 
+	// MT07: build the explicit publication manifest for this successor before
+	// any staging or commit. The manifest covers the implementation changes
+	// plus the new state, task record and checkpoint record; omitted
+	// implementations or missing records block publication fail-closed.
+	root, err := r.repositoryRoot()
+	if err != nil {
+		return fmt.Errorf("failed to resolve repository root for publication manifest: %w", err)
+	}
+	// Anchor publication at the resolved root explicitly: the root may have
+	// been cached by an earlier phase before the checkpoint manager existed,
+	// and git operations must never fall back to the current working directory.
+	r.checkpoint.SetRepoRoot(root)
+	implementationPaths, err := r.publicationImplementationPaths(root)
+	if err != nil {
+		return fmt.Errorf("publication manifest blocked: %w", err)
+	}
+	manifest, err := v3.BuildPublicationManifest(root, checkpointNumber, taskID, implementationPaths)
+	if err != nil {
+		return fmt.Errorf("publication manifest build failed: %w", err)
+	}
+	checkpointData.Manifest = manifest
+
 	// Publish the checkpoint
 	if err := r.checkpoint.PublishAtomicCheckpoint(checkpointData); err != nil {
 		return fmt.Errorf("failed to publish checkpoint: %w", err)
@@ -875,6 +898,46 @@ func (r *Runtime) checkpointAndPublish() error {
 	r.logVerifiedSuccessor(successor)
 	log.Printf("Checkpoint and publish completed (SHA: %s)", checkpointData.GitSHA)
 	return nil
+}
+
+// publicationImplementationPaths derives the deterministic implementation path
+// set for the publication manifest (MT07) from tracked and untracked changes
+// under runtime/v3 at the resolved repository root. An empty set blocks
+// publication: omitted implementations must never slip through, and a
+// metadata-only treadmill is not a coherent successor.
+func (r *Runtime) publicationImplementationPaths(root string) ([]string, error) {
+	cmd := exec.Command("git", "status", "--porcelain", "--", "runtime/v3")
+	cmd.Dir = root
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to derive implementation paths for publication manifest: %w", err)
+	}
+
+	var paths []string
+	seen := make(map[string]bool)
+	for _, line := range strings.Split(string(output), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		// Porcelain v1 format: "XY <path>"; rename/copy entries carry the new
+		// path first ("R  new -> old").
+		entry := line[3:]
+		if i := strings.Index(entry, " -> "); i >= 0 {
+			entry = entry[:i]
+		}
+		entry = strings.TrimSpace(entry)
+		if entry == "" || seen[entry] {
+			continue
+		}
+		seen[entry] = true
+		paths = append(paths, entry)
+	}
+	sort.Strings(paths)
+
+	if len(paths) == 0 {
+		return nil, fmt.Errorf("no runtime/v3 implementation changes to publish: omitted implementation blocks publication")
+	}
+	return paths, nil
 }
 
 // resolveVerifiedSuccessor binds the verified publication identity to the

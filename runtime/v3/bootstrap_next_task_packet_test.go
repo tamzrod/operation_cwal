@@ -1,6 +1,7 @@
 package v3
 
 import (
+	"os"
 	"context"
 	"path/filepath"
 	"testing"
@@ -27,6 +28,13 @@ Status: IN_PROGRESS
 - R2 OpenCode API adapter
 - R3 Independent watchdog and loop detection
 `
+	// Eligible selector requires a concrete promoted task record on disk.
+	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "R2.md"), []byte("# R2\nStatus: IN_PROGRESS\n"), 0644); err != nil {
+		t.Fatalf("write R2 task: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "R3.md"), []byte("# R3\nStatus: IN_PROGRESS\n"), 0644); err != nil {
+		t.Fatalf("write R3 task: %v", err)
+	}
 
 	runner := newFixtureBootstrapRunner()
 	runner.set(root+"\n", "git", "rev-parse", "--show-toplevel")
@@ -150,6 +158,9 @@ Status: IN_PROGRESS
 - R3 Independent watchdog and loop detection
 - R4 Context budget and fresh-session recovery
 `
+	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "R3.md"), []byte("# R3\nStatus: IN_PROGRESS\n"), 0644); err != nil {
+		t.Fatalf("write R3 task: %v", err)
+	}
 
 	runner := newFixtureBootstrapRunner()
 	runner.set(root+"\n", "git", "rev-parse", "--show-toplevel")

@@ -302,7 +302,9 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	// Phase 9: Integrate deterministic next-task selection from queued objectives.
 	// This exposes the next authorized objective without interrupting CURRENT or
 	// promoting a parallel task; selection is bounded and authority-gated.
-	nextTaskSelector := NewNextTaskSelector()
+	// Uses EligibleTaskSelector (requires concrete task record, eligibility,
+	// dependencies, completion status) rather than roadmap-label selection.
+	nextTaskSelector := NewEligibleTaskSelector(repoRoot)
 	objectives := ExtractQueuedObjectives(stateContent)
 	nextTaskSelector.SetQueuedObjectives(objectives)
 
@@ -311,7 +313,7 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	tempState.Authority = auth
 	tempState.CurrentTask = currentTask
 
-	nextTask, err := nextTaskSelector.SelectNext(tempState)
+	nextTask, err := nextTaskSelector.SelectNextEligible(tempState)
 	if err != nil {
 		// Next-task selection failure is not blocking; log but continue with empty next task
 		packet.NextTask = ""

@@ -45,6 +45,13 @@ type CheckpointData struct {
 	// contents against the manifest before pushing. Nil keeps the legacy
 	// directory-scoped staging behavior for non-production callers.
 	Manifest *PublicationManifest `json:"manifest,omitempty"`
+
+	// Publication is the persisted publication and consumption identity (MT08)
+	// carried by this checkpoint: parent, local commit, trusted remote, manifest
+	// fingerprint and the consumed action. It is attached after a verified
+	// publication so the checkpoint data carries the same identity that is
+	// reconciled on restart. Nil until publication succeeds.
+	Publication *PublicationIdentityRecord `json:"publication,omitempty"`
 }
 
 // PublicationManifest is the explicit publication manifest (MT07): the exact

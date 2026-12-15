@@ -76,6 +76,11 @@ func mt07CLIFixtureRepo(t *testing.T) (string, string) {
 	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-CLI-TASK.md", "# Current\nStatus: IN_PROGRESS\n")
 	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-SUCCESSOR.md", "# Successor\nStatus: PROMOTED\nPriority: 1\n")
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n")
+	// The .cwal store (attempt provenance, planning actions and MT08
+	// publication identity) is anchored at the repository root and ignored by
+	// Git in production; the fixture mirrors that so a clean publication exit
+	// is judged on tracked content only.
+	mt07WriteFile(t, root, ".gitignore", ".cwal/\n")
 	mt07RunGit(t, root, "add", "-A")
 	mt07RunGit(t, root, "commit", "-m", "baseline")
 	return root, remote

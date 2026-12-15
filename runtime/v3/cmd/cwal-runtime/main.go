@@ -825,16 +825,44 @@ func sha256Hex(data []byte) string {
 // identity: default checkpoint substitution is rejected before any publication,
 // captured verification evidence must exist, and exactly one coherent successor
 // is prepared only when the transition resolves on verified publication.
+//
+// MT08: before any mutation, a persisted publication identity for the current
+// transition key is reconciled against actual Git facts. A consumed publication
+// rejects duplicate dispatch without mutation; a published or clean local-ahead
+// publication resumes only its proven pending work (push when needed) and
+// consumes the successor exactly once. A fresh publication persists its
+// identity in the existing .cwal store before consumption.
 func (r *Runtime) checkpointAndPublish() error {
 	log.Printf("Phase 6: Checkpoint and publish")
 
 	// Fail closed before any publication: the hydrated identity must be
 	// carried and complete captured evidence must exist.
-	if _, err := r.controller.TransitionKey(); err != nil {
+	key, err := r.controller.TransitionKey()
+	if err != nil {
 		return err
 	}
 	if r.pendingVerification == nil {
 		return fmt.Errorf("no captured verification evidence; dispatch requires verified publication")
+	}
+
+	root, err := r.repositoryRoot()
+	if err != nil {
+		return fmt.Errorf("failed to resolve repository root for publication: %w", err)
+	}
+	// Anchor publication at the resolved root explicitly: the root may have
+	// been cached by an earlier phase before the checkpoint manager existed,
+	// and git operations must never fall back to the current working directory.
+	r.checkpoint.SetRepoRoot(root)
+
+	// MT08: reconcile any persisted publication identity before mutation.
+	// Unknown remotes and divergence block here without mutation or inferred
+	// success; a consumed publication rejects duplicate dispatch.
+	existing, err := v3.LoadPublicationIdentity(root, key)
+	if err != nil {
+		return fmt.Errorf("failed to load publication identity: %w", err)
+	}
+	if existing != nil {
+		return r.resumeVerifiedPublication(key, root, existing)
 	}
 
 	if err := r.controller.CheckpointPublish(); err != nil {
@@ -862,14 +890,6 @@ func (r *Runtime) checkpointAndPublish() error {
 	// any staging or commit. The manifest covers the implementation changes
 	// plus the new state, task record and checkpoint record; omitted
 	// implementations or missing records block publication fail-closed.
-	root, err := r.repositoryRoot()
-	if err != nil {
-		return fmt.Errorf("failed to resolve repository root for publication manifest: %w", err)
-	}
-	// Anchor publication at the resolved root explicitly: the root may have
-	// been cached by an earlier phase before the checkpoint manager existed,
-	// and git operations must never fall back to the current working directory.
-	r.checkpoint.SetRepoRoot(root)
 	implementationPaths, err := r.publicationImplementationPaths(root)
 	if err != nil {
 		return fmt.Errorf("publication manifest blocked: %w", err)
@@ -880,10 +900,36 @@ func (r *Runtime) checkpointAndPublish() error {
 	}
 	checkpointData.Manifest = manifest
 
+	// MT08: capture the parent identity before the publication commit so the
+	// persisted record can be reconciled against repository history.
+	parentSHA, err := r.headSHA(root)
+	if err != nil {
+		return fmt.Errorf("failed to capture parent identity for publication: %w", err)
+	}
+
 	// Publish the checkpoint
 	if err := r.checkpoint.PublishAtomicCheckpoint(checkpointData); err != nil {
 		return fmt.Errorf("failed to publish checkpoint: %w", err)
 	}
+
+	// MT08: persist the publication identity in the existing .cwal store and
+	// carry it on the checkpoint data. A crash before consumption leaves a
+	// published record that resumes without re-committing.
+	record := &v3.PublicationIdentityRecord{
+		TransitionKey:       key,
+		PackageID:           r.controller.State().PackageID,
+		CheckpointNumber:    checkpointNumber,
+		TaskID:              taskID,
+		ParentSHA:           parentSHA,
+		LocalCommitSHA:      checkpointData.GitSHA,
+		RemoteSHA:           checkpointData.RemoteSHA,
+		ManifestFingerprint: manifest.Fingerprint(),
+		PublishedAt:         time.Now().UTC(),
+	}
+	if err := v3.PersistPublicationIdentity(root, record); err != nil {
+		return fmt.Errorf("failed to persist publication identity: %w", err)
+	}
+	checkpointData.Publication = record
 
 	// MT06: bind the verified publication identity and resolve exactly one
 	// coherent successor. Dispatch happens only on verified publication.
@@ -895,9 +941,81 @@ func (r *Runtime) checkpointAndPublish() error {
 		return fmt.Errorf("publication not dispatched: %s", successor.Decision.Reason)
 	}
 
+	// MT08: consume the successor action exactly once. A replay against this
+	// record is rejected without mutation, so duplicate dispatch can never be
+	// inferred as success across processes.
+	if _, err := v3.ConsumePublicationIdentity(root, key, publicationConsumedAction(successor)); err != nil {
+		return fmt.Errorf("failed to consume verified publication: %w", err)
+	}
+
 	r.logVerifiedSuccessor(successor)
 	log.Printf("Checkpoint and publish completed (SHA: %s)", checkpointData.GitSHA)
 	return nil
+}
+
+// resumeVerifiedPublication reconciles a persisted publication identity on
+// restart (MT08) and resumes only proven pending work: a consumed publication
+// rejects duplicate dispatch without mutation; a published or clean local-ahead
+// publication resolves the successor exactly once and consumes it, without
+// re-committing or re-publishing. Unknown remotes and divergence block here
+// before any mutation.
+func (r *Runtime) resumeVerifiedPublication(key, root string, record *v3.PublicationIdentityRecord) error {
+	rec, err := r.checkpoint.ResumePendingPublication(record)
+	if err != nil {
+		return fmt.Errorf("publication reconciliation failed: %w", err)
+	}
+
+	if rec.Status == v3.PublicationStatusConsumed {
+		return fmt.Errorf("publication %s already consumed (action %q); duplicate dispatch rejected without mutation",
+			key, record.ConsumedAction)
+	}
+
+	// Published (or resumed from clean local-ahead): resolve the successor
+	// exactly once on the recorded publication identity and consume it. No new
+	// commit or checkpoint increment happens on this path.
+	successor, err := r.resolveVerifiedSuccessor(record.LocalCommitSHA)
+	if err != nil {
+		return fmt.Errorf("verified publication resolution failed: %w", err)
+	}
+	if !successor.Decision.Advance {
+		return fmt.Errorf("publication not dispatched: %s", successor.Decision.Reason)
+	}
+
+	if _, err := v3.ConsumePublicationIdentity(root, key, publicationConsumedAction(successor)); err != nil {
+		return fmt.Errorf("failed to consume verified publication: %w", err)
+	}
+
+	r.logVerifiedSuccessor(successor)
+	log.Printf("Resumed verified publication consumed successor exactly once (SHA: %s)", record.LocalCommitSHA)
+	return nil
+}
+
+// publicationConsumedAction derives the deterministic consumed-action identity
+// of a resolved successor: the next task, or the persisted planning action.
+func publicationConsumedAction(successor *v3.VerifiedSuccessor) string {
+	switch {
+	case successor.NextTask != "":
+		return "next-task:" + successor.NextTask
+	case successor.PlanningAction != nil:
+		return "planning:" + successor.PlanningAction.Kind + ":" + successor.PlanningAction.Reason
+	default:
+		return "no-successor"
+	}
+}
+
+// headSHA returns the current HEAD SHA of the repository at root.
+func (r *Runtime) headSHA(root string) (string, error) {
+	cmd := exec.Command("git", "rev-parse", "HEAD")
+	cmd.Dir = root
+	output, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("failed to resolve HEAD: %w", err)
+	}
+	sha := strings.TrimSpace(string(output))
+	if sha == "" {
+		return "", fmt.Errorf("failed to resolve HEAD: empty result")
+	}
+	return sha, nil
 }
 
 // publicationImplementationPaths derives the deterministic implementation path

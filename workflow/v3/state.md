@@ -12,13 +12,13 @@ Research baseline: 589a05ae34b7721c90e912f6d7d2a8518b3da8a0
 Authority: CP59 owner clarification: autonomous execution covers the approved runtime-first roadmap, not just one prewritten microtask. Supersedes CP57/CP58 slice-only and missing-review-text stopping restrictions. Under versions/v3/EXECUTE.md, the implementer is authorized to analyze remaining in-scope defects, progressively elaborate, size, promote and execute successive independently testable microtasks, run deterministic tests, publish coherent non-force checkpoints on v3-preparation, and continue without routine owner review. Missing full Codex MT02–MT07 text does not prohibit independently deriving bounded corrective tasks from current source and roadmap; do not claim such tasks reproduce unseen review. Preserve independent role/readiness gates, frozen criteria, no live trials/child launches/live controls/unrelated sessions/permission escalation/main/PR/merge/force. Existing 20K target, 16K warning, single writer, supervised bounds, owner-managed fresh context and maximum split depth remain. Stop only genuine blocker, authority/independent gate, resource limit or completion; checkpoint and resume fresh when needed. Prior authority preserved at CP58 and earlier commits.
 Scope: planning/V3-RUNTIME-FIRST-ROADMAP.md is active. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
-Task: V3-P001-PUBLICATION-CORRECTION
-Status: COMPLETED
-Task record: workflow/v3/tasks/V3-P001-PUBLICATION-CORRECTION.md
+Task: V3-P001-BOOTSTRAP-REGISTRATION-INTEGRATION
+Status: IN_PROGRESS
+Task record: workflow/v3/tasks/V3-P001-BOOTSTRAP-REGISTRATION-INTEGRATION.md
 Role: bounded implementer
 Attempt: 1
 Next action: Implement mandatory attempt identity registration on armed bootstrap (including missing/partial identities, baseline lookup failure and replay), then wire existing verification/transition helpers into actual controller/bootstrap execution and deterministic next-task selection.
-HEAD: 3f1ce699ccc3f19ebffcc7cd7433a402fbbf01ac
+HEAD: 587bc6f1ae4ced4da02720bbb68a345c0ac193bf
 Baseline meaning: immutable parent of CP132 promotion.
 ## Queued objectives
 - PRIORITY: correct R5 scoped publication and actual remote verification; then R1 mandatory registration and deterministic next-task advancement, isolated bare-command integration and independent adoption.

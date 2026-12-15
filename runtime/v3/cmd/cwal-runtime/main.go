@@ -30,6 +30,8 @@ type RuntimeConfig struct {
 	Verbose         bool
 	Bootstrap       bool   // Run one deterministic bootstrap call and print the packet
 	SessionID       string // Session ID to register for managed execution
+	WriterID        string // Unique writer identity for attempt registration
+	AttemptID       string // Unique attempt identity for this execution
 }
 
 // Runtime is the main CWAL runtime orchestrator.
@@ -87,6 +89,10 @@ func parseFlags() *RuntimeConfig {
 	flag.BoolVar(&config.Verbose, "verbose", false, "Verbose logging")
 	flag.BoolVar(&config.Verbose, "v", false, "Verbose logging (shorthand)")
 
+	// Attempt registration flags for ARMED_AUTONOMOUS authority
+	writerID := flag.String("writer-id", "", "Unique writer identity for attempt registration (required for ARMED_AUTONOMOUS)")
+	attemptID := flag.String("attempt-id", "", "Unique attempt identity for this execution (required for ARMED_AUTONOMOUS)")
+
 	// Session management flag
 	sessionID := flag.String("session", "", "Session ID to register for managed execution")
 
@@ -100,6 +106,8 @@ func parseFlags() *RuntimeConfig {
 
 	// Store session ID in config (we'll add this field)
 	config.SessionID = *sessionID
+	config.WriterID = *writerID
+	config.AttemptID = *attemptID
 
 	return config
 }
@@ -123,6 +131,8 @@ func bootstrapConfigFromRuntime(config *RuntimeConfig) *v3.BootstrapConfig {
 		TargetTokens:    config.TargetTokens,
 		WarningTokens:   config.WarningTokens,
 		SessionID:       config.SessionID,
+		WriterID:        config.WriterID,
+		AttemptID:       config.AttemptID,
 	}
 }
 

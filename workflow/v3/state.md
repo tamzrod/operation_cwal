@@ -17,10 +17,10 @@ Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
 Microtask: MT02 — Trusted-target validation before registration
-Attempt: 0 (MT01 attempt 1 completed and published at CP140; no MT02 attempt registered)
-Next action: BigMoe, register unique MT02 attempt 1 under V3-P001-PRODUCTION-PATH-INTEGRATION before mutation. Follow MT02 row: check trusted target against resolved upstream before registration using MT01 root; accept configured trusted owner/repo, branch and tracking ref in isolated equivalent and prove registration occurs only after identity validation; negative controls substitute owner/repo or missing/ambiguous identity while retaining matching package/branch/upstream label and block with no attempt write. Run focused tests then go test ./..., go vet ./..., go test -race ./...; publish scoped commit with evidence and MT03 next action. Automatically promote successive rows through MT14 on verified completion under CP59 without routine approval.
-HEAD: 72d9c74a9d56c481125ef2b452c1823e89c5f290
-Baseline meaning: CP140 publishes MT01 recovery/implementation from interrupted attempt 1 (parent 72d9c74). Independent adoption remains FAIL pending full slice completion and independent review. Counters preserved.
+Attempt: 1 (registered under V3-P001-PRODUCTION-PATH-INTEGRATION; MT02 attempt 1)
+Next action: BigMoe, execute registered MT02 attempt 1: ensure trusted target (owner/repo, branch, tracking ref/upstream) is validated against resolved upstream before attempt registration using MT01 root; prove acceptance in isolated equivalent and negative controls (substituted owner/repo or missing/ambiguous identity with matching package/branch/upstream label blocked with no attempt write). Run focused tests then go test ./..., go vet ./..., go test -race ./...; publish scoped commit with evidence and MT03 next action. Automatically promote successive rows through MT14 on verified completion under CP59.
+HEAD: bd4c03169248443a3bdfa04424f4e2106c213f56
+Baseline meaning: CP140 published (bd4c031). MT01 complete. MT02 registered; execution pending. Counters preserved.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending

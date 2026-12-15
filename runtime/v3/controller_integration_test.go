@@ -26,14 +26,7 @@ func TestController_VerificationTransitionIntegration(t *testing.T) {
 func TestController_ResolveNextActionAfterVerification(t *testing.T) {
 	controller := NewController("V3-P001")
 	
-	binding := &VerificationBinding{
-		InputFingerprints: map[string]string{
-			"workflow/v3/state.md": "sha-of-state",
-			"runtime/v3/x.go":      "sha-of-code",
-		},
-		EnvironmentPolicy: "ARMED_AUTONOMOUS|20000|16000",
-		ExitStatus:        0,
-	}
+	binding := newMT05Binding()
 	
 	// First resolution advances exactly once
 	first := controller.ResolveTransition("CP134", binding, "execute next microtask")
@@ -88,11 +81,8 @@ func TestController_DeterministicNextTaskSelection(t *testing.T) {
 func TestController_VerificationTransitionFailedStops(t *testing.T) {
 	controller := NewController("V3-P001")
 	
-	failed := &VerificationBinding{
-		InputFingerprints: map[string]string{"state.md": "v1"},
-		EnvironmentPolicy: "ARMED_AUTONOMOUS",
-		ExitStatus:        1, // actual failing exit status
-	}
+	failed := newMT05Binding()
+	failed.ExitStatus = 1 // actual failing exit status
 	
 	decision := controller.ResolveTransition("CP135", failed, "next action")
 	if decision.Advance {
@@ -108,22 +98,15 @@ func TestController_VerificationTransitionFailedStops(t *testing.T) {
 func TestController_ChangedInputsRequireVerification(t *testing.T) {
 	controller := NewController("V3-P001")
 	
-	binding := &VerificationBinding{
-		InputFingerprints: map[string]string{"state.md": "v1"},
-		EnvironmentPolicy: "ARMED_AUTONOMOUS",
-		ExitStatus:        0,
-	}
+	binding := newMT05Binding()
 	
 	first := controller.ResolveTransition("CP136", binding, "next action")
 	if !first.Advance {
 		t.Fatalf("first resolution must advance, got %+v", first)
 	}
 	
-	changed := &VerificationBinding{
-		InputFingerprints: map[string]string{"state.md": "v2"},
-		EnvironmentPolicy: "ARMED_AUTONOMOUS",
-		ExitStatus:        0,
-	}
+	changed := newMT05Binding()
+	changed.InputFingerprints["workflow/v3/state.md"] = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 	
 	second := controller.ResolveTransition("CP136", changed, "next action")
 	if !second.Advance {

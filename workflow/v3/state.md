@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 143
+Checkpoint: 144
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -16,11 +16,11 @@ Task: V3-P001-PRODUCTION-PATH-INTEGRATION
 Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
-Microtask: MT05 — Bind verification_transition.go to captured command identity, explicit exit, immutable source, environment, policy fingerprints and verification time
-Attempt: 1 (registered under V3-P001-PRODUCTION-PATH-INTEGRATION; MT05 attempt 1)
-Next action: BigMoe, execute registered MT05 attempt 1: bind verification_transition.go to captured command identity, explicit exit status, immutable source/environment/policy fingerprints and verification time; accept only complete matching successful evidence; require verified publication identity for dispatch and validate the next action before consuming the replay key. Negative controls: reject implicit zero, blank source, malformed, stale, missing, changed or failed evidence and empty action; a corrected valid request remains usable once. Run focused tests then go test ./..., go vet ./..., go test -race ./...; publish scoped commit with evidence and MT06 next action. Automatically promote successive rows through MT14 on verified completion under CP59 without routine approval.
-HEAD: 9604c5374d0212ca413c4c175a674a4f529d730e
-Baseline meaning: CP143 published (parent 9604c53). MT04 complete with evidence at workflow/v3/checkpoints/CP143.md. MT05 registered; execution pending. Counters preserved.
+Microtask: MT06 — Hydrate controller from authoritative state and wire MT05 into CLI verification and MT04 advancement
+Attempt: 1 (registered under V3-P001-PRODUCTION-PATH-INTEGRATION; MT06 attempt 1)
+Next action: BigMoe, execute registered MT06 attempt 1: hydrate controller from authoritative state and wire MT05 into CLI verification and MT04 advancement; carry nondefault checkpoint, package, CURRENT and attempt through verify and prepare one coherent successor; dispatch only on verified publication. Negative controls: mismatched attempt, stale state, failed command or quiescence alone cannot advance; reject default checkpoint substitution. Run focused tests then go test ./..., go vet ./..., go test -race ./...; publish scoped commit with evidence and MT07 next action. Automatically promote successive rows through MT14 on verified completion under CP59 without routine approval.
+HEAD: 3f931e284194c7fa85d5757b51d84930fd81a7e7
+Baseline meaning: CP144 published (parent 3f931e2). MT05 complete with evidence at workflow/v3/checkpoints/CP144.md. MT06 registered; execution pending. Counters preserved.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending
@@ -41,7 +41,7 @@ Attempt IDs/outcomes: prior detailed ledger preserved at immutable CP115 state; 
 Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 integration pending dependencies; MT09 metadata reconciliation recorded. Prior detailed lineage in CP115 state.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP143.md
+Checkpoint record: workflow/v3/checkpoints/CP144.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP121 V2 control snapshot preserved at f57aaf5836c06d9e4d8a461c658cc2b4423030f8; owner authorizes V3 governance migration at CP122. Owner reports CP123 looping execution stopped; local quiescence and overlay unverified. Reconcile before edits. Prior corrective attempt outcome unknown; no failure inferred. CP123 interruption is not a completed failed attempt; preserve counters. Migration attempt registration was not demonstrated (state remained 0). CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

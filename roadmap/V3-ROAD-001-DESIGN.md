@@ -1,6 +1,6 @@
 # V3-ROAD-001 · Corrective architecture
 
-Proposed for review only. [Frozen contract](V3-ROAD-001-CONTRACT.md) governs acceptance. [Roadmap](V3-ROAD-001-PLAN.md) sequences the work. Source paths below are relative to runtime/v3 at CP163 e78be21bcf824bfd25a19a1e388f77af954f15a3.
+Owner-approved design at CP164; execution authority is solely in authoritative state. [Frozen contract](V3-ROAD-001-CONTRACT.md) governs acceptance. [Roadmap](V3-ROAD-001-PLAN.md) sequences the work. Source paths below are relative to runtime/v3 at CP163 e78be21bcf824bfd25a19a1e388f77af954f15a3.
 
 ## Common cause
 

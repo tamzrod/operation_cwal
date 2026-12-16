@@ -1,12 +1,12 @@
 # V3-ROAD-001 · Production-path transaction corrections
 
-**Revised for owner approval · INACTIVE.** No package armed or CURRENT changed. Adoption remains withheld. Repository tamzrod/operation_cwal, branch v3-preparation. Immutable design baseline [CP163](https://github.com/tamzrod/operation_cwal/commit/e78be21bcf824bfd25a19a1e388f77af954f15a3), e78be21bcf824bfd25a19a1e388f77af954f15a3. CP163 recorded findings against CP162. The active runtime-first roadmap remains unchanged.
+**Owner-approved revision · activation recorded at CP164.** Authoritative state alone controls execution and CURRENT. Production adoption remains withheld. Repository tamzrod/operation_cwal, branch v3-preparation. Immutable design baseline [CP163](https://github.com/tamzrod/operation_cwal/commit/e78be21bcf824bfd25a19a1e388f77af954f15a3), e78be21bcf824bfd25a19a1e388f77af954f15a3. CP163 recorded findings against CP162. The runtime-first roadmap remains unchanged; V3-ROAD-001 is its authorized priority corrective road.
 
 Read the [frozen contract and definition of done](V3-ROAD-001-CONTRACT.md) first, then the relevant [design boundary](V3-ROAD-001-DESIGN.md). Only the contract determines adoption. Scope ends at one independent decision on the submitted candidate.
 
 ## Revised sequence
 
-[Approved sizing amendments](https://github.com/tamzrod/operation_cwal/blob/55e060f947436b39100206052fca8eb8118006cd/roadmap/V3-ROAD-001-SIZING-AUDIT.md) replace the former 15-unit sequence. After separate activation only, use operation cwal with one managed session and one registered work unit per owner-managed fresh context. U01 starts at the reviewed baseline. Each subsequent U depends on the preceding U, including across groups. The former M numbers are trace references only.
+[Approved sizing amendments](https://github.com/tamzrod/operation_cwal/blob/55e060f947436b39100206052fca8eb8118006cd/roadmap/V3-ROAD-001-SIZING-AUDIT.md) replace the former 15-unit sequence. Under CP164 activation and authoritative state, use operation cwal with one managed session and one registered work unit per owner-managed fresh context. U01 starts at the reviewed baseline. Each subsequent U depends on the preceding U, including across groups. The former M numbers are trace references only.
 
 | Order | Deliverable | Assigned worker |
 |---|---|---|

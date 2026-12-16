@@ -47,7 +47,7 @@ func mt04WriteTaskRecord(t *testing.T, root, taskID, content string) {
 
 // mt04BootstrapConfig returns the armed bootstrap configuration for fixtures.
 func mt04BootstrapConfig(attemptID string) *BootstrapConfig {
-	return &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
+	return &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal",
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -160,6 +160,9 @@ Task: CURRENT-TASK
 			t.Fatalf("run %d bootstrap failed: %v", run, err)
 		}
 
+		if packet.Status != "BLOCKED" {
+			t.Fatalf("completed CURRENT status = %s", packet.Status)
+		}
 		// Neither the completed CURRENT nor the blocked R1 (nor the recordless
 		// R2 label) may ever be dispatched.
 		if packet.NextTask != "" {

@@ -32,6 +32,7 @@ func TestMT10RuntimeReconcileConsumesOneInitialization(t *testing.T) {
 		Fetched:      true,
 		HeadSHA:      "fixture-head-sha",
 		StateContent: state,
+		Authority:    v3.AuthorityArmedAutonomous,
 	}
 	calls := 0
 	runtime.initialize = func(cfg *RuntimeConfig) (*v3.InitializationResult, error) {

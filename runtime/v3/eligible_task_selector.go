@@ -170,6 +170,12 @@ func (s *EligibleTaskSelector) SelectNextEligible(state *PackageState) (string, 
 //  5. Dependencies resolve to concrete same-package completed records; checked
 //     boxes without verified completion are rejected
 func (s *EligibleTaskSelector) CheckEligibility(state *PackageState, taskID string) (*TaskEligibility, error) {
+	return s.checkEligibility(state, taskID, nil)
+}
+
+// CURRENT may inherit its promotion from authoritative state. Queued
+// objectives must still declare promotion in their own records.
+func (s *EligibleTaskSelector) checkEligibility(state *PackageState, taskID string, currentStatus []string) (*TaskEligibility, error) {
 	if state == nil {
 		return nil, fmt.Errorf("package state is nil")
 	}
@@ -217,6 +223,9 @@ func (s *EligibleTaskSelector) CheckEligibility(state *PackageState, taskID stri
 	}
 
 	meta := parseTaskRecord(string(content))
+	if len(meta.statusValues) == 0 {
+		meta.statusValues = currentStatus
+	}
 
 	// Promotion status: only explicitly executable statuses qualify.
 	switch classifyRecordStatus(meta.statusValues) {

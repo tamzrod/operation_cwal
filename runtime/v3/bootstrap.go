@@ -117,6 +117,9 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	if err != nil {
 		packet.Status = "BLOCKED"
 		packet.Reason = err.Error()
+		if completed, ok := err.(*completedCurrentError); ok {
+			packet.PlanningAction = completed.action
+		}
 		return packet, nil
 	}
 
@@ -171,14 +174,7 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	// Phase 7: Set physical capacity constraints using verified configuration
 	packet.PhysicalCapacity = accounting.GetPhysicalCapacityInfo(contextConfig)
 
-	// Phase 8: Assemble context payload with verified bounded references from repository root
-	payload, err := assembleBootstrapContextPayloadFromRoot(currentTask, repoRoot)
-	if err != nil {
-		packet.Status = "BLOCKED"
-		packet.Reason = fmt.Sprintf("context payload unavailable: %v", err)
-		return packet, nil
-	}
-	packet.ContextPayload = payload
+	packet.ContextPayload = initResult.ContextPayload
 
 	// Phase 9: Integrate deterministic next-task selection from queued objectives.
 	// This exposes the next authorized objective without interrupting CURRENT or
@@ -191,7 +187,7 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	// store anchored at the repository root and reloaded unchanged by fresh
 	// processes while identity and exclusion evidence still match (MT04).
 	nextTaskSelector := NewEligibleTaskSelector(repoRoot)
-	objectives := ExtractQueuedObjectives(initResult.StateContent)
+	objectives := initResult.QueuedObjectives
 	nextTaskSelector.SetQueuedObjectives(objectives)
 
 	// Build the package state for next-task selection from validated inputs:

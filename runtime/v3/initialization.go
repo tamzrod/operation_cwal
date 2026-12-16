@@ -57,7 +57,9 @@ type InitializationResult struct {
 	Snapshot *StateSnapshot
 
 	// Authority is the parsed execution authority level.
-	Authority Authority
+	Authority        Authority
+	ContextPayload   map[string]interface{}
+	QueuedObjectives []string
 }
 
 // dirAwareRunner is optionally implemented by command runners that can execute
@@ -230,6 +232,39 @@ func Initialize(config *BootstrapConfig, runner bootstrapCommandRunner) (*Initia
 	if snapshot.Checkpoint <= 0 {
 		return nil, fmt.Errorf("authoritative state carries no valid checkpoint; default checkpoint substitution rejected")
 	}
+	// Validate the same bounded references and CURRENT before either
+	// execution or packet generation can register an attempt.
+	payload, err := assembleBootstrapContextPayloadFromRoot(currentTask, root)
+	if err != nil {
+		return nil, fmt.Errorf("context payload unavailable: %w", err)
+	}
+	var statuses []string
+	inCurrent := false
+	for _, line := range strings.Split(stateContent, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "## ") {
+			inCurrent = line == "## CURRENT"
+		}
+		if inCurrent && strings.HasPrefix(line, "Status:") {
+			statuses = append(statuses, strings.ToUpper(strings.TrimSpace(strings.TrimPrefix(line, "Status:"))))
+		}
+	}
+	if len(statuses) > 0 && classifyRecordStatus(statuses) != statusExecutable {
+		return nil, fmt.Errorf("ineligible CURRENT %s: state status %q", currentTask, statuses)
+	}
+	selector := NewEligibleTaskSelector(root)
+	eligibility, err := selector.checkEligibility(NewPackageState(config.PackageID), currentTask, statuses)
+	if err != nil {
+		return nil, fmt.Errorf("CURRENT eligibility: %w", err)
+	}
+	if !eligibility.IsEligible() && !eligibility.IsCompleted {
+		return nil, fmt.Errorf("ineligible CURRENT %s: %s", currentTask, strings.Join(eligibility.Blockers, ", "))
+	}
+	if cyclicTaskSet(selector.buildDependencyGraph([]string{currentTask}))[currentTask] {
+		return nil, fmt.Errorf("ineligible CURRENT %s: cyclic dependency", currentTask)
+	}
+	result.ContextPayload = payload
+	result.QueuedObjectives = ExtractQueuedObjectives(stateContent)
 	result.Snapshot = snapshot
 	result.Authority = auth
 
@@ -260,7 +295,28 @@ func Initialize(config *BootstrapConfig, runner bootstrapCommandRunner) (*Initia
 		}
 	}
 
+	// A completed record cannot authorize execution. Retain MT04 exhaustion
+	// evidence only under the registered writer, without dispatching a task.
+	if eligibility.IsCompleted {
+		selector.SetQueuedObjectives(result.QueuedObjectives)
+		state := NewPackageState(config.PackageID)
+		state.CurrentTask, state.Checkpoint, state.Authority = currentTask, snapshot.Checkpoint, auth
+		_, action, err := ResolveNextTaskAndPlanningAction(selector, state)
+		if err != nil {
+			return nil, fmt.Errorf("completed CURRENT planning: %w", err)
+		}
+		return nil, &completedCurrentError{task: currentTask, action: action}
+	}
 	return result, nil
+}
+
+type completedCurrentError struct {
+	task   string
+	action *PlanningActionRecord
+}
+
+func (e *completedCurrentError) Error() string {
+	return fmt.Sprintf("ineligible CURRENT %s: task marked as completed", e.task)
 }
 
 // InitializeProduction performs the consolidated initialization (MT10) with

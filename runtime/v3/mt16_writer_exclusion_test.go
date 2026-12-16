@@ -115,7 +115,7 @@ func TestMT16_S1_03_StaleBaselineCannotRegisterOrReuseAsReady(t *testing.T) {
 
 	// Change task records and synchronize a new HEAD at the same CURRENT and
 	// checkpoint (commit + push keeps the checkout clean and synchronized).
-	mt10WriteFile(t, root, "workflow/v3/tasks/MT10-TASK.md", "# MT10 task record\nPackage: V3-P001\nStatus: IN_PROGRESS (revised)\n")
+	mt10WriteFile(t, root, "workflow/v3/tasks/MT10-TASK.md", "# MT10 task record\nPackage: V3-P001\nStatus: IN_PROGRESS\nRevised baseline\n")
 	mt10RunGit(t, root, "add", "-A")
 	mt10RunGit(t, root, "commit", "-m", "advance baseline at same CURRENT")
 	mt10RunGit(t, root, "push", "origin", "v3-preparation")

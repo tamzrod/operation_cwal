@@ -61,7 +61,14 @@ func (c *Controller) ConsumeInitialization(result *InitializationResult) error {
 	if strings.TrimSpace(result.RepoRoot) == "" {
 		return fmt.Errorf("initialization result carries no repository root")
 	}
+	if result.Authority < AuthorityArmedAutonomous {
+		return fmt.Errorf("initialization lacks validated execution authority")
+	}
+	// LOAD_CURRENT needs only read access. CheckAuthority subsequently
+	// applies the execution level carried in the validated state.
+	c.SetAuthority(AuthorityReadOnly)
 	c.SetRepositoryRoot(result.RepoRoot)
+	c.SetQueuedObjectives(append([]string(nil), result.QueuedObjectives...))
 	c.initializationContent = result.StateContent
 	return nil
 }

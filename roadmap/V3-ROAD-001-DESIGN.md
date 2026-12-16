@@ -1,0 +1,61 @@
+# V3-ROAD-001 · Corrective architecture
+
+Proposed for review only. [Frozen contract](V3-ROAD-001-CONTRACT.md) governs acceptance. [Roadmap](V3-ROAD-001-PLAN.md) sequences the work. Source paths below are relative to runtime/v3 at CP163 e78be21bcf824bfd25a19a1e388f77af954f15a3.
+
+## Common cause
+
+A check, a later mutation and the evidence recording that mutation currently have different lifetimes. A process mutex protects one instance. A worktree hash describes a moment. A file rename protects one replacement. None binds an entire decision to its effects. Keep the existing controller and make three boundaries explicit.
+
+| Finding | Where the decision separates from its effect | Proposed boundary |
+|---|---|---|
+| A | initialization.go:151,290 and attempt_provenance.go:103–159,314–355,501–518 scan then write independently. single_writer.go:24 covers one instance. | Own the repository before predecessor recovery or registration. |
+| B | Matching identity returns at attempt_provenance.go:103–120. cmd/cwal-runtime/main.go:337–398,639 treats resume as permission to enter the worker again. | Hold ownership through Run and durably claim the attempt before the first worker effect. |
+| C | cmd/cwal-runtime/main.go:1062–1108 and atomic_checkpoint.go:101–147 resample mutable implementation after verification. | Use immutable verified objects as the only implementation inputs to publication. |
+| D | cmd/cwal-runtime/successor.go:76–107 writes outputs whose later validation at atomic_checkpoint.go:174–227 accepts nonempty checkpoint text. main.go:1149 compares memory. | Generate once from bound evidence and validate the actual candidate tree against expected records. |
+| E | publication_identity.go:198–226,258–282 uses a shared temporary path and independent read/check/write. Lines 602–620 treat another consumption as success. | Serialize the conditional transition. Distinguish winning a claim from observing completion. |
+| F | publication_identity.go:479–489,556–586,602–620 can consume COMMITTED without recording remote proof. Normal and recovery paths differ. | Use one forward-only publication transition function for both paths. |
+
+## 1. Exclusive ownership and attempt lifecycle
+
+Retain operation cwal, the existing CLI, Initialize, Controller and Run. workflow/v3/state.md remains the sole authority for package, checkpoint, CURRENT, status, attempt identity and ordinal, counters and next action. Git supplies facts. Existing .cwal attempt and publication records store bounded evidence only. They cannot promote a task, assign authority or override state.
+
+- Resolve the canonical root and validate configured target, branch and tracking read-only. Acquire a nonblocking exclusive OS file lock on a stable dedicated file under the canonical Git common directory. Never unlink or replace the lock file. Revalidate identity under ownership before recovery, fetch, fast-forward, registration or managed-session activity. Keep one initialization and fetch. Busy means explicit BLOCKED before mutation.
+- Carry the open handle in the existing invocation lifetime. Bootstrap owns through validated packet creation and durable registration, then releases. READY is a snapshot. Normal Run acquires anew, validates state and provenance, holds through all worker effects, publication and final recording, and releases on every exit. No lock inheritance by subprocesses. Existing per-process mutexes may protect memory only. Route continuation, direct store, recovery and publisher entry points through the same ownership discipline. Use private owned operations under the outer handle to avoid recursive acquisition.
+- Use the existing enrolled worktree and its root evidence. Reject another linked worktree with an independent evidence directory unless the same enrollment and shared records can be proven. Separate clones/hosts have no shared lock. Retain the single enrolled writer constraint and trusted remote fast-forward checks. No distributed execution guarantee.
+- Bind attempt ID, writer, package, CURRENT, checkpoint, baseline, target/ref, session where applicable and authorized scope. Compare with authoritative registration and current Git facts. A matching REGISTERED attempt can proceed under ownership. Persist an execution-start marker before the first worker boundary. A second RUNNING observation means outcome unknown, even after lock release. Reconcile with attributable evidence and quiescence or block. No stale PID/timeout takeover or automatic worker retry. A completed attempt can only reconcile its recorded result. Terminal failures count once under the existing contract. No counter increment on unknown interruption.
+- Mark the worker result before moving to verification. If the outcome or surviving worker is uncertain, prevent fresh execution and preserve the overlay. A crash between intent and effect may mean zero executions. Successful fixtures demonstrate one execution. The general guarantee is at most one automatic entry per claimed attempt, with explicit reconciliation for uncertainty.
+
+## 2. Immutable verification and successor preparation
+
+Separate the verified implementation from deterministic workflow outputs. Avoid hashing a checkpoint into its own evidence.
+
+1. After quiescence, capture the baseline commit, initialized state/task and selector inputs, authorized changed paths, operations, modes and exact Git blobs. Use a temporary private Git index outside tracked files, seeded from the parent, to write the implementation tree. Include additions and deletions. Reject unrelated real-index/worktree changes and ambiguous paths. Preserve existing scope and explicit manifest rules.
+2. Run the existing approved verification commands against an isolated materialization of that tree with the correct parent and change semantics. Retain actual command identities, explicit exits, time, environment, policy, source and input fingerprints. Verify materialized inputs before and after commands. Unknown or failed evidence stops. Preserve the distinction between repository evidence and regression results. No fabricated command result. The immutable verification binding identifies the implementation tree, parent and attempt.
+3. Resolve once from the hydrated eligible queue. Exhaustion follows the existing planning/blocker path. Derive exact state, previous-task completion and checkpoint bytes from captured inputs, selected actionable successor, parent, checkpoint increment, recorded time and verification binding. Preserve counters and independent gates. Validate successor record ownership, status, dependencies and references. Freeze these expected outputs separately, then extend the private index to the final tree. Bind its identity and explicit path manifest in publication evidence. The checkpoint references the input binding and immutable parent. The journal records the final tree and eventual commit.
+4. Recompare the real tree, index, baseline, policy and selection inputs before mutation. Materialize only expected workflow outputs without overwriting external changes. Retain scoped Git staging/commit controls and compare staged tree and actual single-parent commit with the frozen final tree, including exact diff paths, modes and blob identities. A later read can reject drift but cannot redefine expected bytes. Reject changed or omitted evidence, extra staged files and substituted commits. Recheck cleanliness and trusted ref before pushing the specific validated commit by SHA to the configured branch, normal fast-forward only. Foreign bytes never become publication inputs. Preserve unexpected edits and report drift even if a concurrent external edit occurs after remote acceptance.
+5. No nil identity bypass on an advancing publisher. A direct API must require the same bound inputs or fail closed. Keep existing validation and test visibility. If a fixture moves from worktree files to private staging, exercise the equivalent logical boundary and retain original adversarial assertions.
+
+## 3. Durable publication and consumption
+
+Use the existing publication record keyed by transition, with immutable package, predecessor, attempt, parent, target/ref, candidate tree, manifest, verification fingerprint and selected action. Check those fields on every reload. Within ownership, read the latest record, validate expected prior phase and identity, perform one allowed change, durably replace, then expose success. Unique same-directory temporary file, flush data, close, atomic replace, synchronize directory metadata where supported. Stop on persistence errors. Never update from an old in-memory copy. Retain previous evidence on malformed, missing or ambiguous records.
+
+| Last proven point | Permitted next effect under ownership | Fresh-process rule |
+|---|---|---|
+| Registered / started | Start only after durable claim. Record result before candidate preparation. | Resume unstarted registration only. Uncertain execution blocks. |
+| PENDING with expected tree and action before workflow writes or staging | Materialize, stage, commit, validate exact parent/tree, record COMMITTED with SHA. | Preserve partial writes. If HEAD advanced, require unique exact parent, tree, identity and clean evidence before recording COMMITTED. Otherwise block. Never repeat the worker or blindly recommit. |
+| COMMITTED | Query trusted remote. If exactly parent and local candidate still proven and clean, normal push of pinned SHA, then query again. | If remote already equals commit, skip push. Unknown, divergent or ambiguous history blocks. Record exact verified SHA, ref and evidence as PUBLISHED before any claim. |
+| PUBLISHED with matching local and remote proof | Revalidate binding, successor and remote facts. Persist the one matching consumption action and time on the published record. | Resume only the missing claim. Never accept PENDING or COMMITTED consumption. |
+| PUBLISHED with consumed action | Return fresh claim success only to the writer completing the conditional transition. | Same identity and action yield already consumed, no new dispatch or write. Conflict blocks. Permit ordinary startup of validated successor under its own registered attempt. |
+
+Persisted CURRENT carries the successor. Consumption authorizes one transition acknowledgement. A crash after the claim and before notification cannot justify repeating a worker or claiming external delivery. Reconcile from state and Git. No exactly-once delivery promise. Check legacy records before skipping them. Incomplete remote proof, including CP163 F-shaped consumed records, requires independently verified matching evidence or an explicit reconciliation blocker. Never clear a prior claim to recover. No silent migration of historical records.
+
+## Alternatives and limits
+
+| Choice | Trade-off and decision |
+|---|---|
+| Per-process mutex, exclusive-create marker, lease with expiry | Mutex misses other processes. Marker needs stale-owner recovery. Expiry may admit two live writers. Select a kernel-owned handle with a durable attempt marker for crash ambiguity. |
+| One repository lock or multiple narrower locks | Coarse locking serializes slow Git calls but matches single-writer scope and avoids lock ordering. Use a small Go platform adapter for Unix advisory locking and Windows LockFileEx or an existing vetted equivalent. Test contention, release and noninheritance on supported hosts. Unsupported filesystem semantics block writes. |
+| Rehash mutable files repeatedly or copy the entire repository | Rechecks leave another race. Full clone adds setup and origin drift. Prefer Git objects, private index and isolated verification using existing Git. Keep the normal visible commit path with exact tree validation. |
+| SQLite, service coordinator or separate controller | Additional migration and authority costs without an atomic transaction spanning Git remotes. Existing records plus serialized monotonic updates suffice for one enrolled workspace. |
+
+Platform-specific replacement and flush behavior needs explicit tests on supported filesystems. Process interruption is the reviewed fault model. Machine power loss, hostile filesystem writers and coordination across independent hosts are outside the demonstrated guarantees. Keep unsupported cases explicit and defer broader infrastructure.

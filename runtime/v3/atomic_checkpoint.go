@@ -40,10 +40,12 @@ type CheckpointData struct {
 	Metadata         map[string]interface{} `json:"metadata"`
 
 	// Manifest is the explicit publication manifest (MT07) gating this
-	// publication. When attached, publication stages only manifest paths,
-	// blocks on unrelated staged files and compares actual commit paths and
-	// contents against the manifest before pushing. Nil keeps the legacy
-	// directory-scoped staging behavior for non-production callers.
+	// publication. Publication requires it on every path (MT19/S3-03): a nil
+	// or empty manifest is rejected before any mutation. With an attached
+	// manifest, publication stages only manifest paths, blocks on unrelated
+	// staged or unstaged files, verifies the coherent successor preparation on
+	// disk and compares actual commit paths and contents against the manifest
+	// before pushing.
 	Manifest *PublicationManifest `json:"manifest,omitempty"`
 
 	// Publication is the persisted publication and consumption identity (MT08)
@@ -163,6 +165,129 @@ func (m *PublicationManifest) contains(path string) bool {
 	return false
 }
 
+// ValidateSuccessorPreparation verifies that the coherent successor records are
+// actually prepared on disk before publication (MT19/S3-06): the state record
+// names the successor CURRENT task, the previous task record is completed and
+// the new checkpoint record exists with content. Every check reads the worktree
+// at root, so an externally supplied in-memory manifest can never hide missing
+// or stale successor preparation.
+func ValidateSuccessorPreparation(root string, manifest *PublicationManifest) error {
+	if strings.TrimSpace(root) == "" {
+		return fmt.Errorf("successor preparation validation requires a resolved repository root")
+	}
+	if manifest == nil {
+		return fmt.Errorf("successor preparation validation requires an explicit publication manifest")
+	}
+	taskID := strings.TrimSpace(manifest.TaskID)
+	if taskID == "" {
+		return fmt.Errorf("successor preparation validation requires a CURRENT task identity")
+	}
+
+	stateContent, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(ManifestStatePath)))
+	if err != nil {
+		return fmt.Errorf("successor preparation incoherent: state record unreadable: %w", err)
+	}
+	currentTask := extractStateCurrentTask(string(stateContent))
+	if currentTask == "" {
+		return fmt.Errorf("successor preparation incoherent: state record does not name a CURRENT task")
+	}
+	if currentTask != taskID {
+		// The state advanced CURRENT to the successor (the MT14 convention):
+		// the successor must be materialized as an actionable task record, so
+		// externally missing successor preparation cannot hide behind the
+		// manifest.
+		succPath := manifestTaskDir + "/" + currentTask + ".md"
+		succContent, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(succPath)))
+		if err != nil {
+			return fmt.Errorf("successor preparation incoherent: state CURRENT task %q has no task record", currentTask)
+		}
+		if !taskRecordActionable(string(succContent)) {
+			return fmt.Errorf("successor preparation incoherent: state CURRENT task %q is not actionable", currentTask)
+		}
+	}
+
+	taskPath := manifestTaskDir + "/" + taskID + ".md"
+	taskContent, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(taskPath)))
+	if err != nil {
+		return fmt.Errorf("successor preparation incoherent: previous task record unreadable: %w", err)
+	}
+	if !taskRecordCompleted(string(taskContent)) {
+		return fmt.Errorf("successor preparation incoherent: previous task record %s is not completed", taskPath)
+	}
+
+	checkpointPath := fmt.Sprintf("%s/CP%d.md", manifestCheckpointDir, manifest.CheckpointNumber)
+	checkpointContent, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(checkpointPath)))
+	if err != nil {
+		return fmt.Errorf("successor preparation incoherent: checkpoint record unreadable: %w", err)
+	}
+	if strings.TrimSpace(string(checkpointContent)) == "" {
+		return fmt.Errorf("successor preparation incoherent: checkpoint record %s is empty", checkpointPath)
+	}
+	return nil
+}
+
+// extractStateCurrentTask returns the task identity named as CURRENT by the
+// state record content. The ## CURRENT section takes precedence; a "Task:"
+// line outside any section is the fallback for compact state records. An empty
+// result means the state names no CURRENT task.
+func extractStateCurrentTask(content string) string {
+	inCurrent := false
+	fallback := ""
+	for _, line := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "## ") {
+			inCurrent = trimmed == "## CURRENT"
+			continue
+		}
+		if !strings.HasPrefix(trimmed, "Task:") {
+			continue
+		}
+		value := strings.TrimSpace(strings.TrimPrefix(trimmed, "Task:"))
+		if inCurrent && value != "" {
+			return value
+		}
+		if fallback == "" {
+			fallback = value
+		}
+	}
+	return fallback
+}
+
+// taskRecordActionable reports whether the task record declares an actionable
+// status (PROMOTED, IN_PROGRESS or READY). A completed, blocked or deferred
+// record is not an actionable successor CURRENT.
+func taskRecordActionable(content string) bool {
+	for _, line := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "Status:") {
+			continue
+		}
+		value := strings.ToUpper(strings.TrimSpace(strings.TrimPrefix(trimmed, "Status:")))
+		switch value {
+		case "PROMOTED", "IN_PROGRESS", "READY":
+			return true
+		}
+	}
+	return false
+}
+
+// taskRecordCompleted reports whether the task record declares completion via
+// an explicit Status: COMPLETE line. An absent or non-complete status is not a
+// completed previous record.
+func taskRecordCompleted(content string) bool {
+	for _, line := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "Status:") {
+			continue
+		}
+		value := strings.TrimSpace(strings.TrimPrefix(trimmed, "Status:"))
+		if strings.EqualFold(value, "COMPLETE") {
+			return true
+		}
+	}
+	return false
+}
+
 // ValidateCommitAgainstManifest compares the actual commit paths and contents
 // against the manifest (MT07). Every required manifest path must appear in the
 // commit with exactly the fingerprinted content, and no path outside the
@@ -243,6 +368,46 @@ func (ac *AtomicCheckpoint) validateNoUnrelatedStaged(manifest *PublicationManif
 	sort.Strings(unrelated)
 	if len(unrelated) > 0 {
 		return fmt.Errorf("unrelated staged file(s) block publication: %s", strings.Join(unrelated, ", "))
+	}
+	return nil
+}
+
+// validateNoUnrelatedUnstaged blocks publication when a tracked file outside
+// the manifest carries an unstaged change (MT19/S3-02): the published scope is
+// exactly the authorized pre-verified work, so unrelated worktree drift blocks
+// before any commit. Foreign changes are never reset, stashed or discarded —
+// publication is blocked and the worktree is left exactly as found. Untracked
+// files are neither staged nor committed by publication and stay untouched.
+func (ac *AtomicCheckpoint) validateNoUnrelatedUnstaged(manifest *PublicationManifest) error {
+	output, err := ac.gitCommand("git", "status", "--porcelain").Output()
+	if err != nil {
+		return fmt.Errorf("failed to inspect worktree for unstaged drift: %w", err)
+	}
+
+	var unrelated []string
+	for _, line := range strings.Split(string(output), "\n") {
+		if len(line) < 4 || strings.TrimSpace(line) == "" {
+			continue
+		}
+		xy := line[:2]
+		if xy == "??" {
+			continue
+		}
+		entry := line[3:]
+		if i := strings.Index(entry, " -> "); i >= 0 {
+			entry = entry[:i]
+		}
+		entry = strings.TrimSpace(entry)
+		if entry == "" || manifest.contains(entry) {
+			continue
+		}
+		if xy[1] != ' ' {
+			unrelated = append(unrelated, entry)
+		}
+	}
+	sort.Strings(unrelated)
+	if len(unrelated) > 0 {
+		return fmt.Errorf("unrelated unstaged file(s) block publication: %s", strings.Join(unrelated, ", "))
 	}
 	return nil
 }
@@ -457,6 +622,11 @@ func (ac *AtomicCheckpoint) CreateAtomicCheckpoint(checkpointNumber int, taskID,
 
 // PublishAtomicCheckpoint publishes the checkpoint atomically with remote SHA verification.
 //
+// MT19: every publisher path requires an explicit, non-empty publication
+// manifest covering the successor records; the coherent successor preparation
+// is verified on disk before any mutation and unrelated staged or unstaged
+// files block publication while foreign changes stay untouched.
+//
 // Publication is not gated on live context occupancy: per CP51/CP52 that
 // occupancy is UNKNOWN in the OpenCode v2.2.5 export format, and a fail-closed
 // gate would block every publication. Budget enforcement happens at execution
@@ -476,24 +646,46 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 	// Create the commit with coherent state/task data
 	commitMessage := ac.createCommitMessage(checkpointData)
 
-	// MT07: when an explicit publication manifest is attached, the commit is
-	// gated on it end to end. Unrelated staged files block before any commit
-	// and foreign changes are left untouched; only manifest paths are staged;
-	// the actual commit paths and contents are compared against the manifest
-	// and a clean exit is required before anything is pushed.
+	// MT07/MT19: every publisher path requires an explicit manifest. A nil or
+	// empty manifest is rejected before any mutation (MT19/S3-03): the legacy
+	// directory-scoped staging fallback is removed, so attached-manifest
+	// protections enforce scope for all callers. The coherent successor
+	// preparation is verified on disk (MT19/S3-06), unrelated staged and
+	// unstaged files block before any commit while foreign changes are left
+	// untouched (MT19/S3-02), only manifest paths are staged, the actual commit
+	// paths and contents are compared against the manifest and a clean exit is
+	// required before anything is pushed.
 	manifest := checkpointData.Manifest
-	if manifest != nil {
-		if err := ac.validateNoUnrelatedStaged(manifest); err != nil {
-			return err
+	if manifest == nil {
+		return fmt.Errorf("explicit publication manifest required: nil manifest cannot publish")
+	}
+	if len(manifest.Paths) == 0 || len(manifest.Fingerprints) == 0 {
+		return fmt.Errorf("empty publication manifest: paths and fingerprints are required")
+	}
+	requiredRecords := []string{
+		ManifestStatePath,
+		manifestTaskDir + "/" + strings.TrimSpace(manifest.TaskID) + ".md",
+		fmt.Sprintf("%s/CP%d.md", manifestCheckpointDir, manifest.CheckpointNumber),
+	}
+	for _, p := range requiredRecords {
+		if !manifest.contains(p) {
+			return fmt.Errorf("manifest omits required successor record %s: omitted records block publication", p)
 		}
-		if err := ac.stageManifestFiles(manifest); err != nil {
-			return fmt.Errorf("failed to stage manifest files: %w", err)
-		}
-		if err := ac.validateStagedIndexAgainstManifest(manifest); err != nil {
-			return err
-		}
-	} else if err := ac.stageCheckpointFiles(); err != nil {
-		return fmt.Errorf("failed to stage checkpoint files: %w", err)
+	}
+	if err := ValidateSuccessorPreparation(ac.repoRoot, manifest); err != nil {
+		return err
+	}
+	if err := ac.validateNoUnrelatedStaged(manifest); err != nil {
+		return err
+	}
+	if err := ac.validateNoUnrelatedUnstaged(manifest); err != nil {
+		return err
+	}
+	if err := ac.stageManifestFiles(manifest); err != nil {
+		return fmt.Errorf("failed to stage manifest files: %w", err)
+	}
+	if err := ac.validateStagedIndexAgainstManifest(manifest); err != nil {
+		return err
 	}
 
 	// Create the commit
@@ -664,23 +856,6 @@ func (ac *AtomicCheckpoint) createCommitMessage(data *CheckpointData) string {
 		data.State.State.String(),
 		data.State.Authority.String(),
 		nextAction)
-}
-
-func (ac *AtomicCheckpoint) stageCheckpointFiles() error {
-	// Stage the relevant workflow files
-	filesToStage := []string{
-		"workflow/v3/state.md",
-		"workflow/v3/tasks/",
-	}
-
-	for _, file := range filesToStage {
-		cmd := ac.gitCommand("git", "add", file)
-		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("failed to stage %s: %w", file, err)
-		}
-	}
-
-	return nil
 }
 
 func (ac *AtomicCheckpoint) createGitCommit(message string) error {

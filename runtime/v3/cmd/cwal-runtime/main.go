@@ -80,6 +80,7 @@ type Runtime struct {
 	// verified publication identity (MT05/MT06). It is never dispatched
 	// without one.
 	pendingVerification *v3.VerificationBinding
+	preparedNext        string
 
 	// captureEvidence captures verification evidence for the verify phase
 	// (MT06). Injectable for deterministic fixtures; nil uses the default
@@ -385,6 +386,9 @@ func (r *Runtime) Run() error {
 		return fmt.Errorf("verification failed: %w", err)
 	}
 
+	if err := r.prepareSuccessor(); err != nil {
+		return fmt.Errorf("successor preparation failed: %w", err)
+	}
 	// Phase 6: Checkpoint and publish
 	if err := r.checkpointAndPublish(); err != nil {
 		return fmt.Errorf("checkpoint/publish failed: %w", err)
@@ -829,6 +833,10 @@ func (r *Runtime) verify() error {
 	if err != nil {
 		return fmt.Errorf("verification evidence capture failed: %w", err)
 	}
+	// A failed command intentionally stops collection before fingerprints.
+	if binding != nil && binding.ExitRecorded && binding.ExitStatus != 0 {
+		return fmt.Errorf("verification failed with exit status %d (%s)", binding.ExitStatus, binding.CommandIdentity)
+	}
 	// Pre-publication validation: everything except the publication identity,
 	// which is bound only by the verified publication at resolution time.
 	if err := binding.ValidateCapturedEvidence(); err != nil {
@@ -1069,6 +1077,9 @@ func (r *Runtime) checkpointAndPublish() error {
 	taskID := r.controller.State().CurrentTask
 	taskStatus := r.controller.State().State.String()
 	nextAction := "Continue with next microtask"
+	if r.preparedNext != "" {
+		nextAction = "Advance CURRENT to " + r.preparedNext
+	}
 
 	// Create atomic checkpoint
 	checkpointData, err := r.checkpoint.CreateAtomicCheckpoint(
@@ -1135,6 +1146,9 @@ func (r *Runtime) checkpointAndPublish() error {
 		return fmt.Errorf("publication not dispatched: %s", successor.Decision.Reason)
 	}
 
+	if r.preparedNext != "" && successor.NextTask != r.preparedNext {
+		return fmt.Errorf("selected successor differs from published CURRENT")
+	}
 	// MT20/S3-05: record the resolved dispatch action on the durable record
 	// before consumption, so a restart can reconcile an outstanding predecessor
 	// exactly once from recorded evidence instead of an inferred dispatch.

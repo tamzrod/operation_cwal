@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 153
+Checkpoint: 154
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -16,11 +16,12 @@ Task: V3-P001-PRODUCTION-PATH-INTEGRATION
 Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
-Microtask: MT14 — Exercise MT13 guarded real CLI completion, verification, publication and fresh bootstrap against a disposable remote including MT09 recovery
-Attempt: 1 (registered under V3-P001-PRODUCTION-PATH-INTEGRATION; MT14 attempt 1) — completed (idempotent resume of interrupted unfinished implementation; no new attempt/counter change)
-Next action: Hold at independent adoption gate. Request independent review of the immutable MT14 candidate (parent ff19f68562cb72ae4290169c02d30240972a4485; see workflow/v3/checkpoints/CP153.md for recovery attribution, snapshot fingerprint, validations and controls). Do not self-certify acceptance, do not close any readiness gate, and do not start new implementation without explicit independent review outcome/owner authorization.
-HEAD: ff19f68562cb72ae4290169c02d30240972a4485
-Baseline meaning: CP152 published (parent e19010b). MT14 attempt 1 resumed after dirty-state recovery (authorized): unfinished untracked test attributed by fingerprint/snapshot outside repo, completed with production-path crash recovery and negative controls; focused/full/vet/race all EXIT 0. Evidence at workflow/v3/checkpoints/CP153.md. Independent adoption review requested/pending; hold at gate. Counters preserved.
+Microtask: CP154 independent audit publication for completed MT14 (attempt 1 resumed and completed at CP153)
+Attempt: CP154-REVIEW-PUBLISH-1 (owner-requested evidence publication only, registered before evidence edits, evidence complete)
+Adoption: FAIL — production entry withheld. Slices 1–2 PARTIAL, 3–5 FAIL. Independent report at workflow/v3/checkpoints/CP153-independent-review.md.
+Next action: Retain the safe development router and all adoption and readiness gates. For subsequent bounded development under CP59, scope MT15 trusted identity and package ownership first and register a distinct attempt before mutation. MT15–MT21 are recommendations only. Require independent review of a newly pinned candidate before adoption. No implementation in CP154.
+HEAD: ea71cb18204bd00f31a96bbd1165534096f1e71b
+Baseline meaning: CP153 published and independently reviewed at this immutable parent. MT14 attempt 1 remains completed. Review failure is an adoption decision, not a failed implementation attempt. CP154 records evidence only.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending
@@ -38,10 +39,10 @@ Current task failed attempts: 0; interrupted unpublished next-task integration a
 Parent R6 failed attempts: 6 (five preserved plus CP84-RESUME-LOOP-1; no reset)
 Current child attempts: 0; register unique attempt before execution. Current R7 continuation failures: 1 newly recorded at CP103; historical R7 count not reconciled.
 Attempt IDs/outcomes: prior detailed ledger preserved at immutable CP115 state; consult matching attempt only before counting/replaying. Owner interruption of post-CP115 corrective session: UNKNOWN local outcome, not counted as a completed failed attempt pending reconciliation.
-Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 complete at CP147; MT09 crash-injection recovery complete at CP148; MT10 initialization consolidation complete at CP149; MT11 bare-command drive complete at CP150; MT12 fixture repair complete at CP151; MT13 invocation-boundary instrumentation complete at CP152 with bounded repair of discovered bootstrap model-boundary invocations; MT14 completed at CP153 (interrupted attempt 1 resumed; independent adoption review pending). Prior detailed lineage in CP115 state.
+Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 complete at CP147; MT09 crash-injection recovery complete at CP148; MT10 initialization consolidation complete at CP149; MT11 bare-command drive complete at CP150; MT12 fixture repair complete at CP151; MT13 invocation-boundary instrumentation complete at CP152 with bounded repair of discovered bootstrap model-boundary invocations; MT14 completed at CP153 (interrupted attempt 1 resumed; independent adoption review failed at CP154). Prior detailed lineage in CP115 state.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP153.md
+Checkpoint record: workflow/v3/checkpoints/CP154.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP121 V2 control snapshot preserved at f57aaf5836c06d9e4d8a461c658cc2b4423030f8; owner authorizes V3 governance migration at CP122. Owner reports CP123 looping execution stopped; local quiescence and overlay unverified. Reconcile before edits. Prior corrective attempt outcome unknown; no failure inferred. CP123 interruption is not a completed failed attempt; preserve counters. Migration attempt registration was not demonstrated (state remained 0). CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

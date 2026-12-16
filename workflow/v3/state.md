@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 152
+Checkpoint: 153
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -17,10 +17,10 @@ Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
 Microtask: MT14 — Exercise MT13 guarded real CLI completion, verification, publication and fresh bootstrap against a disposable remote including MT09 recovery
-Attempt: 1 (registered under V3-P001-PRODUCTION-PATH-INTEGRATION; MT14 attempt 1)
-Next action: BigMoe, execute registered MT14 attempt 1: exercise the MT13-guarded real CLI completion, verification, publication and fresh bootstrap against a disposable remote including MT09 recovery. Assert exact previous and successor CURRENT, attempt continuity, single checkpoint increment, full manifest, clean tree, remote SHA equality and exactly one execution across restarts; archive candidate evidence for independent review. Negative controls: failed verification, rejected push, remote mismatch and repeated restart cannot dispatch unverified or completed work; recheck zero forbidden model/child invocations at the MT13 counting-fake boundaries. Run focused tests then go test ./..., go vet ./..., go test -race ./...; publish scoped commit with evidence. After MT14 request independent review of the immutable candidate and hold adoption; no row closes a readiness gate.
-HEAD: e19010b020e40ce6f638a2b363d8d62e7a457ad4
-Baseline meaning: CP151 published (parent 2901742). MT13 complete with evidence at workflow/v3/checkpoints/CP152.md, including the bounded repair of discovered bootstrap model-boundary invocations (checkBootstrapBudget and extractContextAttribution now report explicit UNKNOWN without invoking opencode session export; execution path remains the sole telemetry gate consumer). MT14 registered; execution pending. Counters preserved.
+Attempt: 1 (registered under V3-P001-PRODUCTION-PATH-INTEGRATION; MT14 attempt 1) — completed (idempotent resume of interrupted unfinished implementation; no new attempt/counter change)
+Next action: Hold at independent adoption gate. Request independent review of the immutable MT14 candidate (parent ff19f68562cb72ae4290169c02d30240972a4485; see workflow/v3/checkpoints/CP153.md for recovery attribution, snapshot fingerprint, validations and controls). Do not self-certify acceptance, do not close any readiness gate, and do not start new implementation without explicit independent review outcome/owner authorization.
+HEAD: ff19f68562cb72ae4290169c02d30240972a4485
+Baseline meaning: CP152 published (parent e19010b). MT14 attempt 1 resumed after dirty-state recovery (authorized): unfinished untracked test attributed by fingerprint/snapshot outside repo, completed with production-path crash recovery and negative controls; focused/full/vet/race all EXIT 0. Evidence at workflow/v3/checkpoints/CP153.md. Independent adoption review requested/pending; hold at gate. Counters preserved.
 ## Queued objectives
 - PRIORITY: production-path integration: repository-root fixtures, eligible task selection, durable verification/transition, single-call bare entry, independent adoption.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending
@@ -38,10 +38,10 @@ Current task failed attempts: 0; interrupted unpublished next-task integration a
 Parent R6 failed attempts: 6 (five preserved plus CP84-RESUME-LOOP-1; no reset)
 Current child attempts: 0; register unique attempt before execution. Current R7 continuation failures: 1 newly recorded at CP103; historical R7 count not reconciled.
 Attempt IDs/outcomes: prior detailed ledger preserved at immutable CP115 state; consult matching attempt only before counting/replaying. Owner interruption of post-CP115 corrective session: UNKNOWN local outcome, not counted as a completed failed attempt pending reconciliation.
-Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 complete at CP147; MT09 crash-injection recovery complete at CP148; MT10 initialization consolidation complete at CP149; MT11 bare-command drive complete at CP150; MT12 fixture repair complete at CP151; MT13 invocation-boundary instrumentation complete at CP152 with bounded repair of discovered bootstrap model-boundary invocations; MT14 registered. Prior detailed lineage in CP115 state.
+Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 complete at CP147; MT09 crash-injection recovery complete at CP148; MT10 initialization consolidation complete at CP149; MT11 bare-command drive complete at CP150; MT12 fixture repair complete at CP151; MT13 invocation-boundary instrumentation complete at CP152 with bounded repair of discovered bootstrap model-boundary invocations; MT14 completed at CP153 (interrupted attempt 1 resumed; independent adoption review pending). Prior detailed lineage in CP115 state.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP152.md
+Checkpoint record: workflow/v3/checkpoints/CP153.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP121 V2 control snapshot preserved at f57aaf5836c06d9e4d8a461c658cc2b4423030f8; owner authorizes V3 governance migration at CP122. Owner reports CP123 looping execution stopped; local quiescence and overlay unverified. Reconcile before edits. Prior corrective attempt outcome unknown; no failure inferred. CP123 interruption is not a completed failed attempt; preserve counters. Migration attempt registration was not demonstrated (state remained 0). CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

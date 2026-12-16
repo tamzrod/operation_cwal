@@ -25,6 +25,11 @@ Direct only if needed: same mt21 file:115–194. Conditional J only when a concr
 
 Execute under existing EXECUTE.md. Register before mutation (state registration at CP164); confirm local identity and single-writer condition first. Preserve interrupted work. Keep external fixtures outside tracked workspace except scoped test harness and durable evidence. Record actual commands and exits; focused/full/vet/race required. Publish scoped checkpoint, verify exact remote SHA and clean local tree, promote U02 only after verified completion. U02–U26 are defined in the approved plan; state alone selects the current unit. Preserve recommended worker allocation, owner-managed fresh contexts, independent reviewer gate at U24–U26 and one final verdict/stop. No automatic next corrective cycle. No adoption authorization.
 
+## U01 status (CP165)
+
+- U01: completed at CP165 (V3-ROAD-001-U01-ATTEMPT-1). Test-harness only: `runtime/v3/cmd/cwal-runtime/u01_baseline_harness_test.go` against pinned CP163 runtime e78be21bcf824bfd25a19a1e388f77af954f15a3 (runtime tree verified identical at HEAD); no production implementation edits. Reused the existing builder and bare-origin fixtures; captured PID, exits, bootstrap READY packet, refs and guard events. Deliberate fake sentinel detected (two recorded forbidden invocations). Normal MT21 reached Phase 4 with clean success: exit 0, one worker edit committed, head == exact remote SHA, one accepted push, clean tree, zero forbidden invocations. Focused/full/vet/race EXIT 0 (go1.26.8 linux/amd64). Evidence in CP165.
+- U02: promoted (V3-ROAD-001-U02-ATTEMPT-1 registered at CP165, no outcome yet). Resume via fresh owner-managed context after verified completion of each unit.
+
 ## Historical record
 
 MT01–MT21 implementation evidence and prior task obligations remain immutable at CP163 (link above). CP163 independent adoption FAIL: S1 PARTIAL, S2 PASS, S3 FAIL, S4 PARTIAL, S5 PARTIAL. All A–F remain open. Historical packet evidence unresolved under frozen R1; do not invent or waive it. No change to research, readiness, attempt history or V1/V2.

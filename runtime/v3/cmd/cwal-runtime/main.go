@@ -1103,29 +1103,27 @@ func (r *Runtime) checkpointAndPublish() error {
 		return fmt.Errorf("failed to capture parent identity for publication: %w", err)
 	}
 
-	// Publish the checkpoint
-	if err := r.checkpoint.PublishAtomicCheckpoint(checkpointData); err != nil {
-		return fmt.Errorf("failed to publish checkpoint: %w", err)
-	}
-
-	// MT08: persist the publication identity in the existing .cwal store and
-	// carry it on the checkpoint data. A crash before consumption leaves a
-	// published record that resumes without re-committing.
+	// MT20/S3-04: build the durable publication identity before any mutation
+	// and carry it on the checkpoint data. The publisher persists it at every
+	// durability boundary (pending, committed, published), so an interrupted
+	// publisher leaves recoverable evidence at each one instead of only after
+	// a completed publication.
 	record := &v3.PublicationIdentityRecord{
 		TransitionKey:       key,
 		PackageID:           r.controller.State().PackageID,
 		CheckpointNumber:    checkpointNumber,
 		TaskID:              taskID,
 		ParentSHA:           parentSHA,
-		LocalCommitSHA:      checkpointData.GitSHA,
-		RemoteSHA:           checkpointData.RemoteSHA,
+		Phase:               v3.PublicationPhasePending,
 		ManifestFingerprint: manifest.Fingerprint(),
 		PublishedAt:         time.Now().UTC(),
 	}
-	if err := v3.PersistPublicationIdentity(root, record); err != nil {
-		return fmt.Errorf("failed to persist publication identity: %w", err)
-	}
 	checkpointData.Publication = record
+
+	// Publish the checkpoint
+	if err := r.checkpoint.PublishAtomicCheckpoint(checkpointData); err != nil {
+		return fmt.Errorf("failed to publish checkpoint: %w", err)
+	}
 
 	// MT06: bind the verified publication identity and resolve exactly one
 	// coherent successor. Dispatch happens only on verified publication.
@@ -1135,6 +1133,14 @@ func (r *Runtime) checkpointAndPublish() error {
 	}
 	if !successor.Decision.Advance {
 		return fmt.Errorf("publication not dispatched: %s", successor.Decision.Reason)
+	}
+
+	// MT20/S3-05: record the resolved dispatch action on the durable record
+	// before consumption, so a restart can reconcile an outstanding predecessor
+	// exactly once from recorded evidence instead of an inferred dispatch.
+	record.DispatchAction = publicationConsumedAction(successor)
+	if err := v3.PersistPublicationIdentity(root, record); err != nil {
+		return fmt.Errorf("failed to persist publication dispatch identity: %w", err)
 	}
 
 	// MT08: consume the successor action exactly once. A replay against this
@@ -1175,6 +1181,18 @@ func (r *Runtime) resumeVerifiedPublication(key, root string, record *v3.Publica
 	}
 	if !successor.Decision.Advance {
 		return fmt.Errorf("publication not dispatched: %s", successor.Decision.Reason)
+	}
+
+	// MT20/S3-05: keep the durable record coherent with the resumed state and
+	// record the dispatch action before consumption, so an interruption in
+	// this window still reconciles exactly once from recorded evidence.
+	if rec.Status == v3.PublicationStatusPublished {
+		record.Phase = v3.PublicationPhasePublished
+		record.RemoteSHA = rec.RemoteSHA
+	}
+	record.DispatchAction = publicationConsumedAction(successor)
+	if err := v3.PersistPublicationIdentity(root, record); err != nil {
+		return fmt.Errorf("failed to persist publication dispatch identity: %w", err)
 	}
 
 	if _, err := v3.ConsumePublicationIdentity(root, key, publicationConsumedAction(successor)); err != nil {

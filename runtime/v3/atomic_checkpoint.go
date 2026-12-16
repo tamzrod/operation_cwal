@@ -681,6 +681,16 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 	if err := ac.validateNoUnrelatedUnstaged(manifest); err != nil {
 		return err
 	}
+
+	// MT20/S3-04: persist the pending publication identity before the first
+	// mutation. An interrupted publisher now leaves recoverable evidence at
+	// every durability boundary instead of only after a completed publication.
+	if checkpointData.Publication != nil {
+		if err := PersistPublicationIdentity(ac.repoRoot, checkpointData.Publication); err != nil {
+			return fmt.Errorf("failed to persist pending publication identity: %w", err)
+		}
+	}
+
 	if err := ac.stageManifestFiles(manifest); err != nil {
 		return fmt.Errorf("failed to stage manifest files: %w", err)
 	}
@@ -712,6 +722,19 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 		}
 	}
 
+	// MT20/S3-04: advance the durable record to the committed boundary only
+	// after the commit passed manifest validation, immediately before the
+	// push. An interruption between commit and push then leaves a record whose
+	// only proven pending work is the push itself; an unvalidated commit never
+	// becomes resumable.
+	if checkpointData.Publication != nil {
+		checkpointData.Publication.Phase = PublicationPhaseCommitted
+		checkpointData.Publication.LocalCommitSHA = localSHA
+		if err := PersistPublicationIdentity(ac.repoRoot, checkpointData.Publication); err != nil {
+			return fmt.Errorf("failed to persist committed publication identity: %w", err)
+		}
+	}
+
 	// Push to remote (no force)
 	if err := ac.pushToRemote(); err != nil {
 		return fmt.Errorf("failed to push to remote: %w", err)
@@ -725,6 +748,18 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 
 	if localSHA != remoteSHA {
 		return fmt.Errorf("local SHA %s does not match remote SHA %s", localSHA, remoteSHA)
+	}
+
+	// MT20/S3-04: advance the durable record to the published boundary once
+	// the trusted remote carries the verified commit. An interruption during
+	// or after remote verification leaves a record that startup reconciliation
+	// can reconcile from actual Git facts even if this write never lands.
+	if checkpointData.Publication != nil {
+		checkpointData.Publication.Phase = PublicationPhasePublished
+		checkpointData.Publication.RemoteSHA = remoteSHA
+		if err := PersistPublicationIdentity(ac.repoRoot, checkpointData.Publication); err != nil {
+			return fmt.Errorf("failed to persist published publication identity: %w", err)
+		}
 	}
 
 	// Update checkpoint data with SHAs

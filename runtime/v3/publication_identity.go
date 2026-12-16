@@ -41,6 +41,26 @@ const (
 	PublicationStatusConsumed = "CONSUMED"
 )
 
+// Publication durability phases (MT20/S3-04): the record is persisted before
+// the first mutation and advanced at every durability boundary, so an
+// interrupted publisher leaves recoverable evidence at each one. An empty
+// phase is a legacy full record: all commit identities are present and the
+// record validates as published.
+const (
+	// PublicationPhasePending is persisted before any mutation: the parent
+	// identity and manifest fingerprint are durable, no commit exists yet.
+	PublicationPhasePending = "PENDING"
+
+	// PublicationPhaseCommitted is persisted after the publication commit
+	// exists locally and before the push: the only proven pending work is the
+	// push itself.
+	PublicationPhaseCommitted = "COMMITTED"
+
+	// PublicationPhasePublished is persisted after the push and remote SHA
+	// verification: the trusted remote carries the recorded commit.
+	PublicationPhasePublished = "PUBLISHED"
+)
+
 // PublicationIdentityRecord persists the MT07 publication and consumption
 // identity for one transition key (checkpoint + CURRENT task). It carries the
 // state identity it was derived from (package, checkpoint, task), the parent
@@ -68,6 +88,18 @@ type PublicationIdentityRecord struct {
 	// ManifestFingerprint is the deterministic fingerprint of the publication
 	// manifest that gated the commit.
 	ManifestFingerprint string `json:"manifest_fingerprint"`
+
+	// Phase is the durability boundary this record has reached (MT20/S3-04):
+	// PENDING before any mutation, COMMITTED after the local commit and before
+	// the push, PUBLISHED after remote SHA verification. Empty is a legacy full
+	// record carrying every commit identity.
+	Phase string `json:"phase,omitempty"`
+
+	// DispatchAction is the resolved successor action recorded at publication
+	// time, before consumption (MT20/S3-05). Startup reconciliation consumes an
+	// outstanding predecessor exactly once with this recorded action; a record
+	// without one requires explicit reconciliation.
+	DispatchAction string `json:"dispatch_action,omitempty"`
 
 	// ConsumedAction is the successor action consumed exactly once; empty until
 	// consumption. ConsumedAt is fixed at first consumption and reloads
@@ -126,9 +158,35 @@ func validatePublicationIdentityRecord(record *PublicationIdentityRecord) error 
 	if strings.TrimSpace(record.TaskID) == "" {
 		return fmt.Errorf("publication identity record missing CURRENT task identity")
 	}
-	if !validEvidenceHex(record.ParentSHA) || !validEvidenceHex(record.LocalCommitSHA) || !validEvidenceHex(record.RemoteSHA) {
-		return fmt.Errorf("publication identity record carries blank or malformed commit identity (parent %q, local %q, remote %q)",
-			record.ParentSHA, record.LocalCommitSHA, record.RemoteSHA)
+	// MT20/S3-04: phase-aware commit identity validation. A pending record
+	// carries only the parent; a committed record adds the local commit; a
+	// published (or legacy full) record carries every identity. Each phase
+	// rejects identities that belong to a later boundary, so a record can never
+	// claim more durability than it reached.
+	switch strings.TrimSpace(record.Phase) {
+	case "", PublicationPhasePublished:
+		if !validEvidenceHex(record.ParentSHA) || !validEvidenceHex(record.LocalCommitSHA) || !validEvidenceHex(record.RemoteSHA) {
+			return fmt.Errorf("publication identity record carries blank or malformed commit identity (parent %q, local %q, remote %q)",
+				record.ParentSHA, record.LocalCommitSHA, record.RemoteSHA)
+		}
+	case PublicationPhasePending:
+		if !validEvidenceHex(record.ParentSHA) {
+			return fmt.Errorf("pending publication identity record carries blank or malformed parent identity (parent %q)", record.ParentSHA)
+		}
+		if strings.TrimSpace(record.LocalCommitSHA) != "" || strings.TrimSpace(record.RemoteSHA) != "" {
+			return fmt.Errorf("pending publication identity record must not carry commit identity (local %q, remote %q)",
+				record.LocalCommitSHA, record.RemoteSHA)
+		}
+	case PublicationPhaseCommitted:
+		if !validEvidenceHex(record.ParentSHA) || !validEvidenceHex(record.LocalCommitSHA) {
+			return fmt.Errorf("committed publication identity record carries blank or malformed commit identity (parent %q, local %q)",
+				record.ParentSHA, record.LocalCommitSHA)
+		}
+		if strings.TrimSpace(record.RemoteSHA) != "" {
+			return fmt.Errorf("committed publication identity record must not carry remote identity (remote %q)", record.RemoteSHA)
+		}
+	default:
+		return fmt.Errorf("unknown publication identity phase %q", record.Phase)
 	}
 	return nil
 }
@@ -285,6 +343,13 @@ func (ac *AtomicCheckpoint) ReconcilePublicationIdentity(record *PublicationIden
 		return nil, err
 	}
 
+	// MT20/S3-04: a pending record was interrupted before any commit. Resume
+	// never commits: the only safe outcome is an explicit reconciliation
+	// requirement, never an inferred publication.
+	if strings.TrimSpace(record.Phase) == PublicationPhasePending || strings.TrimSpace(record.LocalCommitSHA) == "" {
+		return nil, fmt.Errorf("interrupted publication %s before commit: resume never commits; explicit reconciliation required", record.TransitionKey)
+	}
+
 	// Local integrity first: the recorded publication commit must exist and
 	// carry its recorded parent as ancestor.
 	verify := ac.gitCommand("git", "cat-file", "-e", record.LocalCommitSHA+"^{commit}")
@@ -392,4 +457,286 @@ func (ac *AtomicCheckpoint) ResumePendingPublication(record *PublicationIdentity
 	}
 
 	return rec, nil
+}
+
+// ---------------------------------------------------------------------------
+// MT20/S3-05: startup predecessor reconciliation. Before any successor is
+// authorized (READY/dispatch), outstanding unconsumed publication records are
+// reconciled against actual Git facts: a clean local-ahead publication resumes
+// its proven pending push, a published publication consumes its recorded
+// dispatch action exactly once, and an interrupted pre-commit publication or
+// an uncertain remote blocks with an explicit diagnostic. Consumed records are
+// idempotent no-ops; with no outstanding records this is a directory scan
+// without any Git operation.
+// ---------------------------------------------------------------------------
+
+// ReconcileOutstandingPublications reconciles every persisted publication
+// record whose successor action has not been consumed yet. The upstream is the
+// trusted tracking ref (for example "origin/v3-preparation") used for remote
+// facts and the resumed push. Any outstanding record that cannot be reconciled
+// without mutation or inference blocks the whole reconciliation: no successor
+// is authorized under uncertainty.
+func ReconcileOutstandingPublications(repoRoot, upstream string) ([]*PublicationReconciliation, error) {
+	records, err := loadAllPublicationIdentities(repoRoot)
+	if err != nil {
+		return nil, err
+	}
+	var reconciliations []*PublicationReconciliation
+	for _, record := range records {
+		if strings.TrimSpace(record.ConsumedAction) != "" {
+			// Consumed: repeated restarts are idempotent no-ops.
+			continue
+		}
+		rec, err := reconcileOutstandingPublication(repoRoot, upstream, record)
+		if err != nil {
+			return nil, err
+		}
+		reconciliations = append(reconciliations, rec)
+	}
+	return reconciliations, nil
+}
+
+// reconcileOutstandingPublication reconciles one unconsumed record against
+// actual Git facts and completes only proven pending work.
+func reconcileOutstandingPublication(repoRoot, upstream string, record *PublicationIdentityRecord) (*PublicationReconciliation, error) {
+	if err := validatePublicationIdentityRecord(record); err != nil {
+		return nil, err
+	}
+
+	headSHA, err := publicationGitOutput(repoRoot, "rev-parse", "HEAD")
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve local HEAD during predecessor reconciliation: %w", err)
+	}
+
+	// MT20/S3-04: a pending record was interrupted before any commit. Resume
+	// never commits; the interruption is reported explicitly with its durable
+	// evidence instead of being silently ignored or re-published.
+	if strings.TrimSpace(record.Phase) == PublicationPhasePending || strings.TrimSpace(record.LocalCommitSHA) == "" {
+		if headSHA == record.ParentSHA {
+			return nil, fmt.Errorf("interrupted publication %s before commit (parent %s, manifest fingerprint %s): staged and working changes preserved; resume never commits — explicit reconciliation required",
+				record.TransitionKey, record.ParentSHA, record.ManifestFingerprint)
+		}
+		return nil, fmt.Errorf("interrupted publication %s record does not match repository history: HEAD %s, recorded parent %s — explicit reconciliation required",
+			record.TransitionKey, headSHA, record.ParentSHA)
+	}
+
+	// Local integrity: the recorded publication commit must exist and carry its
+	// recorded parent as ancestor.
+	if err := publicationGitRun(repoRoot, "cat-file", "-e", record.LocalCommitSHA+"^{commit}"); err != nil {
+		return nil, fmt.Errorf("recorded publication commit %s not found in repository history: %w", record.LocalCommitSHA, err)
+	}
+	isAncestor, err := publicationGitIsAncestor(repoRoot, record.ParentSHA, record.LocalCommitSHA)
+	if err != nil {
+		return nil, err
+	}
+	if !isAncestor {
+		return nil, fmt.Errorf("publication identity does not match repository history: parent %s is not an ancestor of recorded commit %s",
+			record.ParentSHA, record.LocalCommitSHA)
+	}
+	headContainsLocal, err := publicationGitIsAncestor(repoRoot, record.LocalCommitSHA, headSHA)
+	if err != nil {
+		return nil, err
+	}
+	if !headContainsLocal {
+		return nil, fmt.Errorf("recorded publication commit %s is unreachable from local HEAD %s: divergence requires reconciliation without mutation",
+			record.LocalCommitSHA, headSHA)
+	}
+
+	// Trusted remote facts: a missing or unreachable remote branch is unknown
+	// and never dispatches.
+	remoteSHA, err := publicationRemoteSHA(repoRoot, upstream)
+	if err != nil {
+		return nil, fmt.Errorf("unknown trusted remote for predecessor %s: %w", record.TransitionKey, err)
+	}
+
+	rec := &PublicationReconciliation{LocalHEAD: headSHA, RemoteSHA: remoteSHA}
+
+	remoteHasLocal, err := publicationGitIsAncestor(repoRoot, record.LocalCommitSHA, remoteSHA)
+	if err != nil {
+		return nil, err
+	}
+
+	switch {
+	case remoteHasLocal:
+		// The trusted remote carries the recorded publication commit: consume
+		// the recorded dispatch action exactly once.
+		if err := consumeOutstandingPublication(repoRoot, record); err != nil {
+			return nil, err
+		}
+		rec.Status = PublicationStatusConsumed
+	case headSHA == record.LocalCommitSHA:
+		// Clean local-ahead with HEAD exactly at the recorded commit: the only
+		// proven pending work is the push itself. Resume it, verify the remote
+		// SHA and consume exactly once.
+		if err := publicationGitRun(repoRoot, "push", upstreamRemote(upstream), upstreamBranch(upstream)); err != nil {
+			return nil, fmt.Errorf("failed to resume predecessor %s push: %w", record.TransitionKey, err)
+		}
+		verifiedSHA, err := publicationRemoteSHA(repoRoot, upstream)
+		if err != nil {
+			return nil, fmt.Errorf("resumed predecessor failed remote SHA verification: %w", err)
+		}
+		if verifiedSHA != record.LocalCommitSHA {
+			return nil, fmt.Errorf("resumed predecessor remote SHA %s does not match recorded commit %s", verifiedSHA, record.LocalCommitSHA)
+		}
+		rec.RemoteSHA = verifiedSHA
+		if err := consumeOutstandingPublication(repoRoot, record); err != nil {
+			return nil, err
+		}
+		rec.Status = PublicationStatusConsumed
+	default:
+		// Anything else is divergence or an uncertain remote: block without
+		// mutation and without inferred success.
+		return nil, fmt.Errorf("trusted remote %s and local publication %s diverged (HEAD %s): predecessor %s reconciliation required without mutation",
+			remoteSHA, record.LocalCommitSHA, headSHA, record.TransitionKey)
+	}
+
+	return rec, nil
+}
+
+// consumeOutstandingPublication consumes the recorded dispatch action of an
+// outstanding predecessor exactly once. A concurrent consumption is reloaded
+// and accepted as reconciled. When no action was recorded (an interruption in
+// the publication window), it is derived only from the published state's
+// advanced CURRENT task; anything else requires explicit reconciliation
+// instead of an inferred dispatch.
+func consumeOutstandingPublication(repoRoot string, record *PublicationIdentityRecord) error {
+	action := strings.TrimSpace(record.DispatchAction)
+	if action == "" {
+		derived, err := deriveDispatchActionFromPublishedState(repoRoot, record)
+		if err != nil {
+			return fmt.Errorf("unconsumed predecessor %s lacks a recorded dispatch action: %w", record.TransitionKey, err)
+		}
+		action = derived
+	}
+	if _, err := ConsumePublicationIdentity(repoRoot, record.TransitionKey, action); err != nil {
+		// A concurrent process may have consumed it first: reload and accept
+		// only an actual consumption of this same record.
+		reloaded, loadErr := LoadPublicationIdentity(repoRoot, record.TransitionKey)
+		if loadErr == nil && reloaded != nil && strings.TrimSpace(reloaded.ConsumedAction) != "" {
+			return nil
+		}
+		return err
+	}
+	return nil
+}
+
+// deriveDispatchActionFromPublishedState derives the dispatch action of an
+// interrupted predecessor from the published state itself: the state carried
+// by the recorded publication commit must name a CURRENT task that advanced
+// past the record's own task. Only that single proven fact yields an action;
+// anything else requires explicit reconciliation instead of an inferred
+// dispatch.
+func deriveDispatchActionFromPublishedState(repoRoot string, record *PublicationIdentityRecord) (string, error) {
+	if strings.TrimSpace(record.LocalCommitSHA) == "" {
+		return "", fmt.Errorf("recorded publication commit is empty: explicit reconciliation required")
+	}
+	content, err := publicationGitOutput(repoRoot, "show", record.LocalCommitSHA+":workflow/v3/state.md")
+	if err != nil {
+		return "", fmt.Errorf("published state at %s unreadable: explicit reconciliation required", record.LocalCommitSHA)
+	}
+	currentTask := extractCurrentTaskFromState(content)
+	if currentTask == "" || currentTask == strings.TrimSpace(record.TaskID) {
+		return "", fmt.Errorf("published state does not name an advanced CURRENT task: explicit reconciliation required")
+	}
+	return "next-task:" + currentTask, nil
+}
+
+// loadAllPublicationIdentities reads every durable publication record in the
+// existing .cwal store. A missing store is (nil, nil); a malformed or
+// incoherent record is an explicit error, never silently ignored.
+func loadAllPublicationIdentities(repoRoot string) ([]*PublicationIdentityRecord, error) {
+	dir := filepath.Join(repoRoot, ".cwal", "publications")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to read publication identity store %s: %w", dir, err)
+	}
+	var records []*PublicationIdentityRecord
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		content, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			return nil, fmt.Errorf("failed to read publication identity record %s: %w", entry.Name(), err)
+		}
+		var record PublicationIdentityRecord
+		if err := json.Unmarshal(content, &record); err != nil {
+			return nil, fmt.Errorf("malformed publication identity record %s: %w", entry.Name(), err)
+		}
+		if err := validatePublicationIdentityRecord(&record); err != nil {
+			return nil, fmt.Errorf("incoherent publication identity record %s: %w", entry.Name(), err)
+		}
+		records = append(records, &record)
+	}
+	return records, nil
+}
+
+// publicationGitOutput runs a Git command at the repository root and returns
+// its trimmed output.
+func publicationGitOutput(repoRoot string, args ...string) (string, error) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = repoRoot
+	output, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(output)), nil
+}
+
+// publicationGitRun runs a Git command at the repository root.
+func publicationGitRun(repoRoot string, args ...string) error {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = repoRoot
+	return cmd.Run()
+}
+
+// publicationGitIsAncestor reports whether ancestorSHA is an ancestor of
+// descendantSHA, classifying a non-zero exit as a factual "not an ancestor".
+func publicationGitIsAncestor(repoRoot, ancestorSHA, descendantSHA string) (bool, error) {
+	err := publicationGitRun(repoRoot, "merge-base", "--is-ancestor", ancestorSHA, descendantSHA)
+	if err == nil {
+		return true, nil
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		return false, nil
+	}
+	return false, fmt.Errorf("failed to compare %s and %s: %w", ancestorSHA, descendantSHA, err)
+}
+
+// publicationRemoteSHA returns the trusted remote branch SHA for the upstream
+// tracking ref. An unreachable remote is an error, never an empty success.
+func publicationRemoteSHA(repoRoot, upstream string) (string, error) {
+	output, err := publicationGitOutput(repoRoot, "ls-remote", upstreamRemote(upstream), upstreamBranch(upstream))
+	if err != nil {
+		return "", err
+	}
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	if len(lines) == 0 || lines[0] == "" {
+		return "", fmt.Errorf("no remote SHA found for %s", upstream)
+	}
+	fields := strings.Fields(lines[0])
+	if len(fields) < 1 {
+		return "", fmt.Errorf("invalid remote SHA format for %s", upstream)
+	}
+	return fields[0], nil
+}
+
+// upstreamRemote splits a tracking ref into its remote name.
+func upstreamRemote(upstream string) string {
+	if i := strings.Index(upstream, "/"); i > 0 {
+		return upstream[:i]
+	}
+	return upstream
+}
+
+// upstreamBranch splits a tracking ref into its branch name.
+func upstreamBranch(upstream string) string {
+	if i := strings.Index(upstream, "/"); i > 0 && i+1 < len(upstream) {
+		return upstream[i+1:]
+	}
+	return ""
 }

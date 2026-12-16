@@ -142,6 +142,16 @@ func Initialize(config *BootstrapConfig, runner bootstrapCommandRunner) (*Initia
 	}
 	result.Upstream = upstream
 
+	// MT20/S3-05: reconcile outstanding unconsumed predecessors before any
+	// successor authorization and before the dirty/ahead gates. An interrupted
+	// publisher leaves a durable record at each boundary; startup completes
+	// only proven pending work (the push of a recorded commit) or blocks with
+	// an explicit diagnostic. With no outstanding records this is a directory
+	// scan without any Git operation, so every existing gate is unchanged.
+	if _, err := ReconcileOutstandingPublications(root, upstream); err != nil {
+		return nil, fmt.Errorf("predecessor reconciliation failed: %w", err)
+	}
+
 	// 3. Cleanliness gate before any fetch or mutation: a dirty checkout blocks
 	// without discard.
 	gitStatus, err := checkBootstrapGitStatus(run, "")

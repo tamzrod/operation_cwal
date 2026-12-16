@@ -98,6 +98,8 @@ Task: CURRENT-TASK
 	}
 
 	// Second fresh process with a reordered queue: identity must be unchanged.
+	// A fresh process resumes the same registered attempt identity (MT16
+	// writer exclusion: a distinct attempt ID cannot register while active).
 	reordered := `# Test State
 Package ID: V3-P001
 Execution: ARMED_AUTONOMOUS
@@ -111,7 +113,7 @@ Task: CURRENT-TASK
 - ALPHA-TASK Lower priority queued objective
 `
 	runner2 := mt04FixtureRunner(t, root, reordered)
-	packet2, err := bootstrapWithRunner(context.Background(), mt04BootstrapConfig("mt04-attempt-2"), runner2)
+	packet2, err := bootstrapWithRunner(context.Background(), mt04BootstrapConfig("mt04-attempt-1"), runner2)
 	if err != nil {
 		t.Fatalf("second bootstrap failed: %v", err)
 	}
@@ -151,7 +153,9 @@ Task: CURRENT-TASK
 	var firstBytes []byte
 	for run := 1; run <= 3; run++ {
 		runner := mt04FixtureRunner(t, root, stateContent)
-		packet, err := bootstrapWithRunner(context.Background(), mt04BootstrapConfig("mt04-attempt-"+string(rune('0'+run))), runner)
+		// Restarts resume the same registered attempt identity (MT16 writer
+		// exclusion); the selector behavior under test is unchanged.
+		packet, err := bootstrapWithRunner(context.Background(), mt04BootstrapConfig("mt04-attempt-1"), runner)
 		if err != nil {
 			t.Fatalf("run %d bootstrap failed: %v", run, err)
 		}
@@ -245,9 +249,9 @@ Task: CURRENT-TASK
 		t.Fatalf("read planning action file: %v", err)
 	}
 
-	// Fresh process reloads the record unchanged.
+	// Fresh process reloads the record unchanged (same attempt identity, MT16).
 	runner2 := mt04FixtureRunner(t, root, stateContent)
-	packet2, err := bootstrapWithRunner(context.Background(), mt04BootstrapConfig("mt04-reload-2"), runner2)
+	packet2, err := bootstrapWithRunner(context.Background(), mt04BootstrapConfig("mt04-reload-1"), runner2)
 	if err != nil {
 		t.Fatalf("second bootstrap failed: %v", err)
 	}
@@ -317,9 +321,9 @@ Queue is not execution authority.
 		t.Fatalf("expected persisted PLANNING_ACTION, got %+v", packet.PlanningAction)
 	}
 
-	// Reload unchanged in a fresh process.
+	// Reload unchanged in a fresh process (same attempt identity, MT16).
 	runner2 := mt04FixtureRunner(t, root, stateContent)
-	packet2, err := bootstrapWithRunner(context.Background(), mt04BootstrapConfig("mt04-empty-2"), runner2)
+	packet2, err := bootstrapWithRunner(context.Background(), mt04BootstrapConfig("mt04-empty-1"), runner2)
 	if err != nil {
 		t.Fatalf("second bootstrap failed: %v", err)
 	}

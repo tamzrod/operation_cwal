@@ -181,6 +181,10 @@ func TestMT06CLIMismatchedAttemptBlocks(t *testing.T) {
 	runtime := mt06CLIRuntime(t, root)
 	runtime.config.AttemptID = "mt06-attempt-1"
 	runtime.config.WriterID = "test-writer"
+	// The fixture root is not a Git repository; inject the HEAD resolution so
+	// attempt baseline validation (MT16/S1-03) exercises identity matching
+	// against the registered baseline.
+	runtime.headResolver = func(string) (string, error) { return "baseline-sha", nil }
 
 	store := v3.NewProvenanceStore(filepath.Join(root, ".cwal"))
 
@@ -212,7 +216,16 @@ func TestMT06CLIMismatchedAttemptBlocks(t *testing.T) {
 		t.Fatalf("mismatched task attempt must block, got %v", err)
 	}
 
-	// Matching record passes.
+	// Matching record passes. The earlier mismatched attempt for the same
+	// CURRENT is closed first: MT16 writer exclusion holds until an active
+	// attempt is explicitly completed, failed or abandoned.
+	firstRecord, err := store.LoadAttemptProvenance("mt06-attempt-1")
+	if err != nil {
+		t.Fatalf("load first attempt: %v", err)
+	}
+	if err := store.MarkAttemptComplete(firstRecord); err != nil {
+		t.Fatalf("close first attempt: %v", err)
+	}
 	if _, err := store.RecordAttemptStart(
 		"mt06-attempt-3", "MT06-CLI-TASK", "test-package", 144,
 		"test/repo", "v3-preparation", "baseline-sha",
@@ -223,6 +236,23 @@ func TestMT06CLIMismatchedAttemptBlocks(t *testing.T) {
 	runtime.config.AttemptID = "mt06-attempt-3"
 	if err := runtime.validateAttemptIdentity(); err != nil {
 		t.Fatalf("matching attempt must pass, got %v", err)
+	}
+
+	// Writer mismatch blocks (MT16/S1-03): the registered writer is not the
+	// configured writer.
+	runtime.config.WriterID = "other-writer"
+	err = runtime.validateAttemptIdentity()
+	if err == nil || !strings.Contains(err.Error(), "mismatched attempt identity") || !strings.Contains(err.Error(), "writer") {
+		t.Fatalf("mismatched writer must block, got %v", err)
+	}
+	runtime.config.WriterID = "test-writer"
+
+	// Stale baseline blocks (MT16/S1-03): HEAD moved since registration, so
+	// silent advancement requires explicit reconciliation.
+	runtime.headResolver = func(string) (string, error) { return "new-head-sha", nil }
+	err = runtime.validateAttemptIdentity()
+	if err == nil || !strings.Contains(err.Error(), "stale attempt baseline") || !strings.Contains(err.Error(), "reconciliation") {
+		t.Fatalf("stale baseline must block with reconciliation requirement, got %v", err)
 	}
 
 	// Unregistered attempt fails closed.

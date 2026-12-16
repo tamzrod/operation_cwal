@@ -194,12 +194,14 @@ func TestProvenanceStore_ListActiveAttempts(t *testing.T) {
 	tmpDir := t.TempDir()
 	store := NewProvenanceStore(tmpDir)
 	
-	// Register multiple attempts
+	// Register multiple attempts (distinct CURRENT tasks: MT16 writer exclusion
+	// blocks a second distinct attempt for the same package/CURRENT while one
+	// is active; this test's intent is listing multiple active attempts).
 	for i := 1; i <= 3; i++ {
 		attemptID := "attempt-" + string(rune('0'+i))
 		_, err := store.RecordAttemptStart(
 			attemptID,
-			"V3-P001-STATE-VALIDATION",
+			"V3-P001-STATE-VALIDATION-"+string(rune('0'+i)),
 			"V3-P001",
 			127,
 			"tamzrod/operation_cwal",

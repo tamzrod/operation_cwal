@@ -37,10 +37,11 @@ func TestRecoveryValidator_QuiescenceCheck(t *testing.T) {
 		t.Error("Recent attempt should not be quiescent")
 	}
 	
-	// Create an old attempt (quiescent)
+	// Create an old attempt (quiescent). Distinct CURRENT task: MT16 writer
+	// exclusion blocks a second distinct attempt for the same package/CURRENT.
 	oldProvenance, err := store.RecordAttemptStart(
 		"OLD-1",
-		"TEST-TASK",
+		"TEST-TASK-OLD",
 		"V3-P001",
 		100,
 		"test/repo",
@@ -175,10 +176,10 @@ func TestRecoveryValidator_ScopeCheck(t *testing.T) {
 		t.Error("Empty scope should allow all files")
 	}
 	
-	// Test with specific scope
+	// Test with specific scope (distinct CURRENT task: MT16 writer exclusion).
 	specificScopeProvenance, err := store.RecordAttemptStart(
 		"SCOPE-2",
-		"TEST-TASK",
+		"TEST-TASK-SCOPE",
 		"V3-P001",
 		100,
 		"test/repo",

@@ -47,6 +47,12 @@ type AttemptProvenance struct {
 	// Status tracking
 	Status          string    `json:"status"` // IN_PROGRESS, COMPLETED, FAILED, ABANDONED
 	FailureReason   string    `json:"failure_reason,omitempty"`
+	
+	// Explicit reconciliation of an interrupted attempt (MT16). Reconciliation
+	// is never silent: it records the reconciled baseline and the reason so a
+	// resumed same-attempt identity matches the current HEAD.
+	ReconciledAt       time.Time `json:"reconciled_at,omitempty"`
+	ReconciliationNote string    `json:"reconciliation_note,omitempty"`
 }
 
 // ProvenanceStore manages persistence of attempt provenance records.
@@ -62,7 +68,15 @@ func NewProvenanceStore(basePath string) *ProvenanceStore {
 // RecordAttemptStart persists bounded attempt provenance before mutations begin.
 // Returns the provenance record and any error encountered.
 // If an attempt with the same ID already exists, this method is idempotent:
-// it returns the existing record if the identity matches, or fails if there's a conflict.
+// it returns the existing record if the identity matches (including the
+// baseline SHA), or fails if there's a conflict. A stale baseline after a
+// synchronized HEAD change requires explicit reconciliation (ReconcileAttempt)
+// and never silently resumes as READY (MT16/S1-03).
+//
+// Package-wide writer exclusion (MT16/S1-02): while an active attempt exists
+// for the same package and CURRENT task, a second distinct attempt is blocked
+// without mutation. Distinct attempt IDs cannot bypass the exclusion, and the
+// check reads the durable store, so it holds across processes.
 func (ps *ProvenanceStore) RecordAttemptStart(
 	attemptID, taskID, packageID string,
 	checkpoint int,
@@ -82,6 +96,9 @@ func (ps *ProvenanceStore) RecordAttemptStart(
 	if writerID == "" {
 		return nil, fmt.Errorf("writer ID cannot be empty")
 	}
+	if strings.TrimSpace(baselineSHA) == "" {
+		return nil, fmt.Errorf("baseline SHA cannot be empty: an attempt without a baseline can never be reconciled against a changed HEAD")
+	}
 	
 	// Check if attempt already exists
 	existing, err := ps.LoadAttemptProvenance(attemptID)
@@ -92,8 +109,29 @@ func (ps *ProvenanceStore) RecordAttemptStart(
 			return nil, fmt.Errorf("conflicting identity for attempt %s: existing task=%q package=%q checkpoint=%d writer=%q",
 				attemptID, existing.TaskID, existing.PackageID, existing.Checkpoint, existing.WriterID)
 		}
+		// The baseline is part of the resume identity (MT16/S1-03): a HEAD
+		// change since registration invalidates silent reuse. Explicit
+		// reconciliation is required instead of READY.
+		if existing.BaselineSHA != baselineSHA {
+			return nil, fmt.Errorf("stale baseline for attempt %s: registered baseline %q, current baseline %q; HEAD changed since registration — explicit reconciliation required (ReconcileAttempt), not silent READY",
+				attemptID, existing.BaselineSHA, baselineSHA)
+		}
 		// Identity matches - return existing record (idempotent)
 		return existing, nil
+	}
+	
+	// Package-wide writer exclusion (MT16/S1-02): a distinct attempt cannot
+	// register while an active attempt holds the same package/CURRENT. The
+	// scan reads the durable store before any mutation, so a blocked attempt
+	// leaves no record and never touches the active one. Unreadable records
+	// fail closed: exclusion evidence cannot be silently skipped.
+	active, err := ps.activeAttemptForPackageTask(packageID, taskID)
+	if err != nil {
+		return nil, fmt.Errorf("writer exclusion check failed: %w", err)
+	}
+	if active != nil {
+		return nil, fmt.Errorf("writer exclusion: active attempt %s (writer %q) already holds package %q CURRENT %q; a distinct attempt cannot register while an active attempt exists — explicit reconciliation required",
+			active.AttemptID, active.WriterID, packageID, taskID)
 	}
 	
 	now := time.Now().UTC()
@@ -266,6 +304,94 @@ func (ps *ProvenanceStore) ListActiveAttempts() ([]*AttemptProvenance, error) {
 	})
 	
 	return activeAttempts, nil
+}
+
+// activeAttemptForPackageTask returns the IN_PROGRESS attempt record holding
+// writer exclusion for the given package and CURRENT task, or nil when none
+// exists. The scan reads the durable attempts directory, so exclusion holds
+// across processes (MT16/S1-02). Unreadable or unparseable records fail closed
+// with a specific error: exclusion evidence can never be silently skipped.
+func (ps *ProvenanceStore) activeAttemptForPackageTask(packageID, taskID string) (*AttemptProvenance, error) {
+	attemptsDir := filepath.Join(ps.basePath, "attempts")
+
+	entries, err := os.ReadDir(attemptsDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil // No attempts directory means no active attempts
+		}
+		return nil, fmt.Errorf("failed to read attempts directory: %w", err)
+	}
+
+	var match *AttemptProvenance
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+
+		attemptID := strings.TrimSuffix(entry.Name(), ".json")
+		path := ps.provenancePath(attemptID)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("cannot read attempt record %s for writer exclusion: %w", attemptID, err)
+		}
+
+		var provenance AttemptProvenance
+		if err := json.Unmarshal(data, &provenance); err != nil {
+			return nil, fmt.Errorf("cannot parse attempt record %s for writer exclusion: %w", attemptID, err)
+		}
+
+		if provenance.Status != "IN_PROGRESS" {
+			continue
+		}
+		if provenance.PackageID != packageID || provenance.TaskID != taskID {
+			continue
+		}
+		// Deterministic selection: earliest started attempt wins the tie.
+		if match == nil || provenance.StartedAt.Before(match.StartedAt) {
+			match = &provenance
+		}
+	}
+
+	return match, nil
+}
+
+// ReconcileAttempt explicitly reconciles an interrupted attempt record after
+// owner authorization (MT16). It updates the recorded baseline to the current
+// HEAD and durably records the reconciliation reason, so a subsequent
+// same-attempt resume matches identity instead of silently reusing a stale
+// baseline. Reconciliation is explicit and bounded: it requires a non-empty
+// baseline and reason, applies only to an active (IN_PROGRESS) attempt, and
+// never happens silently during registration or READY assembly.
+func (ps *ProvenanceStore) ReconcileAttempt(attemptID, newBaselineSHA, reason string) (*AttemptProvenance, error) {
+	if strings.TrimSpace(attemptID) == "" {
+		return nil, fmt.Errorf("attempt ID cannot be empty")
+	}
+	if strings.TrimSpace(newBaselineSHA) == "" {
+		return nil, fmt.Errorf("reconciliation requires the current HEAD baseline SHA")
+	}
+	if strings.TrimSpace(reason) == "" {
+		return nil, fmt.Errorf("reconciliation requires an explicit reason")
+	}
+
+	provenance, err := ps.LoadAttemptProvenance(attemptID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load attempt for reconciliation: %w", err)
+	}
+	if provenance.Status != "IN_PROGRESS" {
+		return nil, fmt.Errorf("attempt %s is not active (status %s): only an active interrupted attempt can be reconciled", attemptID, provenance.Status)
+	}
+
+	provenance.BaselineSHA = strings.TrimSpace(newBaselineSHA)
+	provenance.ReconciledAt = time.Now().UTC()
+	provenance.ReconciliationNote = strings.TrimSpace(reason)
+	provenance.LastUpdatedAt = time.Now().UTC()
+	provenance.EvidenceHash = computeEvidenceHash(provenance)
+
+	if err := ps.persistProvenance(provenance); err != nil {
+		return nil, fmt.Errorf("failed to persist reconciliation: %w", err)
+	}
+
+	return provenance, nil
 }
 
 // VerifyQuiescence checks if a prior writer is still active.

@@ -55,6 +55,10 @@ type Runtime struct {
 	repoRoot     string
 	rootResolver func() (string, error) // Injectable for deterministic fixtures; nil uses real Git
 
+	// headResolver resolves the current HEAD SHA at a repository root. Nil
+	// uses the real Git rev-parse path (MT16 attempt baseline validation).
+	headResolver func(root string) (string, error)
+
 	// snapshot caches the authoritative identity hydrated from state.md (MT06)
 	// so authority checks and attempt validation reuse the same validated
 	// identity instead of re-reading or re-parsing state.
@@ -550,7 +554,10 @@ func (r *Runtime) checkAuthority() error {
 // lifecycle (MT06). The attempt provenance record must match the hydrated
 // package, CURRENT task and checkpoint; a mismatched attempt can never
 // advance. Armed execution requires a registered attempt identity, consistent
-// with the bootstrap registration contract.
+// with the bootstrap registration contract. Writer ownership and the recorded
+// baseline are part of that identity (MT16/S1-03): a writer mismatch or a
+// stale baseline after a synchronized HEAD change blocks with an explicit
+// reconciliation requirement instead of silent advancement.
 func (r *Runtime) validateAttemptIdentity() error {
 	log.Printf("Phase 3.5: Validate attempt identity")
 
@@ -578,6 +585,28 @@ func (r *Runtime) validateAttemptIdentity() error {
 		return fmt.Errorf("mismatched attempt identity %s: registered task=%q package=%q checkpoint=%d, hydrated task=%q package=%q checkpoint=%d",
 			r.config.AttemptID, record.TaskID, record.PackageID, record.Checkpoint,
 			r.snapshot.CurrentTask, r.config.PackageID, haveCheckpoint)
+	}
+
+	// Writer ownership must match the registered record (MT16/S1-03).
+	if record.WriterID != strings.TrimSpace(r.config.WriterID) {
+		return fmt.Errorf("mismatched attempt identity %s: registered writer=%q, configured writer=%q",
+			r.config.AttemptID, record.WriterID, r.config.WriterID)
+	}
+
+	// The recorded baseline must still match HEAD (MT16/S1-03): a HEAD change
+	// since registration invalidates silent advancement and requires explicit
+	// reconciliation. An unresolvable HEAD fails closed.
+	headResolver := r.headResolver
+	if headResolver == nil {
+		headResolver = r.headSHA
+	}
+	head, err := headResolver(root)
+	if err != nil {
+		return fmt.Errorf("attempt %s baseline validation failed: %w", r.config.AttemptID, err)
+	}
+	if record.BaselineSHA != head {
+		return fmt.Errorf("stale attempt baseline %s: registered baseline %q, current HEAD %q — explicit reconciliation required (ReconcileAttempt), not silent advancement",
+			r.config.AttemptID, record.BaselineSHA, head)
 	}
 
 	log.Printf("Attempt identity %s matches hydrated authoritative state", r.config.AttemptID)

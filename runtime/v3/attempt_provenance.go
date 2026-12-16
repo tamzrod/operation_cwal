@@ -712,11 +712,39 @@ func (ps *ProvenanceStore) persistProvenance(provenance *AttemptProvenance) erro
 	if err != nil {
 		return fmt.Errorf("failed to marshal provenance: %w", err)
 	}
-	
-	if err := os.WriteFile(path, data, 0644); err != nil {
+
+	// Atomic replacement (torn-write correction): write a unique same-directory
+	// sibling, flush it, then rename over the target so concurrent readers and
+	// restarts never observe a truncated record. A failed persistence leaves
+	// the last valid record untouched and removes the sibling.
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("failed to create provenance temporary sibling: %w", err)
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
 		return fmt.Errorf("failed to write provenance record: %w", err)
 	}
-	
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return fmt.Errorf("failed to flush provenance record: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return fmt.Errorf("failed to close provenance record: %w", err)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		_ = os.Remove(tmpName)
+		return fmt.Errorf("failed to replace provenance record: %w", err)
+	}
+	if dir, dirErr := os.Open(filepath.Dir(path)); dirErr == nil {
+		_ = dir.Sync()
+		_ = dir.Close()
+	}
+
 	return nil
 }
 

@@ -58,6 +58,12 @@ type BootstrapConfig struct {
 	SessionID         string
 	WriterID          string // Unique writer identity for attempt registration
 	AttemptID         string // Unique attempt identity for this execution
+
+	// RetainOwnership transfers the invocation lock acquired during
+	// initialization to InitializationResult.Ownership on success (U06). The
+	// caller must release it on every exit. Default false: Initialize
+	// releases the lock on every exit itself.
+	RetainOwnership bool
 }
 
 // bootstrapCommandRunner executes one command and returns stdout. Injecting it
@@ -113,7 +119,15 @@ func bootstrapWithRunner(ctx context.Context, config *BootstrapConfig, runner bo
 	// resolution happens here. Every negative control (dirty, wrong target/ref,
 	// ahead, diverged, failed fetch, second writer, unknown authority) blocks
 	// before execution without discard.
-	initResult, err := Initialize(config, runner)
+	// U06: bootstrap owns invocation ownership through validated packet
+	// creation and durable registration, then releases on every exit. READY
+	// is a snapshot; the lock never outlives this invocation.
+	ownedConfig := *config
+	ownedConfig.RetainOwnership = true
+	initResult, err := Initialize(&ownedConfig, runner)
+	if initResult != nil && initResult.Ownership != nil {
+		defer func() { _ = initResult.Ownership.Release() }()
+	}
 	if err != nil {
 		packet.Status = "BLOCKED"
 		packet.Reason = err.Error()

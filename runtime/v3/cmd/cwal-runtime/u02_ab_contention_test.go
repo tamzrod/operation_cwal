@@ -1,14 +1,17 @@
 package main
 
 // U02 — external A/B writer-contention tests (V3-ROAD-001, CP163 findings A/B).
-// Test harness only: no production implementation edits. Scenario A reproduces
-// finding A (S1-02/MT16, MT10): twelve distinct bootstrap writers alternating
-// root and nested cwd, synchronized at a common release barrier on the real
-// `git rev-parse HEAD`, released together. Scenario B reproduces finding B
-// (S1-02/MT21 single execution): two normal invocations with identical armed
-// args where the first export is held after creating its worker marker and
-// before appending the managed edit. Both tests record the red-baseline
-// observation vector; serial same/conflicting identity controls remain green.
+// Scenario A reproduces finding A (S1-02/MT16, MT10): twelve distinct bootstrap
+// writers alternating root and nested cwd, synchronized at a common release
+// barrier on the real `git rev-parse HEAD`, released together. Scenario B
+// reproduces finding B (S1-02/MT21 single execution): two normal invocations
+// with identical armed args where the first export is held after creating its
+// worker marker and before appending the managed edit. Both tests originally
+// recorded the red-baseline observation vector (preserved in CP166 evidence);
+// since U06 wired invocation ownership, they demonstrate the equivalent
+// corrected boundary: one admitted writer and one registration for A, one
+// worker marker and one managed edit with the loser blocked before any worker
+// effect for B. Serial same/conflicting identity controls remain green.
 
 import (
 	"context"
@@ -78,30 +81,22 @@ func u02CountPrefixed(t *testing.T, dir, prefix string) []string {
 	return names
 }
 
-// TestU02A_DistinctWriterReleaseBarrierRedBaseline captures finding A on the
-// red baseline: twelve distinct writers released together at a common barrier
-// must not all be admitted, but the baseline admits more than one. All twelve
-// exits and attempt files are recorded as evidence.
+// TestU02A_DistinctWriterReleaseBarrierRedBaseline captures finding A
+// (S1-02/MT16, MT10): twelve distinct bootstrap writers released together at a
+// common barrier. The red-baseline duplicate-admission observation is preserved
+// in CP166 evidence; since U06 wired invocation ownership the equivalent
+// corrected boundary is demonstrated here: exactly one writer is admitted to
+// READY with exactly one attempt file, while every other writer is explicitly
+// BLOCKED on the busy coordination lock before any Git work or mutation. All
+// twelve exits are recorded as evidence.
 func TestU02A_DistinctWriterReleaseBarrierRedBaseline(t *testing.T) {
 	bin := mt11BuildCLI(t)
-	// Finding A is a race: a synchronized run may occasionally admit exactly
-	// one writer. Run bounded synchronized attempts on fresh fixtures until
-	// duplicate admission is observed; every vector is recorded as evidence.
-	const maxRuns = 5
-	for run := 1; run <= maxRuns; run++ {
-		duplicate, summary := u02RunScenarioA(t, bin, run)
-		if duplicate {
-			t.Logf("U02A RED BASELINE recorded on synchronized run %d: %s", run, summary)
-			return
-		}
-		t.Logf("U02A synchronized run %d admitted a single writer; repeating: %s", run, summary)
-	}
-	t.Fatalf("RED BASELINE inconclusive: no duplicate admission in %d synchronized runs", maxRuns)
+	u02RunScenarioA(t, bin)
 }
 
 // u02RunScenarioA executes one synchronized twelve-writer barrier run on a
-// fresh fixture and reports whether duplicate admission occurred.
-func u02RunScenarioA(t *testing.T, bin string, run int) (bool, string) {
+// fresh fixture and asserts the corrected single-admission boundary.
+func u02RunScenarioA(t *testing.T, bin string) string {
 	root, _ := mt14FixtureRepo(t)
 	nested := filepath.Join(root, "workflow")
 
@@ -179,16 +174,22 @@ exec %q "$@"
 		}(i, cwd)
 	}
 
-	// Wait until all twelve reached the barrier, then release together.
+	// Wait until the lock holder reached the barrier and every writer resolved
+	// the repository root, so all twelve have attempted the invocation lock
+	// before release. Since U06 only the lock holder reaches `git rev-parse
+	// HEAD`; losers are BLOCKED on the busy coordination lock before any Git
+	// work beyond root resolution.
 	deadline := time.Now().Add(u02BarrierWait)
 	for {
-		if len(u02CountPrefixed(t, dir, "reached-")) >= writers {
+		reachedNow := len(u02CountPrefixed(t, dir, "reached-"))
+		rootReads := u02CountGitLog(t, filepath.Join(dir, "gitlog"), "git rev-parse --show-toplevel")
+		if reachedNow >= 1 && rootReads >= writers {
 			break
 		}
 		if time.Now().After(deadline) {
 			log, _ := os.ReadFile(filepath.Join(dir, "gitlog"))
-			t.Fatalf("barrier inconclusive: only %d of %d writers reached rev-parse HEAD within %s; gitlog:\n%s",
-				len(u02CountPrefixed(t, dir, "reached-")), writers, u02BarrierWait, log)
+			t.Fatalf("barrier inconclusive: %d of %d writers reached rev-parse HEAD and %d of %d resolved root within %s; gitlog:\n%s",
+				reachedNow, writers, rootReads, writers, u02BarrierWait, log)
 		}
 		time.Sleep(u02PollInterval)
 	}
@@ -208,6 +209,14 @@ exec %q "$@"
 		if o.exit == 0 && json.Unmarshal([]byte(o.stdout), &packet) == nil {
 			isReady = true
 			ready++
+		} else if o.exit != 0 {
+			// Every loser must be explicitly BLOCKED on the busy coordination
+			// lock: no wait, no takeover, no mutation.
+			var blocked v3.BootstrapPacket
+			if json.Unmarshal([]byte(o.stdout), &blocked) != nil ||
+				blocked.Status != "BLOCKED" || !strings.Contains(blocked.Reason, "coordination lock") {
+				t.Errorf("writer a%d: exit=%d without busy-lock BLOCKED packet (stdout=%q stderr=%q)", o.idx, o.exit, o.stdout, o.stderr)
+			}
 		}
 		exits = append(exits, fmt.Sprintf("%d", o.exit))
 		t.Logf("U02A writer a%d pid=%d exit=%d ready=%t cwd=%s", o.idx, o.pid, o.exit, isReady, func() string {
@@ -218,19 +227,38 @@ exec %q "$@"
 		}())
 	}
 	attemptFiles := u02CountPrefixed(t, filepath.Join(root, ".cwal", "attempts"), "")
-	t.Logf("U02A exits=[%s] ready=%d attempt_files=%v barrier_reached=%d",
+	summary := fmt.Sprintf("exits=[%s] ready=%d attempt_files=%v barrier_reached=%d",
 		strings.Join(exits, ","), ready, attemptFiles, len(reached))
+	t.Logf("U02A corrected observation: %s", summary)
 
-	if ready < 1 {
-		log, _ := os.ReadFile(filepath.Join(dir, "gitlog"))
-		t.Fatalf("RED BASELINE inconclusive: no writer received READY; exits=[%s] stderr[0]=%s gitlog:\n%s",
-			strings.Join(exits, ","), outcomes[0].stderr, log)
+	if ready != 1 {
+		t.Fatalf("corrected boundary violated: ready=%d, want exactly one admitted writer; %s", ready, summary)
 	}
-	// Finding A defect witness: concurrent distinct writers are admitted more
-	// than once on the red baseline (audit observed three files in one run).
-	summary := fmt.Sprintf("run=%d exits=[%s] ready=%d attempt_files=%v barrier_reached=%d",
-		run, strings.Join(exits, ","), ready, attemptFiles, len(reached))
-	return len(attemptFiles) >= 2, summary
+	if len(attemptFiles) != 1 {
+		t.Fatalf("corrected boundary violated: attempt_files=%v, want exactly one registration", attemptFiles)
+	}
+	return summary
+}
+
+// u02CountGitLog counts log lines exactly matching command in the git wrapper
+// log ("" when the log is absent). The wrapper's printf emits literal backslash-n
+// separators rather than newlines, so split on that sequence.
+func u02CountGitLog(t *testing.T, path, command string) int {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return 0
+		}
+		t.Fatalf("read gitlog: %v", err)
+	}
+	count := 0
+	for _, line := range strings.Split(string(data), "\\n") {
+		if strings.TrimSpace(line) == command {
+			count++
+		}
+	}
+	return count
 }
 
 // TestU02A_SerialSameAndConflictingIdentityControls keeps the serial controls
@@ -273,10 +301,15 @@ func TestU02A_SerialSameAndConflictingIdentityControls(t *testing.T) {
 	t.Logf("U02A serial controls green: same-identity resume exit 0; conflicting writer rejected without mutation")
 }
 
-// TestU02BHeldFirstExportDuplicateExecutionRedBaseline captures finding B on
-// the red baseline: two normal invocations with identical armed args, where
-// the first export is held after creating its worker marker and before the
-// managed edit. Both previously entered Phase 4 and produced duplicate edits.
+// TestU02BHeldFirstExportDuplicateExecutionRedBaseline captures finding B
+// (S1-02/MT21 single execution): two normal invocations with identical armed
+// args, where the first export is held after creating its worker marker and
+// before the managed edit. The red-baseline duplicate-execution observation is
+// preserved in CP166 evidence; since U06 wired invocation ownership the
+// equivalent corrected boundary is demonstrated here: one worker PID and one
+// managed edit, with the identical second invocation explicitly BLOCKED on the
+// busy coordination lock before any worker effect. The first invocation's
+// bounded hold releases after the observed refusal.
 func TestU02BHeldFirstExportDuplicateExecutionRedBaseline(t *testing.T) {
 	bin := mt11BuildCLI(t)
 	root, _ := mt14FixtureRepo(t)
@@ -358,13 +391,31 @@ esac
 	waitFor("first worker marker", func() bool { return len(u02CountPrefixed(t, dir, "worker-")) >= 1 })
 	t.Logf("U02B first invocation pid=%d reached held export; starting identical second invocation", firstCmd.Process.Pid)
 
+	// Corrected boundary (finding B): the identical second invocation is
+	// explicitly BLOCKED on the busy coordination lock before any worker
+	// effect. It never reaches Phase 4 and creates no worker marker.
 	secondCmd, _, secondDone := start()
-	waitFor("second worker marker or bounded hold release", func() bool {
-		return len(u02CountPrefixed(t, dir, "worker-")) >= 2
-	})
+	var second runResult
+	select {
+	case second = <-secondDone:
+	case <-time.After(u02BarrierWait):
+		_ = secondCmd.Process.Kill()
+		t.Fatalf("second invocation did not exit within %s; the loser must block and exit explicitly", u02BarrierWait)
+	}
+	if second.exit == 0 {
+		t.Fatalf("second identical invocation must be blocked, exit=0 out=%s", second.out)
+	}
+	if !strings.Contains(second.out, "BLOCKED") || !strings.Contains(second.out, "coordination lock") {
+		t.Fatalf("second invocation must report the busy-lock BLOCKED outcome, got: %s", second.out)
+	}
+	if strings.Contains(second.out, "Phase 4: Execute microtask") {
+		t.Fatalf("loser must block before Phase 4, got: %s", second.out)
+	}
+	if markers := u02CountPrefixed(t, dir, "worker-"); len(markers) != 1 {
+		t.Fatalf("loser must not create a worker marker, got %v", markers)
+	}
 
 	first := <-firstDone
-	second := <-secondDone
 	t.Logf("U02B exits: first(pid=%d)=%d second(pid=%d)=%d",
 		firstCmd.Process.Pid, first.exit, secondCmd.Process.Pid, second.exit)
 
@@ -377,21 +428,23 @@ esac
 	forbidden := u02CountPrefixed(t, dir, "forbidden")
 	hasForbidden := len(forbidden) > 0
 
-	t.Logf("U02B worker markers=%v managed edits=%d phase4 first=%t second=%t zero_forbidden_calls=%t",
+	t.Logf("U02B corrected observation: worker markers=%v managed edits=%d phase4 first=%t second=%t zero_forbidden_calls=%t",
 		markerNames, edits,
 		strings.Contains(first.out, "Phase 4: Execute microtask"),
 		strings.Contains(second.out, "Phase 4: Execute microtask"),
 		!hasForbidden)
 
-	if len(markerNames) != 2 {
-		t.Fatalf("RED BASELINE inconclusive: expected two worker markers (finding B), got %v", markerNames)
+	if len(markerNames) != 1 {
+		t.Fatalf("corrected boundary violated: expected one worker marker, got %v", markerNames)
 	}
-	if !strings.Contains(first.out, "Phase 4: Execute microtask") ||
-		!strings.Contains(second.out, "Phase 4: Execute microtask") {
-		t.Fatalf("RED BASELINE: both invocations must reach Phase 4; first=%d second=%d", first.exit, second.exit)
+	if !strings.Contains(first.out, "Phase 4: Execute microtask") {
+		t.Fatalf("first invocation must reach Phase 4; exit=%d out=%s", first.exit, first.out)
 	}
-	if edits < 2 {
-		t.Fatalf("RED BASELINE: expected duplicate managed edits (finding B), got %d", edits)
+	if edits != 1 {
+		t.Fatalf("corrected boundary violated: expected one managed edit, got %d", edits)
 	}
-	t.Logf("U02B RED BASELINE recorded: two worker markers and %d managed edits from identical invocations", edits)
+	if hasForbidden {
+		t.Fatalf("forbidden invocations recorded: %v", forbidden)
+	}
+	t.Logf("U02B corrected observation recorded: one worker marker and one managed edit; loser blocked before worker")
 }

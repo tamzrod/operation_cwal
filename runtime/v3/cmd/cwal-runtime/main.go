@@ -76,6 +76,13 @@ type Runtime struct {
 	// uses the production v3.InitializeProduction path with the real Git runner.
 	initialize func(cfg *RuntimeConfig) (*v3.InitializationResult, error)
 
+	// ownership holds the invocation lock acquired during consolidated
+	// initialization (U06). Normal Run acquires anew, validates state and
+	// provenance, holds through all worker effects, publication and final
+	// recording, and releases on every exit. Nil when a fixture injects its
+	// own initialization seam or initialization did not retain ownership.
+	ownership *v3.InvocationOwnership
+
 	// pendingVerification holds the captured verification evidence awaiting a
 	// verified publication identity (MT05/MT06). It is never dispatched
 	// without one.
@@ -335,6 +342,10 @@ func (r *Runtime) RegisterSession(sessionID string) error {
 
 // Run executes the main runtime loop.
 func (r *Runtime) Run() error {
+	// U06: release invocation ownership on every exit path of this
+	// invocation, including dry runs and failed phases.
+	defer r.releaseOwnership()
+
 	log.Printf("CWAL Runtime v%s starting", version)
 	log.Printf("Package: %s", r.config.PackageID)
 	log.Printf("Branch: %s", r.config.Branch)
@@ -479,10 +490,29 @@ func (r *Runtime) consolidatedInitialization() (*v3.InitializationResult, error)
 	initialize := r.initialize
 	if initialize == nil {
 		initialize = func(cfg *RuntimeConfig) (*v3.InitializationResult, error) {
-			return v3.InitializeProduction(bootstrapConfigFromRuntime(cfg))
+			bcfg := bootstrapConfigFromRuntime(cfg)
+			// U06: normal Run acquires invocation ownership anew and holds it
+			// through all worker effects, publication and final recording;
+			// Run releases on every exit.
+			bcfg.RetainOwnership = true
+			result, err := v3.InitializeProduction(bcfg)
+			if err == nil && result != nil {
+				r.ownership = result.Ownership
+			}
+			return result, err
 		}
 	}
 	return initialize(r.config)
+}
+
+// releaseOwnership releases the invocation lock held by this runtime
+// invocation (U06). It is idempotent: releasing without ownership or twice
+// is a no-op.
+func (r *Runtime) releaseOwnership() {
+	if r.ownership != nil {
+		_ = r.ownership.Release()
+		r.ownership = nil
+	}
 }
 
 // loadCurrentTask hydrates the controller from authoritative state and loads

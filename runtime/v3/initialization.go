@@ -48,6 +48,13 @@ type InitializationResult struct {
 	// immutable baseline recorded for attempt provenance.
 	HeadSHA string
 
+	// Ownership is the invocation lock acquired for this initialization (U06).
+	// It is non-nil only when the caller retained ownership through
+	// BootstrapConfig.RetainOwnership; Initialize releases it on every exit by
+	// default. Downstream owned operations reuse this handle instead of
+	// acquiring recursively.
+	Ownership *InvocationOwnership
+
 	// StateContent is the authoritative state read from the repository root
 	// after reconciliation, so a fast-forward can never leave the packet or
 	// controller bound to pre-reconciliation state.
@@ -119,6 +126,22 @@ func Initialize(config *BootstrapConfig, runner bootstrapCommandRunner) (*Initia
 	}
 	result.RepoRoot = root
 	run := rootedRunner{inner: runner, dir: root}
+
+	// U06: acquire invocation ownership once under the resolved root, before
+	// identity validation, recovery, fetch, fast-forward or registration. A
+	// busy lock is an explicit BLOCKED outcome with no mutation. The default
+	// contract releases on every exit; callers that hold ownership beyond
+	// initialization set RetainOwnership and release on their own exits.
+	ownership, err := AcquireInvocationOwnership(root)
+	if err != nil {
+		return nil, err
+	}
+	retained := false
+	defer func() {
+		if !retained {
+			_ = ownership.Release()
+		}
+	}()
 
 	// 2. Resolve repository identity and validate the configured expectations
 	// before any registration (MT02). A wrong target or ref blocks here with no
@@ -316,6 +339,10 @@ func Initialize(config *BootstrapConfig, runner bootstrapCommandRunner) (*Initia
 			return nil, fmt.Errorf("completed CURRENT planning: %w", err)
 		}
 		return nil, &completedCurrentError{task: currentTask, action: action}
+	}
+	if config.RetainOwnership {
+		result.Ownership = ownership
+		retained = true
 	}
 	return result, nil
 }

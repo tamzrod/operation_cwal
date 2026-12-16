@@ -226,6 +226,167 @@ func PersistPublicationIdentity(repoRoot string, record *PublicationIdentityReco
 	return nil
 }
 
+// publicationPhaseRank orders the durability phases for forward-edge
+// enforcement (U09). An empty phase is a legacy full record carrying every
+// commit identity and validates as published, so it ranks with PUBLISHED.
+func publicationPhaseRank(phase string) (int, bool) {
+	switch strings.TrimSpace(phase) {
+	case "":
+		return 2, true
+	case PublicationPhasePending:
+		return 0, true
+	case PublicationPhaseCommitted:
+		return 1, true
+	case PublicationPhasePublished:
+		return 2, true
+	default:
+		return 0, false
+	}
+}
+
+// PublicationIdentityExpectation binds one permitted publication transition to
+// the exact durable record it may advance (U09). ExpectedPhase is the phase
+// the durable record must carry before the transition; an empty expectation
+// matches a legacy full record. The immutable identity fields — package,
+// checkpoint, task, parent and manifest fingerprint — must match the durable
+// record exactly: a stale regression, a changed tuple or a missing record
+// blocks with no mutation.
+type PublicationIdentityExpectation struct {
+	ExpectedPhase       string
+	PackageID           string
+	CheckpointNumber    int
+	TaskID              string
+	ParentSHA           string
+	ManifestFingerprint string
+}
+
+// TransitionPublicationIdentity performs one owned read/compare/replace of a
+// publication identity record (U09). Under a live invocation owner it reads
+// the latest durable record from disk — never from a caller's in-memory copy —
+// validates the expected prior phase and immutable identity, applies exactly
+// one permitted change along a legal forward durability edge, validates the
+// resulting record and durably replaces it through a unique same-directory
+// temporary sibling with flush, atomic rename and directory fsync. Missing,
+// malformed, stale or changed records preserve the earlier proof without
+// mutation; persistence failures stop explicitly. The legacy read path
+// (LoadPublicationIdentity) is preserved unchanged and no new claim path is
+// introduced: consumption remains ConsumePublicationIdentity's exclusive job.
+func TransitionPublicationIdentity(
+	owner *InvocationOwnership,
+	repoRoot, key string,
+	expected PublicationIdentityExpectation,
+	change func(*PublicationIdentityRecord) error,
+) (*PublicationIdentityRecord, error) {
+	if !owner.Held() {
+		return nil, fmt.Errorf("publication transition requires a live invocation owner: ownership is nil or already released — no write without verified ownership")
+	}
+	if strings.TrimSpace(key) == "" {
+		return nil, fmt.Errorf("publication transition key cannot be blank")
+	}
+	if change == nil {
+		return nil, fmt.Errorf("publication transition requires one permitted change")
+	}
+
+	// Fresh read from disk: never update from an old in-memory copy. A missing
+	// record is an explicit blocker; malformed or invalid durable data fails
+	// closed with no mutation.
+	durable, err := LoadPublicationIdentity(repoRoot, key)
+	if err != nil {
+		return nil, err
+	}
+	if durable == nil {
+		return nil, fmt.Errorf("no publication identity recorded for %s: transition requires an existing durable record", key)
+	}
+	if err := validatePublicationIdentityRecord(durable); err != nil {
+		return nil, fmt.Errorf("durable publication identity record is invalid: %w", err)
+	}
+	if strings.TrimSpace(durable.TransitionKey) != strings.TrimSpace(key) {
+		return nil, fmt.Errorf("publication record %s carries transition key %q: record identity mismatch preserved without mutation",
+			key, durable.TransitionKey)
+	}
+
+	// Compare the expected prior phase and immutable identity against the
+	// durable record. Any mismatch is a stale or divergent record: preserve it
+	// without mutation.
+	durablePhase := strings.TrimSpace(durable.Phase)
+	expectedPhase := strings.TrimSpace(expected.ExpectedPhase)
+	if durablePhase != expectedPhase {
+		return nil, fmt.Errorf("publication %s phase mismatch: durable record carries %q but transition expects %q — stale or divergent record preserved without mutation",
+			key, durablePhase, expectedPhase)
+	}
+	if durable.PackageID != expected.PackageID ||
+		durable.CheckpointNumber != expected.CheckpointNumber ||
+		durable.TaskID != expected.TaskID ||
+		durable.ParentSHA != expected.ParentSHA ||
+		durable.ManifestFingerprint != expected.ManifestFingerprint {
+		return nil, fmt.Errorf("publication %s immutable identity mismatch: durable record (package %q, checkpoint %d, task %q, parent %q, manifest %q) does not match the expected tuple — changed record preserved without mutation",
+			key, durable.PackageID, durable.CheckpointNumber, durable.TaskID, durable.ParentSHA, durable.ManifestFingerprint)
+	}
+
+	durableRank, ok := publicationPhaseRank(durablePhase)
+	if !ok {
+		return nil, fmt.Errorf("publication %s carries unknown phase %q: explicit reconciliation required", key, durable.Phase)
+	}
+
+	// Apply exactly one permitted change to the fresh durable copy.
+	next := *durable
+	if err := change(&next); err != nil {
+		return nil, fmt.Errorf("permitted transition change rejected for %s: %w", key, err)
+	}
+
+	// The change must advance along a legal forward durability edge and must
+	// not alter the immutable identity or the fixed publication time.
+	newRank, ok := publicationPhaseRank(next.Phase)
+	if !ok {
+		return nil, fmt.Errorf("transition would leave %s with unknown phase %q: rejected without mutation", key, next.Phase)
+	}
+	if newRank <= durableRank {
+		return nil, fmt.Errorf("publication %s transition %q -> %q is not a legal forward edge: stale regression preserved without mutation",
+			key, durablePhase, strings.TrimSpace(next.Phase))
+	}
+	if next.PackageID != durable.PackageID ||
+		next.CheckpointNumber != durable.CheckpointNumber ||
+		next.TaskID != durable.TaskID ||
+		next.ParentSHA != durable.ParentSHA ||
+		next.ManifestFingerprint != durable.ManifestFingerprint ||
+		!next.PublishedAt.Equal(durable.PublishedAt) {
+		return nil, fmt.Errorf("transition would alter immutable identity or fixed publication time of %s: rejected without mutation", key)
+	}
+	if err := validatePublicationIdentityRecord(&next); err != nil {
+		return nil, fmt.Errorf("resulting publication identity record is invalid: %w", err)
+	}
+
+	content, err := json.MarshalIndent(&next, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode publication identity record: %w", err)
+	}
+	content = append(content, '\n')
+
+	path, err := publicationIdentityPath(repoRoot, key)
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Dir(path)
+	handle, err := OpenCommonDirHandle(dir)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open publication identity store directory %s: %w", dir, err)
+	}
+	defer handle.Close()
+
+	// Durable replace through the U05 primitive: unique same-directory
+	// temporary sibling, flushed before commit, atomic rename plus directory
+	// fsync. A failed commit preserves the last valid record.
+	replacement, err := PrepareReplacement(handle, filepath.Base(path), content)
+	if err != nil {
+		return nil, fmt.Errorf("failed to prepare publication identity replacement for %s: %w", path, err)
+	}
+	if err := replacement.Commit(); err != nil {
+		replacement.Abort()
+		return nil, fmt.Errorf("failed to durably replace publication identity record %s: %w", path, err)
+	}
+	return &next, nil
+}
+
 // LoadPublicationIdentity reloads the persisted publication identity record
 // for the transition key unchanged. A missing record is (nil, nil): no
 // publication has been recorded yet. Malformed records are explicit errors,

@@ -149,8 +149,8 @@ func mt14FixtureRepo(t *testing.T) (string, string) {
 
 	mt11WriteFile(t, root, ".gitignore", ".cwal/\n")
 	mt11WriteFile(t, root, "workflow/v3/state.md", mt14State())
-	mt11WriteFile(t, root, "workflow/v3/tasks/"+mt14TaskID+".md", "# MT14 previous task record\nStatus: IN_PROGRESS\n")
-	mt11WriteFile(t, root, "workflow/v3/tasks/"+mt14SuccessorID+".md", "# MT14 successor task record\nStatus: PROMOTED\nPriority: 1\n")
+	mt11WriteFile(t, root, "workflow/v3/tasks/"+mt14TaskID+".md", "# MT14 previous task record\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
+	mt11WriteFile(t, root, "workflow/v3/tasks/"+mt14SuccessorID+".md", "# MT14 successor task record\nStatus: PROMOTED\nPackage: V3-P001\nPriority: 1\n")
 	mt11WriteFile(t, root, "planning/V3-RUNTIME-FIRST-ROADMAP.md", "# runtime-first roadmap\n")
 	mt11WriteFile(t, root, "runtime/v3/impl.go", "package v3\n")
 	mt11RunGit(t, root, "add", "-A")
@@ -177,7 +177,7 @@ func mt14ArmedArgs(attemptID string) []string {
 func mt14WriteSuccessorChanges(t *testing.T, root string) {
 	t.Helper()
 	mt11WriteFile(t, root, "workflow/v3/state.md", mt14SuccessorState())
-	mt11WriteFile(t, root, "workflow/v3/tasks/"+mt14TaskID+".md", "# MT14 previous task record\nStatus: COMPLETE\n")
+	mt11WriteFile(t, root, "workflow/v3/tasks/"+mt14TaskID+".md", "# MT14 previous task record\nStatus: COMPLETE\nPackage: V3-P001\n")
 	mt11WriteFile(t, root, fmt.Sprintf("workflow/v3/checkpoints/CP%d.md", mt14SuccessorCP), fmt.Sprintf("# CP%d successor\n", mt14SuccessorCP))
 	mt11WriteFile(t, root, "runtime/v3/impl.go", "package v3\n\n// MT14 change\n")
 }
@@ -428,7 +428,7 @@ func mt14RunPublishHelper(t *testing.T, root string) {
 	// Successor records with stable CURRENT: the state keeps checkpoint 152 and
 	// CURRENT MT14-PREV-TASK so the restart hydrates CP152/MT14-PREV-TASK.
 	mt11WriteFile(t, root, "workflow/v3/state.md", mt14StableCurrentState())
-	mt11WriteFile(t, root, "workflow/v3/tasks/"+mt14TaskID+".md", "# MT14 previous task record\nStatus: COMPLETE\n")
+	mt11WriteFile(t, root, "workflow/v3/tasks/"+mt14TaskID+".md", "# MT14 previous task record\nStatus: COMPLETE\nPackage: V3-P001\n")
 	mt11WriteFile(t, root, fmt.Sprintf("workflow/v3/checkpoints/CP%d.md", mt14SuccessorCP), fmt.Sprintf("# CP%d successor\n", mt14SuccessorCP))
 	mt11WriteFile(t, root, "runtime/v3/impl.go", "package v3\n\n// MT14 crash successor\n")
 	mt11RunGit(t, root, "add", "-A")

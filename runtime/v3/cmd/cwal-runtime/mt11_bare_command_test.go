@@ -74,7 +74,7 @@ func mt11FixtureRepo(t *testing.T, authority string, withTaskRecord bool) (strin
 	t.Helper()
 	base := t.TempDir()
 	root := filepath.Join(base, "repo")
-	remote := filepath.Join(base, "remote.git")
+	remote := filepath.Join(base, "tamzrod", "operation_cwal.git")
 
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatalf("mkdir repo: %v", err)
@@ -90,7 +90,7 @@ func mt11FixtureRepo(t *testing.T, authority string, withTaskRecord bool) (strin
 	mt11WriteFile(t, root, ".gitignore", ".cwal/\n")
 	mt11WriteFile(t, root, "workflow/v3/state.md", mt11State(authority))
 	if withTaskRecord {
-		mt11WriteFile(t, root, "workflow/v3/tasks/MT11-TASK.md", "# MT11 task record\n")
+		mt11WriteFile(t, root, "workflow/v3/tasks/MT11-TASK.md", "# MT11 task record\nPackage: V3-P001\n")
 	}
 	mt11WriteFile(t, root, "planning/V3-RUNTIME-FIRST-ROADMAP.md", "# runtime-first roadmap\n")
 	mt11WriteFile(t, root, "runtime/v3/impl.go", "package v3\n")
@@ -182,7 +182,7 @@ func mt11BuildCLI(t *testing.T) string {
 func mt11RunCLI(t *testing.T, bin, dir string, args ...string) (string, string, int) {
 	t.Helper()
 	full := append([]string{"-bootstrap", "-package", "V3-P001", "-branch", "v3-preparation",
-		"-upstream", "origin/v3-preparation"}, args...)
+		"-upstream", "origin/v3-preparation", "-repository", "tamzrod/operation_cwal"}, args...)
 	cmd := exec.Command(bin, full...)
 	cmd.Dir = dir
 	var stdout, stderr strings.Builder

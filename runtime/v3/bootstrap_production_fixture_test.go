@@ -51,11 +51,12 @@ Checkpoint: 96
 ## CURRENT
 Task: %s
 Status: IN_PROGRESS
+Package: V3-P001
 `, packageID, authority, task)
 }
 
 func fixtureBootstrapConfig() *BootstrapConfig {
-	return &BootstrapConfig{
+	return &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",

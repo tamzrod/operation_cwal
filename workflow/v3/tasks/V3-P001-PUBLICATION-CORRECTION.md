@@ -1,4 +1,5 @@
 # Scoped publication and verified transition correction
+Package: V3-P001
 
 Objective: close actual R5 publication defects in existing checkpoint_transition.go, not create another publisher. First register unique development attempt in state; inspect only relevant function/test ranges. Add isolated local bare-remote regression for unrelated staged files, then correct scope and direct remote verification. Preserve unrelated staged/unstaged/untracked artifacts; fail closed on ambiguous ownership. Before mutation validate branch, trusted upstream, authority, paths and coherent state/task/checkpoint identity; no main/force. Verify exact remote ref via actual remote query, not local tracking ref. Bound commands and preserve real exit status.
 

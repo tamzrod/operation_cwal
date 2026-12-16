@@ -33,6 +33,7 @@ Attempt: 1
 
 Package: V3-P001
 Status: IN_PROGRESS
+Package: V3-P001
 `
 	os.WriteFile(filepath.Join(tasksDir, "V3-P001-R6-CHECKPOINT-CONSISTENCY.md"), []byte(taskContent), 0644)
 	
@@ -42,6 +43,7 @@ Package ID: V3-P001
 Checkpoint: 85
 CURRENT: V3-P001-R6-CHECKPOINT-CONSISTENCY
 Status: IN_PROGRESS
+Package: V3-P001
 `
 	os.WriteFile(filepath.Join(workflowDir, "handoff.md"), []byte(handoffContent), 0644)
 	
@@ -78,6 +80,7 @@ Attempt: 1
 	os.MkdirAll(tasksDir, 0755)
 	taskContent := `# V3-P001-R6-CHECKPOINT-CONSISTENCY
 Status: IN_PROGRESS
+Package: V3-P001
 `
 	os.WriteFile(filepath.Join(tasksDir, "V3-P001-R6-CHECKPOINT-CONSISTENCY.md"), []byte(taskContent), 0644)
 	
@@ -161,6 +164,7 @@ Attempt: 1
 	os.MkdirAll(tasksDir, 0755)
 	taskContent := `# V3-P001-R6-CHECKPOINT-CONSISTENCY
 Status: IN_PROGRESS
+Package: V3-P001
 `
 	os.WriteFile(filepath.Join(tasksDir, "V3-P001-R6-CHECKPOINT-CONSISTENCY.md"), []byte(taskContent), 0644)
 	
@@ -210,6 +214,7 @@ Checkpoint: not-a-number
 ## CURRENT
 Task: V3-P001-R6-TEST
 Status: IN_PROGRESS
+Package: V3-P001
 `
 	
 	os.WriteFile(filepath.Join(workflowDir, "state.md"), []byte(stateContent), 0644)

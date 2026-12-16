@@ -70,10 +70,13 @@ func mt10FixtureRepo(t *testing.T) (string, string) {
 	t.Helper()
 	base := t.TempDir()
 	root := filepath.Join(base, "repo")
-	remote := filepath.Join(base, "remote.git")
+	remote := filepath.Join(base, "tamzrod", "operation_cwal.git")
 
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatalf("mkdir repo: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(remote), 0o755); err != nil {
+		t.Fatalf("mkdir remote parent: %v", err)
 	}
 	mt10RunGit(t, base, "init", "--bare", remote)
 	mt10RunGit(t, base, "--git-dir", remote, "symbolic-ref", "HEAD", "refs/heads/v3-preparation")
@@ -85,7 +88,7 @@ func mt10FixtureRepo(t *testing.T) (string, string) {
 
 	mt10WriteFile(t, root, ".gitignore", ".cwal/\n")
 	mt10WriteFile(t, root, "workflow/v3/state.md", mt10State("ARMED_AUTONOMOUS"))
-	mt10WriteFile(t, root, "workflow/v3/tasks/MT10-TASK.md", "# MT10 task record\n")
+	mt10WriteFile(t, root, "workflow/v3/tasks/MT10-TASK.md", "# MT10 task record\nPackage: V3-P001\n")
 	mt10WriteFile(t, root, "planning/V3-RUNTIME-FIRST-ROADMAP.md", "# runtime-first roadmap\n")
 	mt10WriteFile(t, root, "runtime/v3/impl.go", "package v3\n")
 	mt10RunGit(t, root, "add", "-A")
@@ -164,14 +167,15 @@ func mt10CountCommand(log, command string) int {
 
 func mt10Config(writer string) *BootstrapConfig {
 	return &BootstrapConfig{
-		PackageID:       "V3-P001",
-		Branch:          "v3-preparation",
-		TrustedUpstream: "origin/v3-preparation",
-		TargetTokens:    20000,
-		WarningTokens:   16000,
-		AttemptID:       "MT10-ATTEMPT-1",
-		WriterID:        writer,
-		SessionID:       "mt10-session",
+		PackageID:         "V3-P001",
+		Branch:            "v3-preparation",
+		TrustedUpstream:   "origin/v3-preparation",
+		TrustedRepository: "tamzrod/operation_cwal",
+		TargetTokens:      20000,
+		WarningTokens:     16000,
+		AttemptID:         "MT10-ATTEMPT-1",
+		WriterID:          writer,
+		SessionID:         "mt10-session",
 	}
 }
 

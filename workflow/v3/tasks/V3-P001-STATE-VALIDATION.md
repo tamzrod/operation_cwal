@@ -1,4 +1,5 @@
 # Canonical V3 state validation and attempt registration
+Package: V3-P001
 
 Objective: fix the actual state-only preflight contract before further migration integration. Existing checkpoint_consistency.go requires nonempty task Status, but the authoritative V3 task records intentionally contain only objective/evidence/acceptance. Its parser also accepts missing/negative/duplicate attempts and does not validate CURRENT status or canonical task pointer. Start with that file and its focused tests; use repository-root-relative paths. Do not enumerate handoff references again or remove negative controls.
 

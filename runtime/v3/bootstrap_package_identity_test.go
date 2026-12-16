@@ -22,30 +22,30 @@ Task: V3-P001-R6-EXAMPLE
 	}{
 		{
 			name:   "matching package ID",
-			config: &BootstrapConfig{PackageID: "V3-P001"},
+			config: &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", PackageID: "V3-P001"},
 			state:  strings.Replace(stateTemplate, "%s", "V3-P001", 1),
 		},
 		{
 			name:        "mismatched package ID",
-			config:      &BootstrapConfig{PackageID: "V3-P002"},
+			config:      &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", PackageID: "V3-P002"},
 			state:       strings.Replace(stateTemplate, "%s", "V3-P001", 1),
 			wantErrPart: "unexpected state package ID",
 		},
 		{
 			name:        "missing package ID",
-			config:      &BootstrapConfig{PackageID: "V3-P001"},
+			config:      &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", PackageID: "V3-P001"},
 			state:       "# CWAL V2 State\nExecution: ARMED_AUTONOMOUS\n",
 			wantErrPart: "no Package ID found in state",
 		},
 		{
 			name:        "empty package ID value",
-			config:      &BootstrapConfig{PackageID: "V3-P001"},
+			config:      &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", PackageID: "V3-P001"},
 			state:       "Package ID:\n",
 			wantErrPart: "no Package ID found in state",
 		},
 		{
 			name:        "whitespace package ID value",
-			config:      &BootstrapConfig{PackageID: "V3-P001"},
+			config:      &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", PackageID: "V3-P001"},
 			state:       "Package ID:   \n",
 			wantErrPart: "no Package ID found in state",
 		},

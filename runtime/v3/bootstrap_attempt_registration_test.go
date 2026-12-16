@@ -37,7 +37,7 @@ Objective: test bootstrap attempt registration
 	// Full integration testing would require mocking the git runner and filesystem.
 	// For now, we verify the config fields are accepted and the code path compiles.
 	
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -73,7 +73,7 @@ Objective: test bootstrap attempt registration
 
 // TestBootstrapConfig_AttemptFields tests that attempt-related config fields are properly defined.
 func TestBootstrapConfig_AttemptFields(t *testing.T) {
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -101,7 +101,7 @@ func TestBootstrapConfig_AttemptFields(t *testing.T) {
 // TestBootstrapConfig_OptionalAttemptFields tests that attempt fields are optional
 // for non-armed authority levels (backward compatibility).
 func TestBootstrapConfig_OptionalAttemptFields(t *testing.T) {
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -175,7 +175,7 @@ func TestBootstrap_MandatoryAttemptRegistration(t *testing.T) {
 	
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			config := &BootstrapConfig{
+			config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 				PackageID:       "V3-P001",
 				Branch:          "v3-preparation",
 				TrustedUpstream: "origin/v3-preparation",
@@ -204,7 +204,7 @@ func TestBootstrap_BaselineSHALookupFailure(t *testing.T) {
 	// This test validates the contract: baseline SHA must be resolved successfully
 	// or bootstrap must block. The actual implementation is tested via fixtures.
 	
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",

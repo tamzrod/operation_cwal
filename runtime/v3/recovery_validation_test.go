@@ -88,6 +88,7 @@ Status: TASK_IN_PROGRESS
 ## CURRENT
 Task: TEST-TASK
 Status: IN_PROGRESS
+Package: V3-P001
 `
 	statePath := filepath.Join(stateDir, "state.md")
 	os.WriteFile(statePath, []byte(stateContent), 0644)

@@ -250,10 +250,10 @@ func TestMT06CLIDispatchOnlyOnVerifiedPublication(t *testing.T) {
 	if err := os.MkdirAll(taskDir, 0o755); err != nil {
 		t.Fatalf("mkdir task dir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(taskDir, "MT06-CLI-TASK.md"), []byte("# Current\nStatus: IN_PROGRESS\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(taskDir, "MT06-CLI-TASK.md"), []byte("# Current\nStatus: IN_PROGRESS\nPackage: test-package\n"), 0o644); err != nil {
 		t.Fatalf("write current record: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(taskDir, "MT06-SUCCESSOR.md"), []byte("# Successor\nStatus: PROMOTED\nPriority: 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(taskDir, "MT06-SUCCESSOR.md"), []byte("# Successor\nStatus: PROMOTED\nPackage: test-package\nPriority: 1\n"), 0o644); err != nil {
 		t.Fatalf("write successor record: %v", err)
 	}
 

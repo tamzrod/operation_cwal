@@ -63,8 +63,11 @@ HEAD: deadbeef
 	if err := os.WriteFile(filepath.Join(stateDir, "state.md"), []byte(state), 0o644); err != nil {
 		t.Fatalf("write state: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(stateDir, "tasks", "V3-P001-PRODUCTION-PATH-INTEGRATION.md"), []byte("# task\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(stateDir, "tasks", "V3-P001-PRODUCTION-PATH-INTEGRATION.md"), []byte("# V3-P001-PRODUCTION-PATH-INTEGRATION\nPackage: V3-P001\nStatus: IN_PROGRESS\n## Dependencies\n- [x] V3-P001-TRANSITION-INTEGRATION\n"), 0o644); err != nil {
 		t.Fatalf("write task: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(stateDir, "tasks", "V3-P001-TRANSITION-INTEGRATION.md"), []byte("# dep\nPackage: V3-P001\nStatus: COMPLETE\n"), 0o644); err != nil {
+		t.Fatalf("write dep task: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(repoRoot, "planning", "V3-RUNTIME-FIRST-ROADMAP.md"), []byte("# roadmap\n"), 0o644); err != nil {
 		t.Fatalf("write roadmap: %v", err)
@@ -157,7 +160,7 @@ func TestMT01BootstrapHelperProcess(t *testing.T) {
 	if out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output(); err == nil {
 		res.RepoRootFound = strings.TrimSpace(string(out))
 	}
-	packet, err := Bootstrap(context.Background(), &BootstrapConfig{
+	packet, err := Bootstrap(context.Background(), &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",

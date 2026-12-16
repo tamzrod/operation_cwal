@@ -35,13 +35,13 @@ Task: TEST-TASK-1
 	}
 	// Concrete eligible task record.
 	taskRecordPath := filepath.Join(root, "workflow", "v3", "tasks", "CONCRETE-TASK.md")
-	if err := os.WriteFile(taskRecordPath, []byte("# Concrete Task\nStatus: IN_PROGRESS\n"), 0644); err != nil {
+	if err := os.WriteFile(taskRecordPath, []byte("# Concrete Task\nStatus: IN_PROGRESS\nPackage: V3-P001\n"), 0644); err != nil {
 		t.Fatalf("write task record: %v", err)
 	}
 
 	runner := newFixtureBootstrapRunner()
 	runner.set(root+"\n", "git", "rev-parse", "--show-toplevel")
-	runner.set("https://github.com/test/repo.git\n", "git", "config", "--get", "remote.origin.url")
+	runner.set("https://github.com/tamzrod/operation_cwal.git\n", "git", "config", "--get", "remote.origin.url")
 	runner.set("v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "HEAD")
 	runner.set("origin/v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	runner.set("", "git", "status", "--short")
@@ -51,7 +51,7 @@ Task: TEST-TASK-1
 	runner.set(stateContent, "cat", statePath)
 	runner.set("fixture-baseline-sha\n", "git", "rev-parse", "HEAD")
 
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -103,13 +103,13 @@ Task: CURRENT-TASK
 	}
 	// A task record exists for the current task, but it must not be selected as next.
 	taskRecordPath := filepath.Join(root, "workflow", "v3", "tasks", "CURRENT-TASK.md")
-	if err := os.WriteFile(taskRecordPath, []byte("# Current Task\nStatus: IN_PROGRESS\n"), 0644); err != nil {
+	if err := os.WriteFile(taskRecordPath, []byte("# Current Task\nStatus: IN_PROGRESS\nPackage: V3-P001\n"), 0644); err != nil {
 		t.Fatalf("write task record: %v", err)
 	}
 
 	runner := newFixtureBootstrapRunner()
 	runner.set(root+"\n", "git", "rev-parse", "--show-toplevel")
-	runner.set("https://github.com/test/repo.git\n", "git", "config", "--get", "remote.origin.url")
+	runner.set("https://github.com/tamzrod/operation_cwal.git\n", "git", "config", "--get", "remote.origin.url")
 	runner.set("v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "HEAD")
 	runner.set("origin/v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	runner.set("", "git", "status", "--short")
@@ -119,7 +119,7 @@ Task: CURRENT-TASK
 	runner.set(stateContent, "cat", statePath)
 	runner.set("fixture-baseline-sha\n", "git", "rev-parse", "HEAD")
 
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -166,19 +166,19 @@ Task: CURRENT-TASK
 	if err := os.WriteFile(statePath, []byte(stateContent), 0644); err != nil {
 		t.Fatalf("write state: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "CURRENT-TASK.md"), []byte("# Current Task\nStatus: IN_PROGRESS\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "CURRENT-TASK.md"), []byte("# Current Task\nStatus: IN_PROGRESS\nPackage: V3-P001\n"), 0644); err != nil {
 		t.Fatalf("write current task: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "DONE-TASK.md"), []byte("# Done\nStatus: COMPLETED\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "DONE-TASK.md"), []byte("# Done\nStatus: COMPLETED\nPackage: V3-P001\n"), 0644); err != nil {
 		t.Fatalf("write done task: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "NEXT-TASK.md"), []byte("# Next\nStatus: IN_PROGRESS\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "NEXT-TASK.md"), []byte("# Next\nStatus: IN_PROGRESS\nPackage: V3-P001\n"), 0644); err != nil {
 		t.Fatalf("write next task: %v", err)
 	}
 
 	runner := newFixtureBootstrapRunner()
 	runner.set(root+"\n", "git", "rev-parse", "--show-toplevel")
-	runner.set("https://github.com/test/repo.git\n", "git", "config", "--get", "remote.origin.url")
+	runner.set("https://github.com/tamzrod/operation_cwal.git\n", "git", "config", "--get", "remote.origin.url")
 	runner.set("v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "HEAD")
 	runner.set("origin/v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	runner.set("", "git", "status", "--short")
@@ -188,7 +188,7 @@ Task: CURRENT-TASK
 	runner.set(stateContent, "cat", statePath)
 	runner.set("fixture-baseline-sha\n", "git", "rev-parse", "HEAD")
 
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",

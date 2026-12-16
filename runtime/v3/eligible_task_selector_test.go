@@ -51,6 +51,7 @@ func TestEligibleTaskSelector_WithTaskRecord(t *testing.T) {
 Objective: Implement OpenCode API adapter.
 
 Status: IN_PROGRESS
+Package: V3-P001
 `
 	taskPath := filepath.Join(tasksDir, "R2.md")
 	if err := os.WriteFile(taskPath, []byte(taskContent), 0644); err != nil {
@@ -91,6 +92,7 @@ func TestEligibleTaskSelector_CompletedTaskExcluded(t *testing.T) {
 Objective: Implement OpenCode API adapter.
 
 Status: COMPLETE
+Package: V3-P001
 `
 	taskPath := filepath.Join(tasksDir, "R2.md")
 	if err := os.WriteFile(taskPath, []byte(taskContent), 0644); err != nil {
@@ -127,7 +129,7 @@ func TestEligibleTaskSelector_CurrentTaskExcluded(t *testing.T) {
 	}
 
 	for _, taskID := range []string{"R1", "R2"} {
-		taskContent := "# " + taskID + "\n\nStatus: IN_PROGRESS\n"
+		taskContent := "# " + taskID + "\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n"
 		taskPath := filepath.Join(tasksDir, taskID+".md")
 		if err := os.WriteFile(taskPath, []byte(taskContent), 0644); err != nil {
 			t.Fatalf("failed to write task record %s: %v", taskID, err)
@@ -163,7 +165,7 @@ func TestEligibleTaskSelector_InsufficientAuthority(t *testing.T) {
 		t.Fatalf("failed to create tasks directory: %v", err)
 	}
 
-	taskContent := "# R2\n\nStatus: IN_PROGRESS\n"
+	taskContent := "# R2\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n"
 	taskPath := filepath.Join(tasksDir, "R2.md")
 	if err := os.WriteFile(taskPath, []byte(taskContent), 0644); err != nil {
 		t.Fatalf("failed to write task record: %v", err)
@@ -206,6 +208,7 @@ Objective: Implement independent watchdog.
 - [ ] R2 OpenCode API adapter
 
 Status: IN_PROGRESS
+Package: V3-P001
 `
 	taskPath := filepath.Join(tasksDir, "R3.md")
 	if err := os.WriteFile(taskPath, []byte(taskContent), 0644); err != nil {
@@ -249,6 +252,7 @@ Objective: Implement independent watchdog.
 - [x] R2 OpenCode API adapter
 
 Status: IN_PROGRESS
+Package: V3-P001
 `
 	taskPath := filepath.Join(tasksDir, "R3.md")
 	if err := os.WriteFile(taskPath, []byte(taskContent), 0644); err != nil {
@@ -257,7 +261,7 @@ Status: IN_PROGRESS
 
 	// The checked box is a claim, not evidence: R2 must have a concrete
 	// completed record in the same package for the dependency to resolve.
-	depContent := "# R2 OpenCode API Adapter\n\nStatus: COMPLETED\n"
+	depContent := "# R2 OpenCode API Adapter\n\nStatus: COMPLETED\nPackage: V3-P001\n"
 	depPath := filepath.Join(tasksDir, "R2.md")
 	if err := os.WriteFile(depPath, []byte(depContent), 0644); err != nil {
 		t.Fatalf("failed to write dependency record: %v", err)
@@ -326,13 +330,14 @@ func TestExtractQueuedObjectivesWithEligibility(t *testing.T) {
 		t.Fatalf("failed to create tasks directory: %v", err)
 	}
 
-	taskContent := "# R2\n\nStatus: IN_PROGRESS\n"
+	taskContent := "# R2\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n"
 	taskPath := filepath.Join(tasksDir, "R2.md")
 	if err := os.WriteFile(taskPath, []byte(taskContent), 0644); err != nil {
 		t.Fatalf("failed to write task record: %v", err)
 	}
 
 	stateContent := `# CWAL V3 State
+Package ID: V3-P001
 ## Queued objectives
 - R1 Deterministic task state and authority
 - R2 OpenCode API adapter
@@ -377,9 +382,9 @@ func mt03State(currentTask string) *PackageState {
 func TestEligibleTaskSelector_PrioritySelectionReorderInvariant(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	writeMT03Record(t, tmpDir, "TASK-A", "# A\n\nStatus: IN_PROGRESS\nPriority: 5\n")
-	writeMT03Record(t, tmpDir, "TASK-B", "# B\n\nStatus: IN_PROGRESS\nPriority: 1\n")
-	writeMT03Record(t, tmpDir, "TASK-C", "# C\n\nStatus: IN_PROGRESS\n")
+	writeMT03Record(t, tmpDir, "TASK-A", "# A\n\nStatus: IN_PROGRESS\nPackage: V3-P001\nPriority: 5\n")
+	writeMT03Record(t, tmpDir, "TASK-B", "# B\n\nStatus: IN_PROGRESS\nPackage: V3-P001\nPriority: 1\n")
+	writeMT03Record(t, tmpDir, "TASK-C", "# C\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
 
 	for _, order := range [][]string{
 		{"TASK-A", "TASK-B", "TASK-C"},
@@ -404,8 +409,8 @@ func TestEligibleTaskSelector_PrioritySelectionReorderInvariant(t *testing.T) {
 func TestEligibleTaskSelector_StableTieHandling(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	writeMT03Record(t, tmpDir, "TASK-B", "# B\n\nStatus: IN_PROGRESS\nPriority: 3\n")
-	writeMT03Record(t, tmpDir, "TASK-A", "# A\n\nStatus: IN_PROGRESS\nPriority: 3\n")
+	writeMT03Record(t, tmpDir, "TASK-B", "# B\n\nStatus: IN_PROGRESS\nPackage: V3-P001\nPriority: 3\n")
+	writeMT03Record(t, tmpDir, "TASK-A", "# A\n\nStatus: IN_PROGRESS\nPackage: V3-P001\nPriority: 3\n")
 
 	for _, order := range [][]string{{"TASK-B", "TASK-A"}, {"TASK-A", "TASK-B"}} {
 		selector := NewEligibleTaskSelector(tmpDir)
@@ -446,8 +451,8 @@ func TestEligibleTaskSelector_UnpromotedExcluded(t *testing.T) {
 func TestEligibleTaskSelector_BlockedAndDeferredExcluded(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	writeMT03Record(t, tmpDir, "BLOCKED-TASK", "# Blocked\n\nStatus: BLOCKED\n")
-	writeMT03Record(t, tmpDir, "DEFERRED-TASK", "# Deferred\n\nStatus: DEFERRED\n")
+	writeMT03Record(t, tmpDir, "BLOCKED-TASK", "# Blocked\n\nStatus: BLOCKED\nPackage: V3-P001\n")
+	writeMT03Record(t, tmpDir, "DEFERRED-TASK", "# Deferred\n\nStatus: DEFERRED\nPackage: V3-P001\n")
 
 	selector := NewEligibleTaskSelector(tmpDir)
 	selector.SetQueuedObjectives([]string{"BLOCKED-TASK", "DEFERRED-TASK"})
@@ -466,8 +471,8 @@ func TestEligibleTaskSelector_BlockedAndDeferredExcluded(t *testing.T) {
 func TestEligibleTaskSelector_GatedExcluded(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	writeMT03Record(t, tmpDir, "GATED-TASK", "# Gated\n\nStatus: IN_PROGRESS\n\n## Gates\n- [ ] independent review\n")
-	writeMT03Record(t, tmpDir, "OPEN-GATE", "# Open\n\nStatus: IN_PROGRESS\n\n## Gates\n- [x] independent review\n")
+	writeMT03Record(t, tmpDir, "GATED-TASK", "# Gated\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n\n## Gates\n- [ ] independent review\n")
+	writeMT03Record(t, tmpDir, "OPEN-GATE", "# Open\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n\n## Gates\n- [x] independent review\n")
 
 	selector := NewEligibleTaskSelector(tmpDir)
 	selector.SetQueuedObjectives([]string{"GATED-TASK"})
@@ -514,7 +519,7 @@ func TestEligibleTaskSelector_UnauthorizedPackageExcluded(t *testing.T) {
 func TestEligibleTaskSelector_MissingDependencyRejectedDespiteCheckedBox(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	writeMT03Record(t, tmpDir, "GHOST-DEP", "# Ghost\n\nStatus: IN_PROGRESS\n\n## Dependencies\n- [x] GHOST-TASK done long ago\n")
+	writeMT03Record(t, tmpDir, "GHOST-DEP", "# Ghost\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n\n## Dependencies\n- [x] GHOST-TASK done long ago\n")
 
 	selector := NewEligibleTaskSelector(tmpDir)
 	selector.SetQueuedObjectives([]string{"GHOST-DEP"})
@@ -541,8 +546,8 @@ func TestEligibleTaskSelector_MissingDependencyRejectedDespiteCheckedBox(t *test
 func TestEligibleTaskSelector_StaleDependencyClaimRejected(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	writeMT03Record(t, tmpDir, "STALE-CLAIM", "# Stale\n\nStatus: IN_PROGRESS\n\n## Dependencies\n- [x] DEP-TASK finished\n")
-	writeMT03Record(t, tmpDir, "DEP-TASK", "# Dep\n\nStatus: IN_PROGRESS\n")
+	writeMT03Record(t, tmpDir, "STALE-CLAIM", "# Stale\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n\n## Dependencies\n- [x] DEP-TASK finished\n")
+	writeMT03Record(t, tmpDir, "DEP-TASK", "# Dep\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
 
 	selector := NewEligibleTaskSelector(tmpDir)
 	selector.SetQueuedObjectives([]string{"STALE-CLAIM"})
@@ -561,7 +566,7 @@ func TestEligibleTaskSelector_StaleDependencyClaimRejected(t *testing.T) {
 func TestEligibleTaskSelector_CrossPackageDependencyRejected(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	writeMT03Record(t, tmpDir, "XPKG-DEP", "# Xpkg\n\nStatus: IN_PROGRESS\n\n## Dependencies\n- [x] FOREIGN-DONE finished\n")
+	writeMT03Record(t, tmpDir, "XPKG-DEP", "# Xpkg\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n\n## Dependencies\n- [x] FOREIGN-DONE finished\n")
 	writeMT03Record(t, tmpDir, "FOREIGN-DONE", "# Foreign done\n\nStatus: COMPLETED\nPackage: V3-P002\n")
 
 	selector := NewEligibleTaskSelector(tmpDir)
@@ -581,10 +586,10 @@ func TestEligibleTaskSelector_CrossPackageDependencyRejected(t *testing.T) {
 func TestEligibleTaskSelector_CyclicDependenciesRejected(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	writeMT03Record(t, tmpDir, "CYCLE-A", "# A\n\nStatus: IN_PROGRESS\n\n## Dependencies\n- [x] CYCLE-B linked\n")
-	writeMT03Record(t, tmpDir, "CYCLE-B", "# B\n\nStatus: IN_PROGRESS\n\n## Dependencies\n- [x] CYCLE-A linked\n")
-	writeMT03Record(t, tmpDir, "SELF-DEP", "# Self\n\nStatus: IN_PROGRESS\n\n## Dependencies\n- [x] SELF-DEP itself\n")
-	writeMT03Record(t, tmpDir, "REACHES-CYCLE", "# Reach\n\nStatus: IN_PROGRESS\n\n## Dependencies\n- [x] CYCLE-A linked\n")
+	writeMT03Record(t, tmpDir, "CYCLE-A", "# A\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n\n## Dependencies\n- [x] CYCLE-B linked\n")
+	writeMT03Record(t, tmpDir, "CYCLE-B", "# B\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n\n## Dependencies\n- [x] CYCLE-A linked\n")
+	writeMT03Record(t, tmpDir, "SELF-DEP", "# Self\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n\n## Dependencies\n- [x] SELF-DEP itself\n")
+	writeMT03Record(t, tmpDir, "REACHES-CYCLE", "# Reach\n\nStatus: IN_PROGRESS\nPackage: V3-P001\n\n## Dependencies\n- [x] CYCLE-A linked\n")
 
 	selector := NewEligibleTaskSelector(tmpDir)
 	selector.SetQueuedObjectives([]string{"CYCLE-A", "CYCLE-B", "SELF-DEP", "REACHES-CYCLE"})
@@ -603,8 +608,8 @@ func TestEligibleTaskSelector_CyclicDependenciesRejected(t *testing.T) {
 func TestEligibleTaskSelector_MalformedPriorityExcluded(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	writeMT03Record(t, tmpDir, "BAD-PRIORITY", "# Bad\n\nStatus: IN_PROGRESS\nPriority: abc\n")
-	writeMT03Record(t, tmpDir, "NEG-PRIORITY", "# Neg\n\nStatus: IN_PROGRESS\nPriority: -1\n")
+	writeMT03Record(t, tmpDir, "BAD-PRIORITY", "# Bad\n\nStatus: IN_PROGRESS\nPackage: V3-P001\nPriority: abc\n")
+	writeMT03Record(t, tmpDir, "NEG-PRIORITY", "# Neg\n\nStatus: IN_PROGRESS\nPackage: V3-P001\nPriority: -1\n")
 
 	selector := NewEligibleTaskSelector(tmpDir)
 	selector.SetQueuedObjectives([]string{"BAD-PRIORITY", "NEG-PRIORITY"})
@@ -623,7 +628,7 @@ func TestEligibleTaskSelector_MalformedPriorityExcluded(t *testing.T) {
 func TestEligibleTaskSelector_ConflictingStatusExcluded(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	writeMT03Record(t, tmpDir, "CONFLICT", "# Conflict\n\nStatus: IN_PROGRESS\nStatus: COMPLETE\n")
+	writeMT03Record(t, tmpDir, "CONFLICT", "# Conflict\n\nStatus: IN_PROGRESS\nPackage: V3-P001\nStatus: COMPLETE\nPackage: V3-P001\n")
 
 	selector := NewEligibleTaskSelector(tmpDir)
 	selector.SetQueuedObjectives([]string{"CONFLICT"})

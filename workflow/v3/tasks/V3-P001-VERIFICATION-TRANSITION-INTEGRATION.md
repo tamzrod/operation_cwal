@@ -1,4 +1,5 @@
 # Verification and transition integration
+Package: V3-P001
 
 Objective: wire existing verification/transition helpers into actual controller/bootstrap execution with deterministic next-task selection.
 

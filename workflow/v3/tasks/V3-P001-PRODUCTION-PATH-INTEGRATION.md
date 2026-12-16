@@ -1,4 +1,5 @@
 # Production-path integration correction
+Package: V3-P001
 
 Objective: make existing V3 runtime mechanisms work through the actual bare-command lifecycle, not merely callable helpers.
 
@@ -103,8 +104,9 @@ Execution requirements (apply to every row): dependency order only; size each ag
 | MT20 — Durable recovery and predecessor reconciliation (S3-04, S3-05). Persist durable identity across commit/push/SHA/consumption boundaries and reconcile outstanding predecessors before successor authorization. | Interrupted real publisher at each durability boundary leaves recoverable evidence; restart reconciles without duplicate publication or mutation. Unconsumed predecessor is detected at startup and reconciled before new successor READY/dispatch. | After-push/after-ls-remote interruption cannot produce fresh READY without reconciliation record. Repeated restart after consumption is idempotent. Conflicting remote/lost acknowledgement cannot advance under uncertainty. |
 | MT21 — Process-boundary end-to-end acceptance (S5). Exercise actual runtime orchestration with controlled external boundaries and existing MT11–MT13 instrumentation. | Real runtime path (Run/executeMicrotask/orchestration, not manual controller assembly) completes guarded fixture lifecycle: verified command evidence, coherent publication, exact remote SHA, clean tree, single execution across restarts, zero forbidden invocations. Archive evidence for independent review. | Injected quiescence/evidence/queue/authority/successor/manual identity shortcuts are absent from acceptance path. Forbidden fake invocation is detected. Failed verification/rejected push/SHA mismatch/restart cannot dispatch unverified or completed work. Hold adoption after MT21 pending independent review. |
 
-## Status (CP155 registration)
+## Status (CP156)
 
 - MT01–MT13: complete with evidence in CP145–CP152.
 - MT14: completed at CP153; independent adoption review FAILED at CP154 (adoption withheld).
-- MT15–MT21: registered (this checkpoint). MT15 promoted as next actionable microtask; MT16–MT21 pending in dependency order. No corrective implementation started in CP155.
+- MT15: completed at CP156 (interrupted MT15-ATTEMPT-1 reconciled under explicit owner authorization). S1-01/S2-01 reproduced at parent c6e49d3 in a disposable worktree, then corrected: trusted target required before fetch/registration; authoritative package ownership enforced for CURRENT/candidates/dependencies with specific diagnostics. Focused/full/vet/race EXIT 0; MT01/MT02/MT03 positive controls preserved. Evidence in CP156.
+- MT16–MT21: pending in dependency order; MT16 promoted (MT16-ATTEMPT-1 registered, no outcome yet). After MT21 hold adoption and request independent review of the new immutable candidate.

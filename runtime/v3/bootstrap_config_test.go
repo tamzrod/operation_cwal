@@ -14,7 +14,7 @@ func TestValidateBootstrapConfig(t *testing.T) {
 	}{
 		{
 			name: "valid configuration",
-			config: &BootstrapConfig{
+			config: &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 				PackageID:     "V3-P001",
 				TargetTokens:  20000,
 				WarningTokens: 16000,
@@ -22,7 +22,7 @@ func TestValidateBootstrapConfig(t *testing.T) {
 		},
 		{
 			name: "local only without branch or upstream",
-			config: &BootstrapConfig{
+			config: &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 				PackageID:     "V3-P001",
 				TargetTokens:  20000,
 				WarningTokens: 16000,
@@ -35,7 +35,7 @@ func TestValidateBootstrapConfig(t *testing.T) {
 		},
 		{
 			name: "empty package ID",
-			config: &BootstrapConfig{
+			config: &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 				TargetTokens:  20000,
 				WarningTokens: 16000,
 			},
@@ -43,7 +43,7 @@ func TestValidateBootstrapConfig(t *testing.T) {
 		},
 		{
 			name: "whitespace package ID",
-			config: &BootstrapConfig{
+			config: &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 				PackageID:     "   ",
 				TargetTokens:  20000,
 				WarningTokens: 16000,
@@ -52,7 +52,7 @@ func TestValidateBootstrapConfig(t *testing.T) {
 		},
 		{
 			name: "zero target tokens",
-			config: &BootstrapConfig{
+			config: &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 				PackageID:     "V3-P001",
 				TargetTokens:  0,
 				WarningTokens: 0,
@@ -61,7 +61,7 @@ func TestValidateBootstrapConfig(t *testing.T) {
 		},
 		{
 			name: "negative target tokens",
-			config: &BootstrapConfig{
+			config: &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 				PackageID:     "V3-P001",
 				TargetTokens:  -1,
 				WarningTokens: 1,
@@ -70,7 +70,7 @@ func TestValidateBootstrapConfig(t *testing.T) {
 		},
 		{
 			name: "zero warning tokens",
-			config: &BootstrapConfig{
+			config: &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 				PackageID:     "V3-P001",
 				TargetTokens:  20000,
 				WarningTokens: 0,
@@ -79,7 +79,7 @@ func TestValidateBootstrapConfig(t *testing.T) {
 		},
 		{
 			name: "negative warning tokens",
-			config: &BootstrapConfig{
+			config: &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 				PackageID:     "V3-P001",
 				TargetTokens:  20000,
 				WarningTokens: -5,
@@ -88,7 +88,7 @@ func TestValidateBootstrapConfig(t *testing.T) {
 		},
 		{
 			name: "warning equal to target",
-			config: &BootstrapConfig{
+			config: &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 				PackageID:     "V3-P001",
 				TargetTokens:  20000,
 				WarningTokens: 20000,
@@ -97,7 +97,7 @@ func TestValidateBootstrapConfig(t *testing.T) {
 		},
 		{
 			name: "warning above target",
-			config: &BootstrapConfig{
+			config: &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 				PackageID:     "V3-P001",
 				TargetTokens:  20000,
 				WarningTokens: 25000,
@@ -161,7 +161,7 @@ func TestBootstrapNilConfigDoesNotPanic(t *testing.T) {
 func TestBootstrapInvalidConfigDoesNotTouchGit(t *testing.T) {
 	t.Chdir(t.TempDir())
 
-	packet, err := Bootstrap(context.Background(), &BootstrapConfig{
+	packet, err := Bootstrap(context.Background(), &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:     "V3-P001",
 		TargetTokens:  20000,
 		WarningTokens: 20000,

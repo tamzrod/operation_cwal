@@ -41,7 +41,7 @@ Task: TEST-TASK-1
 	runner.set(stateContent, "cat", statePath)
 	runner.set("fixture-baseline-sha\n", "git", "rev-parse", "HEAD")
 
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -94,7 +94,7 @@ Task: TEST-TASK-1
 	runner.set(stateContent, "cat", statePath)
 	runner.set("fixture-baseline-sha\n", "git", "rev-parse", "HEAD")
 
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",

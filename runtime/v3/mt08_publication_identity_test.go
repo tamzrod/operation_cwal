@@ -191,7 +191,7 @@ func TestMT08ReconcileRejectsUnknownRemoteAndDivergence(t *testing.T) {
 	}
 
 	// Divergence: the remote carries a commit that local history does not.
-	divRoot, _ := mt07FixtureRepo(t)
+	divRoot, remote := mt07FixtureRepo(t)
 	divBaseline := strings.TrimSpace(mt07RunGit(t, divRoot, "rev-parse", "HEAD"))
 	mt07RunGit(t, divRoot, "push", "origin", "v3-preparation")
 
@@ -202,7 +202,7 @@ func TestMT08ReconcileRejectsUnknownRemoteAndDivergence(t *testing.T) {
 	// unborn default HEAD, so the clone checks the published branch out
 	// explicitly instead of relying on the default checkout.
 	clone := filepath.Join(filepath.Dir(divRoot), "clone")
-	mt07RunGit(t, filepath.Dir(divRoot), "clone", filepath.Join(filepath.Dir(divRoot), "remote.git"), clone)
+	mt07RunGit(t, filepath.Dir(divRoot), "clone", remote, clone)
 	mt07RunGit(t, clone, "fetch", "origin")
 	mt07RunGit(t, clone, "checkout", "-b", "v3-preparation", "origin/v3-preparation")
 	mt07WriteFile(t, clone, "runtime/v3/impl.go", "package v3\n\n// remote side\n")
@@ -339,7 +339,7 @@ func TestMT08ResumePendingPublicationResumesOnlyProvenWork(t *testing.T) {
 func TestMT08ManifestFingerprintIsDeterministic(t *testing.T) {
 	root, _ := mt07FixtureRepo(t)
 	mt07WriteFile(t, root, "workflow/v3/state.md", "# State\nCheckpoint: 145\nTask: MT08-TASK\n")
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT08-TASK.md", "# Task\nStatus: COMPLETE\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT08-TASK.md", "# Task\nStatus: COMPLETE\nPackage: V3-P001\n")
 	mt07WriteFile(t, root, "workflow/v3/checkpoints/CP145.md", "# CP145 successor\n")
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n\n// MT08 change\n")
 

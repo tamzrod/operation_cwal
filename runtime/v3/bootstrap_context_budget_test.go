@@ -11,7 +11,7 @@ import (
 // custom target was never validated or reported against the values the caller
 // supplied.
 func TestNewBootstrapContextAccountingConfigUsesConfiguredBudget(t *testing.T) {
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:     "V3-P001",
 		TargetTokens:  32000,
 		WarningTokens: 24000,

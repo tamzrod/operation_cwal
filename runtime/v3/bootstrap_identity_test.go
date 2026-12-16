@@ -16,35 +16,35 @@ func TestValidateBootstrapIdentity(t *testing.T) {
 	}{
 		{
 			name:     "matching identity",
-			config:   &BootstrapConfig{Branch: "v3-preparation", TrustedUpstream: "origin/v3-preparation"},
+			config:   &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", Branch: "v3-preparation", TrustedUpstream: "origin/v3-preparation"},
 			upstream: "origin/v3-preparation",
 		},
 		{
 			name:        "branch mismatch",
-			config:      &BootstrapConfig{Branch: "main", TrustedUpstream: "origin/v3-preparation"},
+			config:      &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", Branch: "main", TrustedUpstream: "origin/v3-preparation"},
 			upstream:    "origin/v3-preparation",
 			wantErrPart: "unexpected branch",
 		},
 		{
 			name:        "upstream mismatch",
-			config:      &BootstrapConfig{Branch: "v3-preparation", TrustedUpstream: "origin/v3-preparation"},
+			config:      &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", Branch: "v3-preparation", TrustedUpstream: "origin/v3-preparation"},
 			upstream:    "origin/main",
 			wantErrPart: "unexpected upstream",
 		},
 		{
 			name:        "configured upstream unresolved",
-			config:      &BootstrapConfig{Branch: "v3-preparation", TrustedUpstream: "origin/v3-preparation"},
+			config:      &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", Branch: "v3-preparation", TrustedUpstream: "origin/v3-preparation"},
 			upstream:    "",
 			wantErrPart: "could not be resolved",
 		},
 		{
 			name:     "local only without configured upstream",
-			config:   &BootstrapConfig{Branch: "v3-preparation"},
+			config:   &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", Branch: "v3-preparation"},
 			upstream: "",
 		},
 		{
 			name:     "unconstrained identity",
-			config:   &BootstrapConfig{},
+			config:   &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", },
 			upstream: "origin/main",
 		},
 	}
@@ -72,7 +72,7 @@ func TestValidateBootstrapIdentity_NilInputs(t *testing.T) {
 	if err := validateBootstrapIdentity(nil, &RepositoryInfo{}, ""); err == nil {
 		t.Error("expected error for nil config")
 	}
-	if err := validateBootstrapIdentity(&BootstrapConfig{}, nil, ""); err == nil {
+	if err := validateBootstrapIdentity(&BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", }, nil, ""); err == nil {
 		t.Error("expected error for nil repository identity")
 	}
 }

@@ -59,6 +59,7 @@ Checkpoint: 126
 ## CURRENT
 Task: V3-P001-STATE-VALIDATION
 Status: IN_PROGRESS
+Package: V3-P001
 `
 	
 	tasksDir := filepath.Join(workflowDir, "tasks")

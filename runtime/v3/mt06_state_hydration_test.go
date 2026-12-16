@@ -22,6 +22,7 @@ Checkpoint: 144
 ## CURRENT
 Task: CURRENT-TASK
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 - NEXT-TASK Higher priority queued objective
@@ -152,8 +153,8 @@ func TestMT06HydrationRejectsStaleState(t *testing.T) {
 // replay stops explicitly.
 func TestMT06ResolveVerifiedPublicationDispatchesSuccessorOnce(t *testing.T) {
 	root := t.TempDir()
-	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\n")
-	mt04WriteTaskRecord(t, root, "NEXT-TASK", "# Next\nStatus: PROMOTED\nPriority: 1\n")
+	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
+	mt04WriteTaskRecord(t, root, "NEXT-TASK", "# Next\nStatus: PROMOTED\nPackage: V3-P001\nPriority: 1\n")
 
 	c := mt06AdvancingController(t, root)
 	key, err := c.TransitionKey()
@@ -192,9 +193,9 @@ func TestMT06ResolveVerifiedPublicationDispatchesSuccessorOnce(t *testing.T) {
 // exhausted.
 func TestMT06ResolveVerifiedPublicationFailedEvidenceNeverPreparesSuccessor(t *testing.T) {
 	root := t.TempDir()
-	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\n")
+	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
 	// Exhausted queue: if a successor were prepared, a blocker would persist.
-	mt04WriteTaskRecord(t, root, "BLOCKED-TASK", "# Blocked\nStatus: BLOCKED\n")
+	mt04WriteTaskRecord(t, root, "BLOCKED-TASK", "# Blocked\nStatus: BLOCKED\nPackage: V3-P001\n")
 
 	c := NewController("V3-P001")
 	if err := c.Reconcile(); err != nil {
@@ -248,8 +249,8 @@ func TestMT06ResolveVerifiedPublicationFailedEvidenceNeverPreparesSuccessor(t *t
 // anchoring, the same corrected request remains usable exactly once.
 func TestMT06ResolveVerifiedPublicationSelectionFailureKeepsKeyUsable(t *testing.T) {
 	root := t.TempDir()
-	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\n")
-	mt04WriteTaskRecord(t, root, "NEXT-TASK", "# Next\nStatus: PROMOTED\nPriority: 1\n")
+	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
+	mt04WriteTaskRecord(t, root, "NEXT-TASK", "# Next\nStatus: PROMOTED\nPackage: V3-P001\nPriority: 1\n")
 
 	c := mt06AdvancingController(t, root)
 	// Un-anchor the root: candidates exist but records cannot be validated.
@@ -295,8 +296,8 @@ func TestMT06ResolveVerifiedPublicationSelectionFailureKeepsKeyUsable(t *testing
 // unchanged by a fresh controller.
 func TestMT06ResolveVerifiedPublicationExhaustionPersistsOnVerifiedAdvance(t *testing.T) {
 	root := t.TempDir()
-	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\n")
-	mt04WriteTaskRecord(t, root, "BLOCKED-TASK", "# Blocked\nStatus: BLOCKED\n")
+	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
+	mt04WriteTaskRecord(t, root, "BLOCKED-TASK", "# Blocked\nStatus: BLOCKED\nPackage: V3-P001\n")
 
 	c := mt06AdvancingController(t, root)
 	c.SetQueuedObjectives([]string{"BLOCKED-TASK"})

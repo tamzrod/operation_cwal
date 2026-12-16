@@ -35,9 +35,10 @@ func TestValidateBootstrapTrustedTarget(t *testing.T) {
 			repo:   repo,
 		},
 		{
-			name:   "unconstrained trusted target with well-formed identity",
-			config: &BootstrapConfig{},
-			repo:   repo,
+			name:        "missing trusted target blocks (S1-01)",
+			config:      &BootstrapConfig{},
+			repo:        repo,
+			wantErrPart: "missing trusted target",
 		},
 		{
 			name:        "substituted owner",
@@ -59,13 +60,13 @@ func TestValidateBootstrapTrustedTarget(t *testing.T) {
 		},
 		{
 			name:        "resolved identity without owner",
-			config:      &BootstrapConfig{},
+			config:      &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal"},
 			repo:        &RepositoryInfo{Repository: "operation_cwal", Branch: "v3-preparation"},
 			wantErrPart: "missing or ambiguous repository identity",
 		},
 		{
 			name:        "resolved identity with nested segments",
-			config:      &BootstrapConfig{},
+			config:      &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal"},
 			repo:        &RepositoryInfo{Repository: "group/sub/repo", Branch: "v3-preparation"},
 			wantErrPart: "missing or ambiguous repository identity",
 		},

@@ -46,7 +46,7 @@ func mt07FixtureRepo(t *testing.T) (string, string) {
 	t.Helper()
 	base := t.TempDir()
 	root := filepath.Join(base, "repo")
-	remote := filepath.Join(base, "remote.git")
+	remote := filepath.Join(base, "tamzrod", "operation_cwal.git")
 
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatalf("mkdir repo: %v", err)
@@ -59,7 +59,7 @@ func mt07FixtureRepo(t *testing.T) (string, string) {
 	mt07RunGit(t, root, "remote", "add", "origin", remote)
 
 	mt07WriteFile(t, root, "workflow/v3/state.md", "# State\nCheckpoint: 144\nTask: MT07-TASK\n")
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: IN_PROGRESS\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
 	mt07WriteFile(t, root, "workflow/v3/checkpoints/CP144.md", "# CP144 baseline\n")
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n")
 	mt07RunGit(t, root, "add", "-A")
@@ -107,7 +107,7 @@ func TestMT07BuildManifestCoversSuccessorRecords(t *testing.T) {
 	root, _ := mt07FixtureRepo(t)
 
 	mt07WriteFile(t, root, "workflow/v3/state.md", "# State\nCheckpoint: 145\nTask: MT07-TASK\n")
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\nPackage: V3-P001\n")
 	mt07WriteFile(t, root, "workflow/v3/checkpoints/CP145.md", "# CP145 successor\n")
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n\n// MT07 change\n")
 
@@ -139,7 +139,7 @@ func TestMT07PublicationPublishesExactCommit(t *testing.T) {
 	root, _ := mt07FixtureRepo(t)
 
 	mt07WriteFile(t, root, "workflow/v3/state.md", "# State\nCheckpoint: 145\nTask: MT07-TASK\n")
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\nPackage: V3-P001\n")
 	mt07WriteFile(t, root, "workflow/v3/checkpoints/CP145.md", "# CP145 successor\n")
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n\n// MT07 change\n")
 
@@ -188,7 +188,7 @@ func TestMT07UnrelatedStagedFileBlocksPublication(t *testing.T) {
 	root, _ := mt07FixtureRepo(t)
 
 	mt07WriteFile(t, root, "workflow/v3/state.md", "# State\nCheckpoint: 145\nTask: MT07-TASK\n")
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\nPackage: V3-P001\n")
 	mt07WriteFile(t, root, "workflow/v3/checkpoints/CP145.md", "# CP145 successor\n")
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n\n// MT07 change\n")
 
@@ -241,7 +241,7 @@ func TestMT07MissingCheckpointRecordBlocksPublication(t *testing.T) {
 	root, _ := mt07FixtureRepo(t)
 
 	mt07WriteFile(t, root, "workflow/v3/state.md", "# State\nCheckpoint: 145\nTask: MT07-TASK\n")
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\nPackage: V3-P001\n")
 	// CP145.md deliberately absent.
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n\n// MT07 change\n")
 
@@ -280,7 +280,7 @@ func TestMT07OmittedImplementationBlocksPublication(t *testing.T) {
 	root, _ := mt07FixtureRepo(t)
 
 	mt07WriteFile(t, root, "workflow/v3/state.md", "# State\nCheckpoint: 145\nTask: MT07-TASK\n")
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\nPackage: V3-P001\n")
 	mt07WriteFile(t, root, "workflow/v3/checkpoints/CP145.md", "# CP145 successor\n")
 
 	_, err := BuildPublicationManifest(root, 145, "MT07-TASK", nil)
@@ -311,7 +311,7 @@ func TestMT07ContentMismatchBlocksPush(t *testing.T) {
 	root, _ := mt07FixtureRepo(t)
 
 	mt07WriteFile(t, root, "workflow/v3/state.md", "# State\nCheckpoint: 145\nTask: MT07-TASK\n")
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\nPackage: V3-P001\n")
 	mt07WriteFile(t, root, "workflow/v3/checkpoints/CP145.md", "# CP145 successor\n")
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n\n// MT07 change\n")
 
@@ -349,7 +349,7 @@ func TestMT07ValidateCommitAgainstManifest(t *testing.T) {
 	// Exact commit passes.
 	root, _ := mt07FixtureRepo(t)
 	mt07WriteFile(t, root, "workflow/v3/state.md", "# State\nCheckpoint: 145\nTask: MT07-TASK\n")
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\nPackage: V3-P001\n")
 	mt07WriteFile(t, root, "workflow/v3/checkpoints/CP145.md", "# CP145 successor\n")
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n\n// MT07 change\n")
 
@@ -378,7 +378,7 @@ func TestMT07ValidateCommitAgainstManifest(t *testing.T) {
 	// A commit carrying an extra path outside the manifest fails.
 	extraRoot, _ := mt07FixtureRepo(t)
 	mt07WriteFile(t, extraRoot, "workflow/v3/state.md", "# State\nCheckpoint: 145\nTask: MT07-TASK\n")
-	mt07WriteFile(t, extraRoot, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\n")
+	mt07WriteFile(t, extraRoot, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\nPackage: V3-P001\n")
 	mt07WriteFile(t, extraRoot, "workflow/v3/checkpoints/CP145.md", "# CP145 successor\n")
 	mt07WriteFile(t, extraRoot, "runtime/v3/impl.go", "package v3\n\n// MT07 change\n")
 	mt07WriteFile(t, extraRoot, "extra.txt", "unrelated")
@@ -399,7 +399,7 @@ func TestMT07ValidateCommitAgainstManifest(t *testing.T) {
 	// A commit whose content drifted from the fingerprint fails.
 	driftRoot, _ := mt07FixtureRepo(t)
 	mt07WriteFile(t, driftRoot, "workflow/v3/state.md", "# State\nCheckpoint: 145\nTask: MT07-TASK\n")
-	mt07WriteFile(t, driftRoot, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\n")
+	mt07WriteFile(t, driftRoot, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: COMPLETE\nPackage: V3-P001\n")
 	mt07WriteFile(t, driftRoot, "workflow/v3/checkpoints/CP145.md", "# CP145 successor\n")
 	mt07WriteFile(t, driftRoot, "runtime/v3/impl.go", "package v3\n\n// MT07 change\n")
 

@@ -37,7 +37,7 @@ func mt08ReadRecord(t *testing.T, root string) string {
 func mt08WriteSuccessorChanges(t *testing.T, root string) {
 	t.Helper()
 	mt07WriteFile(t, root, "workflow/v3/state.md", strings.Replace(mt07CLIState, "Status: IN_PROGRESS", "Status: COMPLETE\nNext: MT07-SUCCESSOR", 1))
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-CLI-TASK.md", "# Current\nStatus: COMPLETE\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-CLI-TASK.md", "# Current\nStatus: COMPLETE\nPackage: test-package\n")
 	mt07WriteFile(t, root, "workflow/v3/checkpoints/CP146.md", "# CP146 successor\n")
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n\n// MT08 change\n")
 }
@@ -263,7 +263,7 @@ func TestMT08CLIDivergedPublicationBlocksResumeWithoutMutation(t *testing.T) {
 	// The remote advances independently.
 	base := filepath.Dir(root)
 	clone := filepath.Join(base, "diverge-clone")
-	mt07RunGit(t, base, "clone", filepath.Join(base, "remote.git"), clone)
+	mt07RunGit(t, base, "clone", filepath.Join(base, "tamzrod", "operation_cwal.git"), clone)
 	mt07RunGit(t, clone, "fetch", "origin")
 	mt07RunGit(t, clone, "checkout", "-b", "v3-preparation", "origin/v3-preparation")
 	mt07WriteFile(t, clone, "runtime/v3/impl.go", "package v3\n\n// remote side\n")

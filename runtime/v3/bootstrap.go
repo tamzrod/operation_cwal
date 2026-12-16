@@ -437,6 +437,34 @@ func validateBootstrapPackageID(config *BootstrapConfig, stateContent string) er
 	return nil
 }
 
+// validateBootstrapTaskRecordOwnership requires authoritative package ownership
+// for a task record (CURRENT, candidate, or dependency) before it is trusted.
+// Missing, ambiguous, or foreign ownership fails closed (MT15/S2-01).
+func validateBootstrapTaskRecordOwnership(repoRoot, taskID, packageID string) error {
+	if !isValidTaskIdentifier(taskID) {
+		return fmt.Errorf("invalid task identifier %q", taskID)
+	}
+	path := filepath.Join(repoRoot, "workflow", "v3", "tasks", taskID+".md")
+	content, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			// Missing record is handled by existing context/reference checks.
+			return nil
+		}
+		return fmt.Errorf("failed to read task record %s: %w", taskID, err)
+	}
+	meta := parseTaskRecord(string(content))
+	switch {
+	case meta.packageAmbiguous:
+		return fmt.Errorf("ambiguous package ownership for task record %s", taskID)
+	case !meta.packageDeclared || strings.TrimSpace(meta.packageID) == "":
+		return fmt.Errorf("missing package ownership for task record %s", taskID)
+	case meta.packageID != packageID:
+		return fmt.Errorf("foreign package ownership for task record %s: record=%q expected=%q", taskID, meta.packageID, packageID)
+	}
+	return nil
+}
+
 // extractBootstrapCurrentTask extracts CURRENT task ID from state content.
 func extractBootstrapCurrentTask(content string) string {
 	lines := strings.Split(content, "\n")
@@ -715,11 +743,11 @@ func validBootstrapRepoIdentity(s string) bool {
 // validateBootstrapTrustedTarget validates the resolved repository identity
 // against the configured trusted target before attempt registration. The
 // resolved identity must be present and unambiguous; a configured trusted
-// target must itself be well-formed and match the resolved identity exactly.
-// An empty configured target means "not constrained" and only requires a
-// well-formed resolved identity. This check runs before any attempt write, so
-// a substituted owner/repo or missing/ambiguous identity blocks with no
-// registration even when package, branch and upstream labels match.
+// target is required, must itself be well-formed, and must match the resolved
+// identity exactly. A missing/empty trusted target blocks before fetch or
+// registration. This check runs before any attempt write, so a substituted
+// owner/repo or missing/ambiguous identity blocks with no registration even
+// when package, branch and upstream labels match.
 func validateBootstrapTrustedTarget(config *BootstrapConfig, repo *RepositoryInfo) error {
 	if config == nil {
 		return fmt.Errorf("bootstrap config is nil")
@@ -735,7 +763,7 @@ func validateBootstrapTrustedTarget(config *BootstrapConfig, repo *RepositoryInf
 
 	trusted := strings.TrimSpace(config.TrustedRepository)
 	if trusted == "" {
-		return nil
+		return fmt.Errorf("missing trusted target: configured trusted repository is required (owner/repository)")
 	}
 	if !validBootstrapRepoIdentity(trusted) {
 		return fmt.Errorf("ambiguous configured trusted target %q: expected owner/repository", config.TrustedRepository)

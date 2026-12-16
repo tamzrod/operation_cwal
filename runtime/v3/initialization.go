@@ -211,6 +211,9 @@ func Initialize(config *BootstrapConfig, runner bootstrapCommandRunner) (*Initia
 	if currentTask == "" {
 		return nil, fmt.Errorf("no CURRENT task found in state")
 	}
+	if err := validateBootstrapTaskRecordOwnership(root, currentTask, config.PackageID); err != nil {
+		return nil, err
+	}
 	authorityStr := extractBootstrapAuthority(stateContent)
 	auth := parseBootstrapAuthority(authorityStr)
 	if auth == AuthorityUnknown {

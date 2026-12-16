@@ -21,7 +21,7 @@ func mt04FixtureRunner(t *testing.T, root, stateContent string) *fixtureBootstra
 
 	runner := newFixtureBootstrapRunner()
 	runner.set(root+"\n", "git", "rev-parse", "--show-toplevel")
-	runner.set("https://github.com/test/repo.git\n", "git", "config", "--get", "remote.origin.url")
+	runner.set("https://github.com/tamzrod/operation_cwal.git\n", "git", "config", "--get", "remote.origin.url")
 	runner.set("v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "HEAD")
 	runner.set("origin/v3-preparation\n", "git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	runner.set("", "git", "status", "--short")
@@ -47,7 +47,7 @@ func mt04WriteTaskRecord(t *testing.T, root, taskID, content string) {
 
 // mt04BootstrapConfig returns the armed bootstrap configuration for fixtures.
 func mt04BootstrapConfig(attemptID string) *BootstrapConfig {
-	return &BootstrapConfig{
+	return &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -77,9 +77,9 @@ Task: CURRENT-TASK
 - BETA-TASK Higher priority queued objective
 `
 	writeContextFixture(t, root, "CURRENT-TASK")
-	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\n")
-	mt04WriteTaskRecord(t, root, "ALPHA-TASK", "# Alpha\nStatus: PROMOTED\nPriority: 2\n")
-	mt04WriteTaskRecord(t, root, "BETA-TASK", "# Beta\nStatus: IN_PROGRESS\nPriority: 1\n")
+	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
+	mt04WriteTaskRecord(t, root, "ALPHA-TASK", "# Alpha\nStatus: PROMOTED\nPackage: V3-P001\nPriority: 2\n")
+	mt04WriteTaskRecord(t, root, "BETA-TASK", "# Beta\nStatus: IN_PROGRESS\nPackage: V3-P001\nPriority: 1\n")
 
 	// First fresh process.
 	runner1 := mt04FixtureRunner(t, root, stateContent)
@@ -144,9 +144,9 @@ Task: CURRENT-TASK
 `
 	writeContextFixture(t, root, "CURRENT-TASK")
 	// CURRENT itself is completed: it must never be dispatched as next.
-	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: COMPLETED\n")
+	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: COMPLETED\nPackage: V3-P001\n")
 	// R1 is blocked; R2 has no concrete record (roadmap label only).
-	mt04WriteTaskRecord(t, root, "R1", "# R1\nStatus: BLOCKED\n")
+	mt04WriteTaskRecord(t, root, "R1", "# R1\nStatus: BLOCKED\nPackage: V3-P001\n")
 
 	var firstBytes []byte
 	for run := 1; run <= 3; run++ {
@@ -226,9 +226,9 @@ Task: CURRENT-TASK
 - R1 Deterministic task state and authority
 `
 	writeContextFixture(t, root, "CURRENT-TASK")
-	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\n")
+	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
 	// R1 exists but is deferred: exhaustion with a concrete blocker.
-	mt04WriteTaskRecord(t, root, "R1", "# R1\nStatus: DEFERRED\n")
+	mt04WriteTaskRecord(t, root, "R1", "# R1\nStatus: DEFERRED\nPackage: V3-P001\n")
 
 	runner1 := mt04FixtureRunner(t, root, stateContent)
 	packet1, err := bootstrapWithRunner(context.Background(), mt04BootstrapConfig("mt04-reload-1"), runner1)
@@ -300,7 +300,7 @@ Task: CURRENT-TASK
 Queue is not execution authority.
 `
 	writeContextFixture(t, root, "CURRENT-TASK")
-	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\n")
+	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
 
 	runner := mt04FixtureRunner(t, root, stateContent)
 	packet, err := bootstrapWithRunner(context.Background(), mt04BootstrapConfig("mt04-empty-1"), runner)
@@ -347,8 +347,8 @@ Task: CURRENT-TASK
 - DEP-TASK Claims a checked dependency
 `
 	writeContextFixture(t, root, "CURRENT-TASK")
-	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\n")
-	mt04WriteTaskRecord(t, root, "DEP-TASK", "# Dep\nStatus: IN_PROGRESS\n\n## Dependencies\n- [x] DIR-DEP\n")
+	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
+	mt04WriteTaskRecord(t, root, "DEP-TASK", "# Dep\nStatus: IN_PROGRESS\nPackage: V3-P001\n\n## Dependencies\n- [x] DIR-DEP\n")
 	// The checked dependency resolves to a directory at the record path:
 	// reading it fails with a non-existence error, which must fail closed.
 	if err := os.MkdirAll(filepath.Join(root, "workflow", "v3", "tasks", "DIR-DEP.md"), 0o755); err != nil {
@@ -374,11 +374,11 @@ Task: CURRENT-TASK
 func TestMT04ControllerUsesEligibleSelector(t *testing.T) {
 	root := t.TempDir()
 
-	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\n")
-	mt04WriteTaskRecord(t, root, "R1", "# R1\nStatus: IN_PROGRESS\nPriority: 2\n")
-	mt04WriteTaskRecord(t, root, "R2", "# R2\nStatus: PROMOTED\nPriority: 1\n")
-	mt04WriteTaskRecord(t, root, "R3", "# R3\nStatus: BLOCKED\n")
-	mt04WriteTaskRecord(t, root, "R4", "# R4\nStatus: COMPLETED\n")
+	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
+	mt04WriteTaskRecord(t, root, "R1", "# R1\nStatus: IN_PROGRESS\nPackage: V3-P001\nPriority: 2\n")
+	mt04WriteTaskRecord(t, root, "R2", "# R2\nStatus: PROMOTED\nPackage: V3-P001\nPriority: 1\n")
+	mt04WriteTaskRecord(t, root, "R3", "# R3\nStatus: BLOCKED\nPackage: V3-P001\n")
+	mt04WriteTaskRecord(t, root, "R4", "# R4\nStatus: COMPLETED\nPackage: V3-P001\n")
 
 	newAdvancingController := func() *Controller {
 		c := NewController("V3-P001")
@@ -444,8 +444,8 @@ func TestMT04ControllerUsesEligibleSelector(t *testing.T) {
 func TestMT04ControllerResolveNextActionExhaustion(t *testing.T) {
 	root := t.TempDir()
 
-	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\n")
-	mt04WriteTaskRecord(t, root, "R1", "# R1\nStatus: BLOCKED\n")
+	mt04WriteTaskRecord(t, root, "CURRENT-TASK", "# Current\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
+	mt04WriteTaskRecord(t, root, "R1", "# R1\nStatus: BLOCKED\nPackage: V3-P001\n")
 
 	newAdvancingController := func() *Controller {
 		c := NewController("V3-P001")

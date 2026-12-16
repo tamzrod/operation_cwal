@@ -1,4 +1,5 @@
 # Bootstrap attempt registration and transition integration
+Package: V3-P001
 
 Objective: implement mandatory attempt identity registration on armed bootstrap execution, including handling of missing/partial identities, baseline lookup failure and replay scenarios. Then wire existing verification/transition helpers into actual controller/bootstrap execution with deterministic next-task selection.
 

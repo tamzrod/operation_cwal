@@ -16,6 +16,7 @@ Checkpoint: 134
 ## CURRENT
 Task: V3-P001-TEST-TASK
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 Queue is not execution authority.
@@ -51,6 +52,7 @@ Checkpoint: 134
 ## CURRENT
 Task: R1
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 - R1 Deterministic task state and authority
@@ -88,6 +90,7 @@ Checkpoint: 134
 ## CURRENT
 Task: R1
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 - R1 Deterministic task state and authority
@@ -126,6 +129,7 @@ Checkpoint: 134
 ## CURRENT
 Task: R1
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 - R2 OpenCode API adapter
@@ -161,6 +165,7 @@ Checkpoint: 134
 ## CURRENT
 Task: R5
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 - PRIORITY: correct R5 scoped publication and actual remote verification
@@ -199,6 +204,7 @@ Checkpoint: 134
 ## CURRENT
 Task: R1
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 - R2 OpenCode API adapter
@@ -246,6 +252,7 @@ Checkpoint: 134
 ## CURRENT
 Task: R1
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 - R1 Deterministic task state and authority

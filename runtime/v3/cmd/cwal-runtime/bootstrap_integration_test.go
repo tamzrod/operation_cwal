@@ -93,7 +93,7 @@ func mt12FixtureRepo(t *testing.T) (string, string) {
 
 	mt11WriteFile(t, root, ".gitignore", ".cwal/\n")
 	mt11WriteFile(t, root, "workflow/v3/state.md", mt12State())
-	mt11WriteFile(t, root, "workflow/v3/tasks/"+mt12TaskID+".md", "# MT12 task record\n")
+	mt11WriteFile(t, root, "workflow/v3/tasks/"+mt12TaskID+".md", "# MT12 task record\nPackage: V3-P001\n")
 	mt11WriteFile(t, root, "planning/V3-RUNTIME-FIRST-ROADMAP.md", "# runtime-first roadmap\n")
 	mt11RunGit(t, root, "add", "-A")
 	mt11RunGit(t, root, "commit", "-m", "baseline")

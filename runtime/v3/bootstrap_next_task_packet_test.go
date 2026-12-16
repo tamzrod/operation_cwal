@@ -23,16 +23,17 @@ Checkpoint: 134
 ## CURRENT
 Task: R1
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 - R2 OpenCode API adapter
 - R3 Independent watchdog and loop detection
 `
 	// Eligible selector requires a concrete promoted task record on disk.
-	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "R2.md"), []byte("# R2\nStatus: IN_PROGRESS\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "R2.md"), []byte("# R2\nStatus: IN_PROGRESS\nPackage: V3-P001\n"), 0644); err != nil {
 		t.Fatalf("write R2 task: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "R3.md"), []byte("# R3\nStatus: IN_PROGRESS\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "R3.md"), []byte("# R3\nStatus: IN_PROGRESS\nPackage: V3-P001\n"), 0644); err != nil {
 		t.Fatalf("write R3 task: %v", err)
 	}
 
@@ -50,7 +51,7 @@ Status: IN_PROGRESS
 	runner.set(stateContent, "cat", statePath)
 	runner.set("abc123def456\n", "git", "rev-parse", "HEAD")
 
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -99,6 +100,7 @@ Checkpoint: 134
 ## CURRENT
 Task: R1
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 Queue is not execution authority.
@@ -118,7 +120,7 @@ Queue is not execution authority.
 	runner.set(stateContent, "cat", statePath)
 	runner.set("abc123def456\n", "git", "rev-parse", "HEAD")
 
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -157,12 +159,13 @@ Checkpoint: 134
 ## CURRENT
 Task: R2
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 - R3 Independent watchdog and loop detection
 - R4 Context budget and fresh-session recovery
 `
-	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "R3.md"), []byte("# R3\nStatus: IN_PROGRESS\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "workflow", "v3", "tasks", "R3.md"), []byte("# R3\nStatus: IN_PROGRESS\nPackage: V3-P001\n"), 0644); err != nil {
 		t.Fatalf("write R3 task: %v", err)
 	}
 
@@ -180,7 +183,7 @@ Status: IN_PROGRESS
 	runner.set(stateContent, "cat", statePath)
 	runner.set("abc123def456\n", "git", "rev-parse", "HEAD")
 
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",

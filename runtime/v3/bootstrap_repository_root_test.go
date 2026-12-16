@@ -31,6 +31,7 @@ Checkpoint: 135
 ## CURRENT
 Task: V3-P001-TEST-TASK
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 Queue is not execution authority.
@@ -46,7 +47,7 @@ Queue is not execution authority.
 		t.Fatalf("failed to create tasks directory: %v", err)
 	}
 	
-	taskContent := "# Test Task\n\nObjective: test repository root resolution.\n"
+	taskContent := "# Test Task\nPackage: V3-P001\nStatus: IN_PROGRESS\n\nObjective: test repository root resolution.\n"
 	taskPath := filepath.Join(tasksDir, "V3-P001-TEST-TASK.md")
 	if err := os.WriteFile(taskPath, []byte(taskContent), 0644); err != nil {
 		t.Fatalf("failed to write task file: %v", err)
@@ -102,7 +103,7 @@ Queue is not execution authority.
 	runner.set(stateContent, "cat", stateFilePath)
 	runner.set("abc123def456\n", "git", "rev-parse", "HEAD")
 	
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -169,12 +170,13 @@ Checkpoint: 135
 ## CURRENT
 Task: V3-P001-NESTED-TASK
 Status: IN_PROGRESS
+Package: V3-P001
 
 ## Queued objectives
 Queue is not execution authority.
 `
 	os.WriteFile(filepath.Join(workflowDir, "state.md"), []byte(stateContent), 0644)
-	os.WriteFile(filepath.Join(tasksDir, "V3-P001-NESTED-TASK.md"), []byte("# Nested Task\n"), 0644)
+	os.WriteFile(filepath.Join(tasksDir, "V3-P001-NESTED-TASK.md"), []byte("# Nested Task\nPackage: V3-P001\nStatus: IN_PROGRESS\n"), 0644)
 	os.WriteFile(filepath.Join(planningDir, "V3-RUNTIME-FIRST-ROADMAP.md"), []byte("# Roadmap\n"), 0644)
 	
 	// Create deeply nested directory
@@ -206,7 +208,7 @@ Queue is not execution authority.
 	runner.set(stateContent, "cat", statePath)
 	runner.set("def456abc789\n", "git", "rev-parse", "HEAD")
 	
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",
@@ -267,7 +269,7 @@ func TestBootstrap_MissingStateFileFromNestedCwd(t *testing.T) {
 	statePath := filepath.Join(tmpDir, "workflow", "v3", "state.md")
 	runner.setErr(fmt.Errorf("cat %s: no such file or directory", statePath), "cat", statePath)
 	
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",

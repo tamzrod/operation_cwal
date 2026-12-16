@@ -60,7 +60,7 @@ func mt07CLIFixtureRepo(t *testing.T) (string, string) {
 	t.Helper()
 	base := t.TempDir()
 	root := filepath.Join(base, "repo")
-	remote := filepath.Join(base, "remote.git")
+	remote := filepath.Join(base, "tamzrod", "operation_cwal.git")
 
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatalf("mkdir repo: %v", err)
@@ -73,8 +73,8 @@ func mt07CLIFixtureRepo(t *testing.T) (string, string) {
 	mt07RunGit(t, root, "remote", "add", "origin", remote)
 
 	mt07WriteFile(t, root, "workflow/v3/state.md", mt07CLIState)
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-CLI-TASK.md", "# Current\nStatus: IN_PROGRESS\n")
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-SUCCESSOR.md", "# Successor\nStatus: PROMOTED\nPriority: 1\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-CLI-TASK.md", "# Current\nStatus: IN_PROGRESS\nPackage: test-package\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-SUCCESSOR.md", "# Successor\nStatus: PROMOTED\nPackage: test-package\nPriority: 1\n")
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n")
 	// The .cwal store (attempt provenance, planning actions and MT08
 	// publication identity) is anchored at the repository root and ignored by
@@ -135,7 +135,7 @@ func TestMT07CLIPublicationPublishesManifestCommit(t *testing.T) {
 	// (CP146 — the hydrated 145 incremented by publication) and an
 	// implementation change under runtime/v3.
 	mt07WriteFile(t, root, "workflow/v3/state.md", strings.Replace(mt07CLIState, "Status: IN_PROGRESS", "Status: COMPLETE\nNext: MT07-SUCCESSOR", 1))
-	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-CLI-TASK.md", "# Current\nStatus: COMPLETE\n")
+	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-CLI-TASK.md", "# Current\nStatus: COMPLETE\nPackage: test-package\n")
 	mt07WriteFile(t, root, "workflow/v3/checkpoints/CP146.md", "# CP146 successor\n")
 	mt07WriteFile(t, root, "runtime/v3/impl.go", "package v3\n\n// MT07 change\n")
 

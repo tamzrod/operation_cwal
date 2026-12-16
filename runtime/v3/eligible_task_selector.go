@@ -252,8 +252,14 @@ func (s *EligibleTaskSelector) CheckEligibility(state *PackageState, taskID stri
 		}
 	}
 
-	// Package authorization: a declared package must match the validated state.
-	if meta.packageID != "" && meta.packageID != state.PackageID {
+	// Package authorization: authoritative package ownership is required.
+	// Missing, ambiguous, or foreign ownership is rejected (MT15/S2-01).
+	switch {
+	case meta.packageAmbiguous:
+		eligibility.Blockers = append(eligibility.Blockers, "unauthorized: ambiguous package ownership declaration")
+	case !meta.packageDeclared || strings.TrimSpace(meta.packageID) == "":
+		eligibility.Blockers = append(eligibility.Blockers, "unauthorized: missing package ownership")
+	case meta.packageID != state.PackageID:
 		eligibility.Blockers = append(eligibility.Blockers, fmt.Sprintf("unauthorized: record package %q does not match state package %q", meta.packageID, state.PackageID))
 	}
 
@@ -292,7 +298,16 @@ func (s *EligibleTaskSelector) CheckEligibility(state *PackageState, taskID stri
 		}
 
 		depMeta := parseTaskRecord(string(depContent))
-		if depMeta.packageID != "" && depMeta.packageID != state.PackageID {
+		switch {
+		case depMeta.packageAmbiguous:
+			depsMet = false
+			eligibility.Blockers = append(eligibility.Blockers, fmt.Sprintf("ambiguous dependency ownership: %s", depID))
+			continue
+		case !depMeta.packageDeclared || strings.TrimSpace(depMeta.packageID) == "":
+			depsMet = false
+			eligibility.Blockers = append(eligibility.Blockers, fmt.Sprintf("missing dependency ownership: %s", depID))
+			continue
+		case depMeta.packageID != state.PackageID:
 			depsMet = false
 			eligibility.Blockers = append(eligibility.Blockers, fmt.Sprintf("cross-package dependency: %s belongs to package %q", depID, depMeta.packageID))
 			continue
@@ -497,12 +512,14 @@ type checkboxItem struct {
 
 // taskRecordMeta holds the control fields and section items of a task record.
 type taskRecordMeta struct {
-	statusValues []string
-	priorityRaw  string
-	hasPriority  bool
-	packageID    string
-	gates        []checkboxItem
-	deps         []checkboxItem
+	statusValues     []string
+	priorityRaw      string
+	hasPriority      bool
+	packageID        string
+	packageDeclared  bool
+	packageAmbiguous bool
+	gates            []checkboxItem
+	deps             []checkboxItem
 }
 
 // parseTaskRecord parses control fields (Status, Priority, Package) and the
@@ -544,7 +561,13 @@ func parseTaskRecord(content string) taskRecordMeta {
 				meta.priorityRaw = value
 				meta.hasPriority = true
 			case "package":
-				meta.packageID = value
+				if meta.packageDeclared && meta.packageID != value {
+					meta.packageAmbiguous = true
+					meta.packageID = ""
+				} else if !meta.packageAmbiguous {
+					meta.packageDeclared = true
+					meta.packageID = value
+				}
 			}
 		}
 	}

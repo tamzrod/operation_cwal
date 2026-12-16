@@ -15,7 +15,7 @@ func writeContextFixture(t *testing.T, root string, task string) {
 
 	files := map[string]string{
 		filepath.Join("workflow", "v3", "state.md"):              "# state\n",
-		filepath.Join("workflow", "v3", "tasks", task+".md"):     "# task\n",
+		filepath.Join("workflow", "v3", "tasks", task+".md"):     "# task\nPackage: V3-P001\nStatus: IN_PROGRESS\nPackage: V3-P001\n",
 		filepath.Join("planning", "V3-RUNTIME-FIRST-ROADMAP.md"): "# roadmap\n",
 	}
 

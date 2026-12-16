@@ -10,7 +10,7 @@ import (
 func TestBootstrapCleanSynchronizedState(t *testing.T) {
 	ctx := context.Background()
 	
-	config := &BootstrapConfig{
+	config := &BootstrapConfig{TrustedRepository: "tamzrod/operation_cwal", 
 		PackageID:       "V3-P001",
 		Branch:          "v3-preparation",
 		TrustedUpstream: "origin/v3-preparation",

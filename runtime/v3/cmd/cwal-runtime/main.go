@@ -387,9 +387,24 @@ func (r *Runtime) Run() error {
 		return fmt.Errorf("attempt identity validation failed: %w", err)
 	}
 
+	// Phase 3.6: Persist the execution claim (U08 write-ahead marker) after
+	// identity validation and before any worker effect, guarding matching
+	// re-entry with existing attempt evidence. Only a registered attempt
+	// without a prior claim is eligible for first entry; an unknown outcome
+	// blocks explicitly without replay or failure inference.
+	if err := r.claimExecution(); err != nil {
+		return fmt.Errorf("execution claim failed: %w", err)
+	}
+
 	// Phase 4: Execute microtask (placeholder for actual execution)
 	if err := r.executeMicrotask(); err != nil {
 		return fmt.Errorf("microtask execution failed: %w", err)
+	}
+
+	// U08: Persist the worker result before verification so a later restart can
+	// distinguish a proven worker step from an unknown outcome.
+	if err := r.recordWorkerResult(); err != nil {
+		return fmt.Errorf("worker result recording failed: %w", err)
 	}
 
 	// Phase 5: Verify
@@ -646,6 +661,68 @@ func (r *Runtime) validateAttemptIdentity() error {
 	}
 
 	log.Printf("Attempt identity %s matches hydrated authoritative state", r.config.AttemptID)
+	return nil
+}
+
+// claimExecution persists the execution claim for the validated attempt and
+// guards matching re-entry with existing attempt evidence (U08). The claim is
+// a write-ahead marker after identity validation and before any worker effect:
+// only a registered attempt without a prior claim is eligible for first entry.
+// A crash after the claim can mean zero worker edits, so an existing claim
+// without a proven worker result is an unknown outcome: it blocks with an
+// explicit reconciliation requirement, never infers a failed attempt and never
+// increments failure counters. A prior claim with a proven worker result
+// forbids replay of the worker step; recovery continuation belongs to the
+// proven publication/recovery path, not a fresh execution.
+func (r *Runtime) claimExecution() error {
+	log.Printf("Phase 3.6: Persist execution claim")
+
+	root, err := r.repositoryRoot()
+	if err != nil {
+		return err
+	}
+	store := v3.NewProvenanceStore(filepath.Join(root, ".cwal"))
+	record, err := store.LoadAttemptProvenance(r.config.AttemptID)
+	if err != nil {
+		return fmt.Errorf("attempt %s not registered in provenance store: %w", r.config.AttemptID, err)
+	}
+
+	if !record.ExecutionClaimedAt.IsZero() {
+		if !record.WorkerCompletedAt.IsZero() {
+			return fmt.Errorf("execution claim already held for attempt %s (claimed %s; worker result %q recorded %s): replay of the worker step is forbidden — recovery continuation requires the proven publication/recovery path, not a fresh execution",
+				record.AttemptID,
+				record.ExecutionClaimedAt.UTC().Format(time.RFC3339),
+				record.WorkerOutcome,
+				record.WorkerCompletedAt.UTC().Format(time.RFC3339))
+		}
+		return fmt.Errorf("unknown execution outcome for attempt %s: execution was claimed at %s but no worker result was persisted — the outcome is unknown, never inferred as failed; no automatic replay and no failure count; explicit reconciliation required (ReconcileAttempt), evidence preserved",
+			record.AttemptID, record.ExecutionClaimedAt.UTC().Format(time.RFC3339))
+	}
+
+	if err := store.RecordExecutionClaim(record); err != nil {
+		return err
+	}
+	log.Printf("Execution claim persisted for attempt %s before Phase 4", record.AttemptID)
+	return nil
+}
+
+// recordWorkerResult persists the worker step result before verification (U08).
+// The durable result lets a later restart distinguish a proven worker step from
+// an unknown outcome; it never infers completion of the whole attempt.
+func (r *Runtime) recordWorkerResult() error {
+	root, err := r.repositoryRoot()
+	if err != nil {
+		return err
+	}
+	store := v3.NewProvenanceStore(filepath.Join(root, ".cwal"))
+	record, err := store.LoadAttemptProvenance(r.config.AttemptID)
+	if err != nil {
+		return fmt.Errorf("attempt %s not registered in provenance store: %w", r.config.AttemptID, err)
+	}
+	if err := store.RecordWorkerResult(record, "SUCCESS"); err != nil {
+		return err
+	}
+	log.Printf("Worker result recorded for attempt %s before Phase 5", record.AttemptID)
 	return nil
 }
 

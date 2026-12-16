@@ -53,6 +53,15 @@ type AttemptProvenance struct {
 	// resumed same-attempt identity matches the current HEAD.
 	ReconciledAt       time.Time `json:"reconciled_at,omitempty"`
 	ReconciliationNote string    `json:"reconciliation_note,omitempty"`
+
+	// U08 execution claim and worker result evidence (write-ahead markers).
+	// ExecutionClaimedAt is persisted after identity validation and before any
+	// worker effect; WorkerOutcome/WorkerCompletedAt are persisted after the
+	// worker step and before verification. A crash after the claim can mean
+	// zero worker edits: the outcome is unknown, never inferred as failed.
+	ExecutionClaimedAt time.Time `json:"execution_claimed_at,omitempty"`
+	WorkerOutcome      string    `json:"worker_outcome,omitempty"`
+	WorkerCompletedAt  time.Time `json:"worker_completed_at,omitempty"`
 }
 
 // ProvenanceStore manages persistence of attempt provenance records.
@@ -219,6 +228,101 @@ func (ps *ProvenanceStore) recordAttemptStart(
 	}
 	
 	return provenance, nil
+}
+
+// RecordExecutionClaim persists the execution claim (U08 write-ahead marker)
+// for a registered attempt. The claim is written after identity validation and
+// before any worker effect: only an IN_PROGRESS record without a prior claim is
+// eligible for first entry. A second claim on an already-claimed record is an
+// explicit conflict with no mutation — replay of a claimed execution is never
+// silent. The check-then-write sequence runs under the store serialization
+// lock, so concurrent claims produce exactly one winner and explicit blocked
+// losers.
+func (ps *ProvenanceStore) RecordExecutionClaim(provenance *AttemptProvenance) error {
+	if provenance == nil {
+		return fmt.Errorf("provenance cannot be nil")
+	}
+
+	releaseStoreLock, err := ps.acquireStoreLock()
+	if err != nil {
+		return fmt.Errorf("execution claim serialization failed: %w", err)
+	}
+	defer releaseStoreLock()
+
+	durable, err := ps.LoadAttemptProvenance(provenance.AttemptID)
+	if err != nil {
+		return fmt.Errorf("execution claim requires a registered attempt: %w", err)
+	}
+	if durable.Status != "IN_PROGRESS" {
+		return fmt.Errorf("execution claim rejected for attempt %s: status %q is not IN_PROGRESS — no mutation", durable.AttemptID, durable.Status)
+	}
+	if !durable.ExecutionClaimedAt.IsZero() {
+		return fmt.Errorf("execution claim conflict for attempt %s: already claimed at %s — no replay and no mutation; an unknown outcome requires explicit reconciliation",
+			durable.AttemptID, durable.ExecutionClaimedAt.UTC().Format(time.RFC3339))
+	}
+
+	now := time.Now().UTC()
+	durable.ExecutionClaimedAt = now
+	durable.LastUpdatedAt = now
+	durable.EvidenceHash = computeEvidenceHash(durable)
+
+	if err := ps.persistProvenance(durable); err != nil {
+		return fmt.Errorf("failed to persist execution claim: %w", err)
+	}
+
+	// Mirror the durable state onto the caller's record so in-memory evidence
+	// matches what was persisted.
+	*provenance = *durable
+	return nil
+}
+
+// RecordWorkerResult persists the worker step result before verification (U08).
+// A prior execution claim is required: the result is evidence about a claimed
+// execution, never an independent admission. The outcome is recorded durably so
+// a later restart can distinguish a proven worker step from an unknown outcome;
+// it never infers completion of the whole attempt and never increments failure
+// counters. A second result for the same claim is an explicit conflict with no
+// mutation.
+func (ps *ProvenanceStore) RecordWorkerResult(provenance *AttemptProvenance, outcome string) error {
+	if provenance == nil {
+		return fmt.Errorf("provenance cannot be nil")
+	}
+	if strings.TrimSpace(outcome) == "" {
+		return fmt.Errorf("worker outcome cannot be empty")
+	}
+
+	releaseStoreLock, err := ps.acquireStoreLock()
+	if err != nil {
+		return fmt.Errorf("worker result serialization failed: %w", err)
+	}
+	defer releaseStoreLock()
+
+	durable, err := ps.LoadAttemptProvenance(provenance.AttemptID)
+	if err != nil {
+		return fmt.Errorf("worker result requires a registered attempt: %w", err)
+	}
+	if durable.ExecutionClaimedAt.IsZero() {
+		return fmt.Errorf("worker result rejected for attempt %s: no execution claim was persisted before the worker step — no mutation", durable.AttemptID)
+	}
+	if !durable.WorkerCompletedAt.IsZero() {
+		return fmt.Errorf("worker result conflict for attempt %s: already recorded at %s — no mutation",
+			durable.AttemptID, durable.WorkerCompletedAt.UTC().Format(time.RFC3339))
+	}
+
+	now := time.Now().UTC()
+	durable.WorkerOutcome = strings.TrimSpace(outcome)
+	durable.WorkerCompletedAt = now
+	durable.LastUpdatedAt = now
+	durable.EvidenceHash = computeEvidenceHash(durable)
+
+	if err := ps.persistProvenance(durable); err != nil {
+		return fmt.Errorf("failed to persist worker result: %w", err)
+	}
+
+	// Mirror the durable state onto the caller's record so in-memory evidence
+	// matches what was persisted.
+	*provenance = *durable
+	return nil
 }
 
 // RecordFileFingerprint records a file's content fingerprint for change detection.

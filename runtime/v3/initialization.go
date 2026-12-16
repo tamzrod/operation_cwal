@@ -310,7 +310,10 @@ func Initialize(config *BootstrapConfig, runner bootstrapCommandRunner) (*Initia
 	}
 	if config.AttemptID != "" && config.WriterID != "" {
 		provenanceStore := NewProvenanceStore(filepath.Join(root, ".cwal"))
-		if _, err := provenanceStore.RecordAttemptStart(
+		// U07: registration carries the invocation ownership held by this
+		// initialization; the store validates the owner before writing.
+		if _, err := provenanceStore.RecordAttemptStartUnderOwnership(
+			ownership,
 			config.AttemptID,
 			currentTask,
 			config.PackageID,

@@ -48,6 +48,12 @@ func AcquireInvocationOwnership(root string) (*InvocationOwnership, error) {
 	return &InvocationOwnership{dir: dir, lock: lock}, nil
 }
 
+// Held reports whether the ownership handle is live: acquired and not yet
+// released. A nil receiver is never held. Store writes that carry an owner
+// (U07) validate this before writing, so a released or missing owner blocks
+// with no mutation.
+func (o *InvocationOwnership) Held() bool { return o != nil && !o.released }
+
 // Release unlocks the coordination file and closes the directory handle.
 // Releasing twice is a no-op; every exit path releases exactly once.
 func (o *InvocationOwnership) Release() error {

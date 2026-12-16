@@ -77,7 +77,53 @@ func NewProvenanceStore(basePath string) *ProvenanceStore {
 // for the same package and CURRENT task, a second distinct attempt is blocked
 // without mutation. Distinct attempt IDs cannot bypass the exclusion, and the
 // check reads the durable store, so it holds across processes.
+//
+// U07: this direct-admission entry delegates to the single serialized core
+// recordAttemptStart; the check-then-write sequence runs under the store's
+// nonblocking serialization lock, so concurrent admissions cannot both pass
+// identity validation and writer exclusion before either persists.
 func (ps *ProvenanceStore) RecordAttemptStart(
+	attemptID, taskID, packageID string,
+	checkpoint int,
+	repository, branch, baselineSHA string,
+	scope []string,
+	authority string,
+	writerID string,
+	sessionID, modelID string,
+) (*AttemptProvenance, error) {
+	return ps.recordAttemptStart(attemptID, taskID, packageID, checkpoint, repository, branch, baselineSHA, scope, authority, writerID, sessionID, modelID)
+}
+
+// RecordAttemptStartUnderOwnership records attempt provenance under a held
+// invocation owner (U07). The owner must be live — acquired and not yet
+// released — and that identity is validated before any write. A nil or
+// released owner is rejected with no mutation: writes never happen without
+// verified ownership. The serialized core then applies the same identity
+// validation, stale-baseline rejection and writer exclusion as direct
+// admission.
+func (ps *ProvenanceStore) RecordAttemptStartUnderOwnership(
+	owner *InvocationOwnership,
+	attemptID, taskID, packageID string,
+	checkpoint int,
+	repository, branch, baselineSHA string,
+	scope []string,
+	authority string,
+	writerID string,
+	sessionID, modelID string,
+) (*AttemptProvenance, error) {
+	if !owner.Held() {
+		return nil, fmt.Errorf("attempt registration requires a live invocation owner: ownership is nil or already released — no write without verified ownership")
+	}
+	return ps.recordAttemptStart(attemptID, taskID, packageID, checkpoint, repository, branch, baselineSHA, scope, authority, writerID, sessionID, modelID)
+}
+
+// recordAttemptStart is the single serialized core for attempt registration.
+// Input validation happens first; the check-then-write sequence (existing
+// identity match, stale-baseline rejection, package-wide writer exclusion and
+// persistence) runs atomically under the store serialization lock so parallel
+// direct admissions produce exactly one registered attempt and explicit
+// blocked outcomes for the losers, with no loser mutation.
+func (ps *ProvenanceStore) recordAttemptStart(
 	attemptID, taskID, packageID string,
 	checkpoint int,
 	repository, branch, baselineSHA string,
@@ -99,7 +145,17 @@ func (ps *ProvenanceStore) RecordAttemptStart(
 	if strings.TrimSpace(baselineSHA) == "" {
 		return nil, fmt.Errorf("baseline SHA cannot be empty: an attempt without a baseline can never be reconciled against a changed HEAD")
 	}
-	
+
+	// U07: serialize the check-then-write sequence under the store lock. A
+	// busy lock is an explicit BLOCKED outcome wrapping ErrLockBusy with no
+	// mutation; the kernel releases it on process death, so no stale PID or
+	// timeout takeover exists.
+	releaseStoreLock, err := ps.acquireStoreLock()
+	if err != nil {
+		return nil, fmt.Errorf("attempt store serialization failed: %w", err)
+	}
+	defer releaseStoreLock()
+
 	// Check if attempt already exists
 	existing, err := ps.LoadAttemptProvenance(attemptID)
 	if err == nil {
@@ -373,6 +429,16 @@ func (ps *ProvenanceStore) ReconcileAttempt(attemptID, newBaselineSHA, reason st
 		return nil, fmt.Errorf("reconciliation requires an explicit reason")
 	}
 
+	// U07: reconciliation identity validation and the record write run under
+	// the same store serialization lock as registration, so a concurrent
+	// admission or second reconciliation cannot interleave with the validated
+	// identity. A busy lock blocks explicitly with no mutation.
+	releaseStoreLock, err := ps.acquireStoreLock()
+	if err != nil {
+		return nil, fmt.Errorf("reconciliation store serialization failed: %w", err)
+	}
+	defer releaseStoreLock()
+
 	provenance, err := ps.LoadAttemptProvenance(attemptID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load attempt for reconciliation: %w", err)
@@ -495,6 +561,38 @@ func (ps *ProvenanceStore) isInScope(filePath string, scope []string) bool {
 		}
 	}
 	return false
+}
+
+// attemptStoreLockName is the stable serialization lock file for the attempt
+// store (U07). It is created once inside the store base path and never
+// unlinked or replaced, so contention is detected by the kernel rather than
+// by stale PID files.
+const attemptStoreLockName = "cwal-attempt-store.lock"
+
+// acquireStoreLock takes the store's nonblocking exclusive serialization lock
+// and returns its release function. The lock serializes the RecordAttemptStart
+// and ReconcileAttempt check-then-write sequences across processes; a busy
+// lock is an explicit BLOCKED outcome wrapping ErrLockBusy with no mutation,
+// and the kernel releases it when the owning process dies. No descriptor
+// leaks on any failure path. This lock is distinct from the invocation lock:
+// holding invocation ownership never recursively locks the store.
+func (ps *ProvenanceStore) acquireStoreLock() (func(), error) {
+	if err := os.MkdirAll(ps.basePath, 0o755); err != nil {
+		return nil, fmt.Errorf("failed to create attempt store directory %s: %w", ps.basePath, err)
+	}
+	dir, err := OpenCommonDirHandle(ps.basePath)
+	if err != nil {
+		return nil, fmt.Errorf("attempt store lock: %w", err)
+	}
+	lock, err := AcquireCoordinationLock(dir, attemptStoreLockName)
+	if err != nil {
+		_ = dir.Close()
+		return nil, fmt.Errorf("attempt store lock: %w", err)
+	}
+	return func() {
+		_ = lock.Release()
+		_ = dir.Close()
+	}, nil
 }
 
 // persistProvenance writes the provenance record to disk.

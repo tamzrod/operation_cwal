@@ -57,6 +57,12 @@ type ContinuationContext struct {
 	Repository      string            `json:"repository"`
 	Branch          string            `json:"branch"`
 	BaselineSHA     string            `json:"baseline_sha"`
+
+	// Ownership is the live invocation owner carried into continuation writes
+	// (U07). It is a process-local handle, never serialized. When set, the
+	// attempt registration validates the owner before writing; when nil, the
+	// store admits directly under its own serialization lock.
+	Ownership *InvocationOwnership `json:"-"`
 }
 
 // ResourceBudget defines the resource limits for a bounded continuation.
@@ -107,21 +113,44 @@ func (bc *BoundedContinuation) StartContinuation(
 		return nil, fmt.Errorf("writer ID is required")
 	}
 	
-	// Record attempt provenance before any mutations
-	provenance, err := bc.provenanceStore.RecordAttemptStart(
-		contCtx.AttemptID,
-		contCtx.TaskID,
-		contCtx.PackageID,
-		contCtx.Checkpoint,
-		contCtx.Repository,
-		contCtx.Branch,
-		contCtx.BaselineSHA,
-		contCtx.Scope,
-		contCtx.Authority,
-		contCtx.WriterID,
-		contCtx.SessionID,
-		contCtx.ModelID,
-	)
+	// Record attempt provenance before any mutations. U07: when the context
+	// carries a live invocation owner, registration runs under that ownership
+	// and validates it before writing; otherwise the store admits directly
+	// under its own serialization lock.
+	var provenance *AttemptProvenance
+	var err error
+	if contCtx.Ownership != nil {
+		provenance, err = bc.provenanceStore.RecordAttemptStartUnderOwnership(
+			contCtx.Ownership,
+			contCtx.AttemptID,
+			contCtx.TaskID,
+			contCtx.PackageID,
+			contCtx.Checkpoint,
+			contCtx.Repository,
+			contCtx.Branch,
+			contCtx.BaselineSHA,
+			contCtx.Scope,
+			contCtx.Authority,
+			contCtx.WriterID,
+			contCtx.SessionID,
+			contCtx.ModelID,
+		)
+	} else {
+		provenance, err = bc.provenanceStore.RecordAttemptStart(
+			contCtx.AttemptID,
+			contCtx.TaskID,
+			contCtx.PackageID,
+			contCtx.Checkpoint,
+			contCtx.Repository,
+			contCtx.Branch,
+			contCtx.BaselineSHA,
+			contCtx.Scope,
+			contCtx.Authority,
+			contCtx.WriterID,
+			contCtx.SessionID,
+			contCtx.ModelID,
+		)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to record attempt provenance: %w", err)
 	}

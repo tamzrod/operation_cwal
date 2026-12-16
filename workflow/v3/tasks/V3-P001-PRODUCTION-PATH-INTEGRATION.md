@@ -64,3 +64,47 @@ Include row evidence, the next actionable microtask in state and its checkpoint 
 
 - MT01–MT13: complete with evidence in CP145–CP152 (see checkpoint records).
 - MT14: completed at CP153 (interrupted attempt 1 resumed under explicit dirty-state recovery authorization; snapshot `/tmp/opencode/mt14-recovery-20261216T010336Z/`, sha256 `496454a7f7f4305963a8f65a52dc62d2f473e32914ea9a6c923c5f5601258fb0`). Focused/full/vet/race EXIT 0. Independent adoption review requested; hold at gate. No readiness gate closed.
+
+## CP154 corrective microtasks (MT15–MT21)
+
+Independent audit [CP153-independent-review.md](../checkpoints/CP153-independent-review.md) (ea71cb18204bd00f31a96bbd1165534096f1e71b) returned FAIL (Slice 1 PARTIAL, Slice 2 PARTIAL, Slice 3 FAIL, Slice 4 FAIL, Slice 5 FAIL). Adoption withheld. MT15–MT21 are bounded corrective microtasks registered under existing CP59 authority; they are not new scope and do not close any readiness gate.
+
+Execution requirements (apply to every row): dependency order only; size each against the existing 20K project-context target and decompose within existing split bounds if oversized; include behavioral acceptance tests through the actual affected production path (not helper-only tests); reproduce the corresponding audit failure before correction and demonstrate it no longer occurs afterward; do not substitute missing production behavior with test fixtures or injected success; preserve previously passing behavioral controls; publish each verified microtask with durable evidence, authoritative state updates, exact remote SHA verification and clean checkout; continue through fresh bounded contexts via standard `operation cwal` entry. After MT21 hold adoption and request independent review of the new immutable candidate; save/register/commit/publish/remotely verify the complete report.
+
+### Finding map (every CP153 audit finding)
+
+| Finding | Summary | Corrective task |
+|---|---|---|
+| S1-01 | Trusted identity remains optional before fetch/registration | MT15 |
+| S1-02 | Distinct attempts bypass writer exclusion (process-local / attempt-scoped only) | MT16 |
+| S1-03 | Stale baseline accepted on registration/reconciliation | MT16 |
+| S2-01 | Missing package ownership accepted for candidates/dependencies | MT15 |
+| S2-02 | Completed foreign CURRENT still receives READY | MT17 |
+| S2-03 | Runtime queue not hydrated in production controller path | MT17 |
+| S3-01 | Default evidence collector cannot pass validation (no command identity/exit/timestamp) | MT18 |
+| S3-02 | Verified inputs can drift before publication (manifest built from then-current changes) | MT18 (immutable evidence capture) + MT19 (manifest/scope enforcement before publish) |
+| S3-03 | Nil manifest bypass in exported publisher | MT19 |
+| S3-04 | First durable identity arrives too late (after push/remote verification) | MT20 |
+| S3-05 | Unconsumed predecessor ignored at startup | MT20 |
+| S3-06 | Successor preparation supplied externally; no integrated coherent-successor proof | MT19 |
+| S4-01 | Normal executable fails at LOAD_CURRENT (UNKNOWN authority) | MT17 |
+| S4-02 | Packet success does not establish executable initialization/authority transition | MT17 |
+| S5 / MT14 gap | End-to-end validation substituted (manual Runtime/controller transitions, injected quiescence/evidence, manual queue/authority, manual successor writes, synthetic identity before push); no proof of normal orchestration | MT21 |
+
+### Slice 6 · P0 (corrective)
+
+| ID and scope | Required result | Negative controls |
+|---|---|---|
+| MT15 — Trusted target and package ownership (S1-01, S2-01). Enforce configured trusted identity before fetch or registration using resolved root; require authoritative package ownership for CURRENT, candidates and dependencies. | Normal path blocks missing/empty trusted target before fetch/registration. Selector/loader rejects missing, ambiguous or foreign ownership for CURRENT, candidate and dependency records with specific diagnostics. | Wrong/other remote with matching branch/upstream/package must block. Missing ownership must not select. Declared foreign ownership remains rejected. Preserve MT01/MT02/MT03 positive controls. |
+| MT16 — Writer exclusion and interrupted-attempt reconciliation (S1-02, S1-03). Enforce package-wide writer exclusion across processes and reconcile baseline/writer/attempt lifecycle. | Second distinct attempt for same package/CURRENT while active attempt exists is blocked without mutation. Changed HEAD/baseline or writer mismatch is detected and requires explicit reconciliation, not silent READY. | Distinct IDs cannot bypass exclusion. Stale baseline after synchronized HEAD change cannot register/reuse as READY. Existing same-attempt resume remains valid only when identity matches. |
+| MT17 — Normal initialization and runtime state hydration (S4-01, S4-02, S2-02, S2-03, S2-01 carry-through). Carry validated authority, CURRENT eligibility and queue through one initialization consumed by the real executable. | Real `cwal-runtime` (no bootstrap-only shortcut) reaches controlled execution boundary past LOAD_CURRENT with validated READ_ONLY authority, hydrated queue/selector inputs, and eligible CURRENT; packet/ready result reflects same initialized state. | UNKNOWN authority cannot reach LOAD_CURRENT failure mode; completed/foreign/ineligible CURRENT cannot return READY; missing queue does not make selection diverge from bootstrap. Missing context/wrong target/dirty still block as before. |
+| MT18 — Production verification evidence (S3-01, S3-02). Capture actual authorized command exits and immutable implementation/state/environment/policy evidence; reject drift before publication. | Default production collector produces validation-passing evidence from actual command execution (identity, explicit exit, timestamp, source/environment/policy fingerprints). Verification binds to immutable inputs and rejects post-verification drift. | Incomplete/quiescence-only/failed/missing-command evidence cannot advance. Mutating implementation or staged scope after verification blocks publication. Previously valid MT05/MT06 evidence rules remain enforced. |
+| MT19 — Coherent scoped publication (S3-03, S3-06, S3-02). Require manifest for every publisher path; scope implementation to authorized work; prepare actionable CURRENT/completion/checkpoint before commit. | All publish entry points reject nil/empty manifest. Manifest is built from authorized pre-verified scope; successor CURRENT, completed previous record, state and checkpoint are coherently prepared and included before commit/push. | Nil manifest cannot publish. Unrelated staged/unstaged files and omitted required files block. Externally missing successor preparation cannot be hidden by in-memory manifest. Foreign changes preserved untouched. |
+| MT20 — Durable recovery and predecessor reconciliation (S3-04, S3-05). Persist durable identity across commit/push/SHA/consumption boundaries and reconcile outstanding predecessors before successor authorization. | Interrupted real publisher at each durability boundary leaves recoverable evidence; restart reconciles without duplicate publication or mutation. Unconsumed predecessor is detected at startup and reconciled before new successor READY/dispatch. | After-push/after-ls-remote interruption cannot produce fresh READY without reconciliation record. Repeated restart after consumption is idempotent. Conflicting remote/lost acknowledgement cannot advance under uncertainty. |
+| MT21 — Process-boundary end-to-end acceptance (S5). Exercise actual runtime orchestration with controlled external boundaries and existing MT11–MT13 instrumentation. | Real runtime path (Run/executeMicrotask/orchestration, not manual controller assembly) completes guarded fixture lifecycle: verified command evidence, coherent publication, exact remote SHA, clean tree, single execution across restarts, zero forbidden invocations. Archive evidence for independent review. | Injected quiescence/evidence/queue/authority/successor/manual identity shortcuts are absent from acceptance path. Forbidden fake invocation is detected. Failed verification/rejected push/SHA mismatch/restart cannot dispatch unverified or completed work. Hold adoption after MT21 pending independent review. |
+
+## Status (CP155 registration)
+
+- MT01–MT13: complete with evidence in CP145–CP152.
+- MT14: completed at CP153; independent adoption review FAILED at CP154 (adoption withheld).
+- MT15–MT21: registered (this checkpoint). MT15 promoted as next actionable microtask; MT16–MT21 pending in dependency order. No corrective implementation started in CP155.

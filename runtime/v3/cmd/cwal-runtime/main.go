@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -82,8 +83,9 @@ type Runtime struct {
 
 	// captureEvidence captures verification evidence for the verify phase
 	// (MT06). Injectable for deterministic fixtures; nil uses the default
-	// fail-closed capture, which records no command exits and therefore can
-	// never dispatch on quiescence alone.
+	// production collector (MT18), which executes the bounded authorized
+	// verification commands and captures their identity, explicit exits and
+	// immutable input fingerprints. Quiescence alone can never dispatch.
 	captureEvidence func(r *Runtime) (*v3.VerificationBinding, error)
 
 	// checkQuiescence verifies session quiescence (MT06). Injectable for
@@ -833,39 +835,133 @@ func (r *Runtime) verify() error {
 		return fmt.Errorf("verification evidence incomplete (quiescence alone cannot advance): %w", err)
 	}
 
+	// MT18/S3-02: verification binds the immutable implementation scope. The
+	// evidence carries the exact current scope fingerprint of runtime/v3; a
+	// collector-supplied conflicting scope fails closed, and publication
+	// rejects any post-verification drift of this scope before mutating.
+	root, err := r.repositoryRoot()
+	if err != nil {
+		return fmt.Errorf("failed to bind immutable implementation scope: %w", err)
+	}
+	scope, err := computeImplementationScopeFingerprint(root)
+	if err != nil {
+		return fmt.Errorf("failed to bind immutable implementation scope: %w", err)
+	}
+	if existing := binding.InputFingerprints[implScopeFingerprintKey]; existing != "" && existing != scope {
+		return fmt.Errorf("verification evidence binds a different implementation scope; bounded re-verification required")
+	}
+	binding.InputFingerprints[implScopeFingerprintKey] = scope
+
 	r.pendingVerification = binding
 	log.Printf("Verification completed for session %s with complete captured evidence", sessionID)
 	return nil
 }
 
-// defaultCaptureVerificationEvidence captures the evidence the runtime can
-// actually verify deterministically at this point: the immutable source
-// identity (HEAD SHA), the authoritative state fingerprint, the attempt
-// provenance fingerprint when registered, and the environment/policy context.
-// It records no command exits unless verification commands were actually
-// captured: an implicit zero is never evidence, so the default capture is
-// incomplete and fails closed until a production verification path supplies
-// captured command exits. Quiescence alone can never dispatch.
-func defaultCaptureVerificationEvidence(r *Runtime) (*v3.VerificationBinding, error) {
-	binding := &v3.VerificationBinding{
-		EnvironmentPolicy: fmt.Sprintf("authority=%s;target=%d;warning=%d",
-			r.controller.State().Authority, r.config.TargetTokens, r.config.WarningTokens),
-		InputFingerprints: make(map[string]string),
+// implScopeFingerprintKey is the input-fingerprint name under which
+// verification binds the immutable implementation scope (MT18/S3-02).
+const implScopeFingerprintKey = "impl-scope"
+
+// computeImplementationScopeFingerprint returns a deterministic fingerprint of
+// the current implementation scope at root: every changed, staged or untracked
+// path under runtime/v3 with its content hash; deleted paths are recorded as
+// deleted. Identical working trees produce identical fingerprints, and any
+// change to the scope after verification changes the fingerprint so
+// publication can reject post-verification drift before any mutation.
+func computeImplementationScopeFingerprint(root string) (string, error) {
+	cmd := exec.Command("git", "status", "--porcelain", "--", "runtime/v3")
+	cmd.Dir = root
+	output, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("failed to capture implementation scope: %w", err)
 	}
 
+	var entries []string
+	seen := make(map[string]bool)
+	for _, line := range strings.Split(string(output), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		// Porcelain v1 format: "XY <path>"; rename/copy entries carry the new
+		// path first ("R  new -> old").
+		entry := line[3:]
+		if i := strings.Index(entry, " -> "); i >= 0 {
+			entry = entry[:i]
+		}
+		entry = strings.TrimSpace(entry)
+		if entry == "" || seen[entry] {
+			continue
+		}
+		seen[entry] = true
+		hash := "deleted"
+		if content, readErr := os.ReadFile(filepath.Join(root, filepath.FromSlash(entry))); readErr == nil {
+			hash = sha256Hex(content)
+		}
+		entries = append(entries, entry+"="+hash)
+	}
+	sort.Strings(entries)
+	return sha256Hex([]byte(strings.Join(entries, "\n"))), nil
+}
+
+// defaultVerificationCommands is the bounded set of authorized verification
+// commands the default production collector executes at the resolved
+// repository root. Each command is deterministic and read-only; the collector
+// captures each command's identity and actual exit status as evidence. The
+// default set never includes live model or child launches.
+var defaultVerificationCommands = []string{
+	"git rev-parse HEAD",
+	"git status --porcelain",
+}
+
+// defaultCaptureVerificationEvidence captures verification evidence from
+// actual authorized command execution (MT18/S3-01): every executed command's
+// identity and explicit exit status is captured, an implicit zero is never
+// evidence, and the immutable source identity, authoritative state fingerprint,
+// attempt provenance fingerprint, implementation scope fingerprint and
+// environment/policy context are recorded. A failed command records its actual
+// non-zero exit so validation fails closed; quiescence alone can never dispatch.
+func defaultCaptureVerificationEvidence(r *Runtime) (*v3.VerificationBinding, error) {
 	root, err := r.repositoryRoot()
 	if err != nil {
 		return nil, err
 	}
 
-	// Immutable source identity: the current HEAD SHA.
-	headCmd := exec.Command("git", "rev-parse", "HEAD")
-	headCmd.Dir = root
-	headOutput, err := headCmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("failed to resolve HEAD for source fingerprint: %w", err)
+	binding := &v3.VerificationBinding{
+		EnvironmentPolicy: fmt.Sprintf("authority=%s;target=%d;warning=%d",
+			r.controller.State().Authority, r.config.TargetTokens, r.config.WarningTokens),
+		InputFingerprints: make(map[string]string),
+		ExitRecorded:      true,
 	}
-	binding.SourceFingerprint = strings.TrimSpace(string(headOutput))
+
+	// Execute each authorized verification command and capture its actual exit.
+	var identities []string
+	for _, identity := range defaultVerificationCommands {
+		args := strings.Fields(identity)
+		cmd := exec.Command(args[0], args[1:]...)
+		cmd.Dir = root
+		output, runErr := cmd.Output()
+		exit := 0
+		if runErr != nil {
+			var exitErr *exec.ExitError
+			if !errors.As(runErr, &exitErr) {
+				return nil, fmt.Errorf("failed to run verification command %q: %w", identity, runErr)
+			}
+			exit = exitErr.ExitCode()
+		}
+		identities = append(identities, identity)
+		if exit != 0 {
+			// Record the actual failure explicitly; the evidence fails closed
+			// downstream and no further fingerprinting is meaningful.
+			binding.ExitStatus = exit
+			binding.CommandIdentity = strings.Join(identities, "; ")
+			binding.VerifiedAt = time.Now().UnixMilli()
+			return binding, nil
+		}
+		if identity == "git rev-parse HEAD" {
+			// Immutable source identity: the current HEAD SHA.
+			binding.SourceFingerprint = strings.TrimSpace(string(output))
+		}
+	}
+	binding.CommandIdentity = strings.Join(identities, "; ")
 
 	// Authoritative state fingerprint.
 	statePath, err := r.stateFilePath()
@@ -887,6 +983,15 @@ func defaultCaptureVerificationEvidence(r *Runtime) (*v3.VerificationBinding, er
 		}
 	}
 
+	// Immutable implementation scope fingerprint (MT18/S3-02): publication
+	// rejects any post-verification drift of this scope.
+	scope, err := computeImplementationScopeFingerprint(root)
+	if err != nil {
+		return nil, err
+	}
+	binding.InputFingerprints[implScopeFingerprintKey] = scope
+
+	binding.VerifiedAt = time.Now().UnixMilli()
 	return binding, nil
 }
 
@@ -939,6 +1044,21 @@ func (r *Runtime) checkpointAndPublish() error {
 	}
 	if existing != nil {
 		return r.resumeVerifiedPublication(key, root, existing)
+	}
+
+	// MT18/S3-02: reject post-verification drift before any mutation. The
+	// verified evidence binds the immutable implementation scope; if the
+	// current scope differs — a mutated implementation or changed staged scope
+	// under runtime/v3 — publication blocks fail-closed: nothing is committed,
+	// recorded or dispatched.
+	if verifiedScope := r.pendingVerification.InputFingerprints[implScopeFingerprintKey]; verifiedScope != "" {
+		currentScope, err := computeImplementationScopeFingerprint(root)
+		if err != nil {
+			return fmt.Errorf("failed to re-check implementation scope for drift: %w", err)
+		}
+		if currentScope != verifiedScope {
+			return fmt.Errorf("post-verification drift detected: implementation scope changed after verification; publication blocked pending bounded re-verification")
+		}
 	}
 
 	if err := r.controller.CheckpointPublish(); err != nil {

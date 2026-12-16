@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 158
+Checkpoint: 159
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -16,12 +16,12 @@ Task: V3-P001-PRODUCTION-PATH-INTEGRATION
 Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
-Microtask: MT18 — Production verification evidence (S3-01, S3-02) under CP59 corrective sequence MT15–MT21
-Attempt: MT18-ATTEMPT-1 (registered before implementation mutation; not completed)
-Adoption: FAIL — production entry withheld. CP153 independent review published at CP154. MT15–MT17 complete. Preserve all independent gates through MT21 and fresh review.
-Next action: After verifying CP158 publication and clean checkout, execute MT18-ATTEMPT-1. Capture authorized verification command exits and immutable implementation, state, environment and policy fingerprints through the default collector. Block missing, failed or incomplete evidence and post-verification drift including staged scope before publication. Preserve MT05/MT06 and MT15–MT17 controls. Run focused/full/vet/race and publish evidence before MT19.
-HEAD: 86f6bf3f7284607f2f25cff91ba82c24a9da0faf
-Baseline meaning: CP157 registered MT17-ATTEMPT-1. CP158 records its completion and controlled normal executable boundary, shared context, eligibility and queue hydration. Evidence in workflow/v3/checkpoints/CP158.md.
+Microtask: MT19 — Coherent scoped publication (S3-03, S3-06, S3-02) under CP59 corrective sequence MT15–MT21
+Attempt: MT19-ATTEMPT-1 (registered before implementation mutation; not completed)
+Adoption: FAIL — production entry withheld. CP153 independent review published at CP154. MT15–MT18 complete. Preserve all independent gates through MT21 and fresh review.
+Next action: Execute MT19-ATTEMPT-1. Require an explicit manifest for every publisher path (nil/empty manifests rejected); scope implementation to authorized work; prepare the actionable successor CURRENT, completed previous record, state and checkpoint coherently before commit/push so externally missing successor preparation cannot be hidden by an in-memory manifest. Block unrelated staged/unstaged files and omitted required files; preserve foreign changes untouched. Preserve MT05/MT06 and MT15–MT18 controls. Run focused/full/vet/race, publish durable evidence, update state/task, verify exact remote SHA and clean checkout. Then promote MT20.
+HEAD: a9b26c60b3ed672b24f658986e5cd7f669de6134
+Baseline meaning: CP158 published at a9b26c6 (MT17 complete; controlled normal executable boundary, shared context, eligibility and queue hydration). CP159 completes MT18-ATTEMPT-1: S3-01/S3-02 reproduced at parent then corrected — the default production collector executes bounded authorized verification commands capturing identity, explicit exits and timestamps; verification binds the immutable implementation scope; publication rejects post-verification drift before any mutation. Session opened on a dirty checkout of verified CP158 duplicates; owner authorized discard and fast-forward before mutation. Focused/full/vet/race EXIT 0. No router/research/V1/V2 changes.
 ## Queued objectives
 - PRIORITY: production-path integration corrective sequence MT15–MT21 (CP153 audit). After MT21 hold adoption and request independent review of new immutable candidate.
 - R1 Deterministic task state and authority: implemented CP127-129; correction and independent validation pending
@@ -37,12 +37,12 @@ Queue is not execution authority; promote bounded slices under versions/v3/EXECU
 Package failed attempts: UNKNOWN historical; 2 newly reconciled CP53 attempts recorded; preserve prior records.
 Current task failed attempts: 0; interrupted unpublished next-task integration and prior unresolved attempts remain UNKNOWN, no completed failure inferred.
 Parent R6 failed attempts: 6 (five preserved plus CP84-RESUME-LOOP-1; no reset)
-Current child attempts: 4 (MT15-ATTEMPT-1 completed successfully at CP156 after owner-authorized reconciliation of the interrupted attempt; MT16-ATTEMPT-1 completed successfully at CP157; MT17-ATTEMPT-1 completed at CP158; MT18-ATTEMPT-1 registered at CP158, no outcome yet). Current R7 continuation failures: 1 newly recorded at CP103; historical R7 count not reconciled.
+Current child attempts: 5 (MT15-ATTEMPT-1 completed successfully at CP156 after owner-authorized reconciliation of the interrupted attempt; MT16-ATTEMPT-1 completed successfully at CP157; MT17-ATTEMPT-1 completed at CP158; MT18-ATTEMPT-1 completed successfully at CP159; MT19-ATTEMPT-1 registered at CP159, no outcome yet). Current R7 continuation failures: 1 newly recorded at CP103; historical R7 count not reconciled.
 Attempt IDs/outcomes: prior detailed ledger preserved at immutable CP115 state; consult matching attempt only before counting/replaying. Owner interruption of post-CP115 corrective session: UNKNOWN local outcome, not counted as a completed failed attempt pending reconciliation.
-Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 complete at CP147; MT09 crash-injection recovery complete at CP148; MT10 initialization consolidation complete at CP149; MT11 bare-command drive complete at CP150; MT12 fixture repair complete at CP151; MT13 invocation-boundary instrumentation complete at CP152 with bounded repair of discovered bootstrap model-boundary invocations; MT14 completed at CP153 (interrupted attempt 1 resumed; independent adoption review failed at CP154). MT15–MT21 corrective sequence registered at CP155; MT15 complete at CP156 (interrupted attempt reconciled under explicit owner authorization; S1-01/S2-01 reproduced then corrected); MT16 complete at CP157 (S1-02/S1-03 reproduced at parent then corrected; writer exclusion and baseline reconciliation enforced); MT17 complete at CP158; MT18 promoted. Prior detailed lineage in CP115 state.
+Split lineage: R6 SPLIT_PENDING; CP53A/B and MT01 history preserved; MT08 complete at CP147; MT09 crash-injection recovery complete at CP148; MT10 initialization consolidation complete at CP149; MT11 bare-command drive complete at CP150; MT12 fixture repair complete at CP151; MT13 invocation-boundary instrumentation complete at CP152 with bounded repair of discovered bootstrap model-boundary invocations; MT14 completed at CP153 (interrupted attempt 1 resumed; independent adoption review failed at CP154). MT15–MT21 corrective sequence registered at CP155; MT15 complete at CP156 (interrupted attempt reconciled under explicit owner authorization; S1-01/S2-01 reproduced then corrected); MT16 complete at CP157 (S1-02/S1-03 reproduced at parent then corrected; writer exclusion and baseline reconciliation enforced); MT17 complete at CP158; MT18 complete at CP159 (S3-01/S3-02 reproduced at parent then corrected; default collector evidence and immutable scope binding with pre-publication drift rejection); MT19 promoted. Prior detailed lineage in CP115 state.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP158.md
+Checkpoint record: workflow/v3/checkpoints/CP159.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP121 V2 control snapshot preserved at f57aaf5836c06d9e4d8a461c658cc2b4423030f8; owner authorizes V3 governance migration at CP122. Owner reports CP123 looping execution stopped; local quiescence and overlay unverified. Reconcile before edits. Prior corrective attempt outcome unknown; no failure inferred. CP123 interruption is not a completed failed attempt; preserve counters. Migration attempt registration was not demonstrated (state remained 0). CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

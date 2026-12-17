@@ -9,7 +9,7 @@ import (
 // This typed error replaces string-based pattern matching for reliable detection.
 type LoopDetectionError struct {
 	SessionID string
-	Detection string // Type of detection: "exact_cycle", "ten_command_cycle", "normalized_repetition", "no_progress"
+	Detection string // Type of detection: "exact_cycle", "short_cycle", "ten_command_cycle", "normalized_repetition", "no_progress"
 	Details   string
 }
 

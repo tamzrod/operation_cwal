@@ -159,6 +159,31 @@ func (cd *CycleDetector) DetectTenCommandCycle() (bool, []CommandRecord) {
 	return false, nil
 }
 
+// DetectShortCycle detects repeated short cycles (e.g., ABAB, ABCABC) where the
+// same sequence of completed tool calls repeats with identical results. Two
+// consecutive halves of equal length k (2 <= k < 10) are compared by tool name,
+// normalized input and output; identical outputs across both halves are the
+// no-progress signal, while changing results indicate legitimate polling or
+// advancing work. Longer cycles remain covered by DetectTenCommandCycle.
+func (cd *CycleDetector) DetectShortCycle() (bool, []CommandRecord) {
+	for cycleLength := 2; cycleLength < 10; cycleLength++ {
+		if len(cd.history) < cycleLength*2 {
+			continue
+		}
+		prevCycle := cd.history[len(cd.history)-2*cycleLength : len(cd.history)-cycleLength]
+		lastCycle := cd.history[len(cd.history)-cycleLength:]
+		if shortCyclesEqual(prevCycle, lastCycle) {
+			// Copy both halves into a fresh slice: appending directly to a
+			// history sub-slice could overwrite live history entries.
+			combined := make([]CommandRecord, 0, 2*cycleLength)
+			combined = append(combined, prevCycle...)
+			combined = append(combined, lastCycle...)
+			return true, combined
+		}
+	}
+	return false, nil
+}
+
 // DetectNormalizedRepetition detects read-only evidence repetition with normalization.
 func (cd *CycleDetector) DetectNormalizedRepetition() (bool, []CommandRecord) {
 	if len(cd.history) < 3 {
@@ -339,6 +364,19 @@ func (w *Watchdog) monitorSessionWithExport(export *SessionExport) error {
 			SessionID: "", // Will be set by caller if needed
 			Detection: "exact_cycle",
 			Details:   "exact command cycle detected",
+		}
+	}
+
+	// Check for repeated short cycles (e.g., ABAB, ABCABC) with identical
+	// results. Alternating repetition evades the consecutive-repeat detectors
+	// while each iteration still ingests new completed events, so without this
+	// check an active short-cycle loop never reaches the no-progress threshold.
+	shortCycle, _ := w.cycleDetector.DetectShortCycle()
+	if shortCycle {
+		return &LoopDetectionError{
+			SessionID: "", // Will be set by caller if needed
+			Detection: "short_cycle",
+			Details:   "repeated short cycle detected with identical results",
 		}
 	}
 
@@ -794,6 +832,29 @@ func cyclesEqual(cycle1, cycle2 []CommandRecord) bool {
 
 	for i := range cycle1 {
 		if !commandsNormalizedEqual(cycle1[i], cycle2[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// shortCyclesEqual compares two equal-length command sequences for short-cycle
+// repetition: tool name, normalized input (ignoring timestamp-like fields) and
+// identical output. Identical outputs across both halves are the no-progress
+// signal; changing results indicate legitimate polling or advancing work and
+// must not be mistaken for a repeated tool call.
+func shortCyclesEqual(cycle1, cycle2 []CommandRecord) bool {
+	if len(cycle1) != len(cycle2) {
+		return false
+	}
+
+	for i := range cycle1 {
+		a, b := cycle1[i], cycle2[i]
+		if a.Name != b.Name || a.Output != b.Output {
+			return false
+		}
+		if normalizeCommand(a) != normalizeCommand(b) {
 			return false
 		}
 	}

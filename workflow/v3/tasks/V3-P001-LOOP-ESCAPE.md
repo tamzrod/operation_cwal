@@ -20,6 +20,53 @@ Determine why a managed worker can keep issuing tool calls without meaningful pr
 
 While executing any CWAL unit: on three repetitions of the same tool request/result with no new evidence or two repeats of a short sequence, do not call those tools again. Make one different, bounded diagnostic check of the specific blocker. If unresolved, save concise diagnostic and yield with the last verified checkpoint and exact recovery action. Model self-check is a fallback, not a replacement for independent monitoring.
 
+## LD01-ATTEMPT-1 findings and evidence (2026-12-18)
+
+### Launcher/monitor path trace (work order step 1)
+
+Bounded read-only observations, each with timeout; no raw prompts, secrets or full exports captured:
+
+1. Host process/cron/timer scan: no Night Shift launcher process, crontab entry or systemd timer exists. The only relevant running processes are the owner-managed `opencode serve` session and unrelated system daemons. No cwal-runtime or watchdog process is running.
+2. Local manager/session diagnostic artifacts: no cwal/night-shift journal, log or lease files exist in the repository or the OpenCode data directory (~/.local/share/opencode).
+3. Night Shift artifacts: /home/sysadmin/cwal-night-shift.pid (pid 2999309) and /home/sysadmin/.cwal-night-shift.lock (empty), both last modified 2026-12-16 19:20:54 +0800; the pid is not running. No script under the home directory references these artifacts.
+
+Conclusion: the actual Night Shift control lives outside this repository and is not observable on this host. The only supervisory path observable in-repository is the candidate Go runtime: cmd/cwal-runtime executeMicrotask → Watchdog.MonitorSessionWithInterruption → InterruptOnLoopDetection (managed-session only, native interrupt with acknowledgement plus authoritative inactive confirmation) → OutcomeInterrupted, which fails closed and never advances.
+
+### Reproduced defect (work order step 3)
+
+A deterministic checker blind spot was reproduced through the production ingestion path (fake command runner, pinned v2.2.5 schema fixtures):
+
+- ABAB and ABCABC alternating cycles of completed tool calls with identical results were NOT detected. DetectExactCycle and DetectNormalizedRepetition only see consecutive repeats; DetectTenCommandCycle requires 20+ events and matches only length-10 cycles; and because each iteration ingests new completed events, RecordProgress() fires on every poll so the no-progress threshold is never reached. A managed worker can therefore keep issuing tool calls without meaningful progress indefinitely.
+- Red evidence: TestShortCycleABABThroughProductionPath and TestShortCycleABCABCThroughProductionPath failed with "expected LoopDetectionError ... got <nil>" before the correction.
+
+### Minimal correction (in-repo boundary)
+
+- CycleDetector.DetectShortCycle: two consecutive equal-length halves (k=2..9) compared by tool name, normalized input (timestamp-like fields ignored) and identical output. Identical outputs across both halves are the no-progress signal; changing results (legitimate polling or advancing work) are not flagged. Evidence slices are copied into a fresh slice so detection never corrupts live history.
+- Wired into monitorSessionWithExport as typed detection "short_cycle" (LoopDetectionError), flowing through the existing verified escape: one terminal diagnostic per detection → managed-only interrupt with ack plus inactive confirmation → INTERRUPTED outcome, never success, no advancement. Unmanaged sessions, failed ack or still-active sessions block safely via the existing integration.
+- No new persistence mechanism was invented; the detection cause and evidence ride in the typed error and are logged by the runtime's fail-closed path.
+
+### Verification (real exits)
+
+- Focused short-cycle tests (new, watchdog_short_cycle_test.go): EXIT 0 — red before correction, green after.
+- Existing watchdog/cycle/interrupt/loop/no-progress/ingest tests: EXIT 0.
+- Full Go suite (go test ./... -count=1): EXIT 0.
+- go vet ./...: EXIT 0.
+- go test -race ./... -count=1: EXIT 0.
+
+Control coverage: deterministic exact repeat (existing), AB/ABC short cycle (detected), normalized repeat with noisy timestamps (detected), duplicate/stale export not double-counted (dedup verified), progress resets detection (novel intervening evidence), productive non-cyclic work negative control, changing-output polling negative control, one interrupt at most (call count asserted), refusal for unmanaged session, interruption never treated as success.
+
+### Concrete blocker (work order step 4)
+
+The actual Night Shift launcher control lives outside this repository and is not observable on this host (stale pid/lock artifacts only; no process, cron, timer or script). Per the work order, candidate-only changes must not be presented as fixing the live launcher.
+
+Minimal integration requirement for full LD01 closure:
+
+1. The Night Shift launcher must either run the Go watchdog supervisory path (cwal-runtime executeMicrotask with MonitorSessionWithInterruption) or expose its own loop-detection/escape contract for equivalence review.
+2. The launcher must record attributable session/attempt identity and terminal exit/ack state so escape outcomes are observable and verifiable.
+3. Owner-managed fresh-session selection must consume the INTERRUPTED outcome (never success) before selecting a fresh session.
+
+Status: BLOCKED on live-launcher escape verification; the in-repo checker defect is reproduced, corrected and verified. Counters preserved; no failure increment for an incomplete attempt; U14 not advanced.
+
 ## Completion and continuation
 
 20K project context target, warning 16K; separate accounting; no new context expansion to chase a missing log. Use the existing LD01 registration in state and confirm local ownership before mutation. Publish a scoped checkpoint only with verified evidence, remote equality and clean tree. On success restore original production-path CURRENT at U14; CP179 located the existing U14-ATTEMPT-1 registration. Resume that identity in fresh context using the CP179 recovery instructions. On blocker preserve evidence and stop, not advance. CP163 production hold, plan revision, all 26 units, independent U24–U26 and failure accounting stay untouched.

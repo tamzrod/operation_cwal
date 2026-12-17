@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 179
+Checkpoint: 180
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -15,15 +15,15 @@ Authority extension (CP178): Owner explicitly orders a bounded tool-loop check, 
 Scope: LD01 is the temporary owner-authorized priority insertion before U14. V3-ROAD-001 remains the governing corrective road within planning/V3-RUNTIME-FIRST-ROADMAP.md; approved revision 41937210d284dafb3409e33a8473c137321fdccc. Standalone deterministic Go controller/watchdog, harness adapters, one executing model session, 20K target, preserve V2 ICC and original frozen research acceptance. No autonomous model child launches, no main/PR/merge/force or permission escalation. Continue bounded slices without routine confirmation; stop at real blocker, independent role/safety gate, context/runtime bound or completion.
 ## CURRENT
 Task: V3-P001-LOOP-ESCAPE
-Status: IN_PROGRESS
+Status: BLOCKED_PENDING_OWNER_DECISION
 Task record: workflow/v3/tasks/V3-P001-LOOP-ESCAPE.md
 Role: bounded implementer
-Microtask: LD01 — bounded tool-loop diagnostic and escape; pending local preflight. V3-ROAD-001 remains 13/26 complete (U01–U13).
-Attempt: V3-P001-LD01-ATTEMPT-1 (registered at CP178, pending fresh worker preflight).
+Microtask: LD01 — in-repo checker defect reproduced, corrected and verified (short-cycle ABAB/ABCABC blind spot; focused/full/vet/race EXIT 0). Live-launcher escape verification BLOCKED: Night Shift control is external/unobservable on this host (stale pid/lock artifacts only). V3-ROAD-001 remains 13/26 complete (U01–U13).
+Attempt: V3-P001-LD01-ATTEMPT-1 (registered at CP178). Blocked, not a completed unsuccessful attempt; no failure counter increment. Evidence in task record and CP180.
 Adoption: FAIL — production entry withheld. CP162 candidate 5c85ab4e4282f352a33508ce0aa5859f219970ae. S1 PARTIAL, S2 PASS, S3 FAIL, S4 PARTIAL, S5 PARTIAL.
-Next action: On a fresh owner-managed session via operation cwal, perform existing local repository/branch/upstream, single-writer and clean-checkout preflight. Execute only LD01 in the named task record; first trace the actual launcher/monitor path and bounded read-only diagnostic evidence, then reproduce and test the smallest necessary loop escape correction (or report an explicit blocker). No live trial or automatic child launch. On verified LD01 completion with a usable escape path, publish scoped evidence, verify remote SHA and clean tree, restore CURRENT to V3-P001-PRODUCTION-PATH-INTEGRATION and the original U14 work order under its frozen plan; resume the existing U14-ATTEMPT-1 registration per CP179 before any U14 mutation and revalidate the saved implementation against the post-LD01 baseline. Continue fresh; do not advance U14 if LD01 is blocked.
-HEAD: 215533f2eb341907d4faf19cfde5c73de02f05de
-Baseline meaning: CP179 reconciles the unpublished U14 fork with the CP178 LD01 activation. CP178 remains authoritative. No attempt reset, roadmap advancement or LD01 outcome.
+Next action: Owner decision required before any advancement: (a) accept the verified in-repo LD01 correction plus the recorded external-launcher boundary and minimal integration requirement as LD01 resolution, then restore CURRENT to V3-P001-PRODUCTION-PATH-INTEGRATION and resume U14-ATTEMPT-1 per CP179 recovery instructions; or (b) provide Night Shift launcher observability/integration so the live escape path can be verified. Do not advance U14 while LD01 is blocked. No live trial or automatic child launch.
+HEAD: e32d30caf8c84542b9933ea88ad0e370b2f871c8
+Baseline meaning: CP180 records the LD01 attempt outcome without roadmap advancement, attempt reset or U14 progression. CP178 remains authoritative for LD01 activation; CP179 remains authoritative for U14 recovery identity.
 ## Queued objectives
 - PRIORITY INSERT: LD01; then restore the exact original U14 successor only on verified diagnostic completion.
 - PRIORITY: execute V3-ROAD-001 U01–U23 then hold for independent U24–U26, one durable verdict and stop. CP163 adoption FAIL and A–F remain open until independent evidence.
@@ -47,7 +47,7 @@ V3-ROAD-001 attempt ledger: U01-ATTEMPT-1 registered at CP164 and completed succ
 Recovered attempt: V3-ROAD-001-U14-ATTEMPT-1 registered at 3916fbf, local implementation at 85cb881 on recovery/u14-85cb881. Held pending LD01 and revalidation. No failure or accepted completion counted. See CP179.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP179.md
+Checkpoint record: workflow/v3/checkpoints/CP180.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP121 V2 control snapshot preserved at f57aaf5836c06d9e4d8a461c658cc2b4423030f8; owner authorizes V3 governance migration at CP122. Owner reports CP123 looping execution stopped; local quiescence and overlay unverified. Reconcile before edits. Prior corrective attempt outcome unknown; no failure inferred. CP123 interruption is not a completed failed attempt; preserve counters. Migration attempt registration was not demonstrated (state remained 0). CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

@@ -58,6 +58,7 @@ func mt07FixtureRepo(t *testing.T) (string, string) {
 	mt07RunGit(t, root, "config", "user.name", "test")
 	mt07RunGit(t, root, "remote", "add", "origin", remote)
 
+	mt07WriteFile(t, root, ".gitignore", ".cwal/\n")
 	mt07WriteFile(t, root, "workflow/v3/state.md", "# State\nCheckpoint: 144\nTask: MT07-TASK\n")
 	mt07WriteFile(t, root, "workflow/v3/tasks/MT07-TASK.md", "# Task\nStatus: IN_PROGRESS\nPackage: V3-P001\n")
 	mt07WriteFile(t, root, "workflow/v3/checkpoints/CP144.md", "# CP144 baseline\n")
@@ -154,6 +155,17 @@ func TestMT07PublicationPublishesExactCommit(t *testing.T) {
 		t.Fatalf("create checkpoint: %v", err)
 	}
 	data.Manifest = manifest
+	// U15: direct callers bind the same sealed expectation proof.
+	parent := strings.TrimSpace(mt07RunGit(t, root, "rev-parse", "HEAD"))
+	data.Publication = &PublicationIdentityRecord{
+		TransitionKey:       "CP144/MT07-TASK",
+		PackageID:           "V3-P001",
+		CheckpointNumber:    145,
+		TaskID:              "MT07-TASK",
+		ParentSHA:           parent,
+		Phase:               PublicationPhasePending,
+		ManifestFingerprint: manifest.Fingerprint(),
+	}
 
 	if err := ac.PublishAtomicCheckpoint(data); err != nil {
 		t.Fatalf("publish with manifest: %v", err)
@@ -209,6 +221,16 @@ func TestMT07UnrelatedStagedFileBlocksPublication(t *testing.T) {
 		t.Fatalf("create checkpoint: %v", err)
 	}
 	data.Manifest = manifest
+	parent := strings.TrimSpace(mt07RunGit(t, root, "rev-parse", "HEAD"))
+	data.Publication = &PublicationIdentityRecord{
+		TransitionKey:       "CP144/MT07-TASK",
+		PackageID:           "V3-P001",
+		CheckpointNumber:    145,
+		TaskID:              "MT07-TASK",
+		ParentSHA:           parent,
+		Phase:               PublicationPhasePending,
+		ManifestFingerprint: manifest.Fingerprint(),
+	}
 
 	err = ac.PublishAtomicCheckpoint(data)
 	if err == nil || !strings.Contains(err.Error(), "unrelated staged file(s) block publication") {
@@ -330,6 +352,16 @@ func TestMT07ContentMismatchBlocksPush(t *testing.T) {
 		t.Fatalf("create checkpoint: %v", err)
 	}
 	data.Manifest = manifest
+	parent := strings.TrimSpace(mt07RunGit(t, root, "rev-parse", "HEAD"))
+	data.Publication = &PublicationIdentityRecord{
+		TransitionKey:       "CP144/MT07-TASK",
+		PackageID:           "V3-P001",
+		CheckpointNumber:    145,
+		TaskID:              "MT07-TASK",
+		ParentSHA:           parent,
+		Phase:               PublicationPhasePending,
+		ManifestFingerprint: manifest.Fingerprint(),
+	}
 
 	err = ac.PublishAtomicCheckpoint(data)
 	if err == nil || !strings.Contains(err.Error(), "does not match manifest fingerprint") {

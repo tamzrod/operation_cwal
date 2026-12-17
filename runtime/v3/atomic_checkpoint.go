@@ -717,6 +717,36 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 	if err := ValidateSuccessorPreparation(ac.repoRoot, manifest); err != nil {
 		return err
 	}
+
+	// U15: bind every publication to the same sealed expectation proof. A direct
+	// advancing caller must supply a coherent publication identity (manifest
+	// fingerprint + parent + transition identity) so scoped staging, the actual
+	// committed parent and the committed tree are all validated against one
+	// sealed expectation. Missing or mismatched proof fails closed before any
+	// mutation.
+	pub := checkpointData.Publication
+	if pub == nil {
+		return fmt.Errorf("sealed publication proof required: publication identity cannot be nil")
+	}
+	if strings.TrimSpace(pub.ParentSHA) == "" {
+		return fmt.Errorf("sealed publication proof missing parent SHA")
+	}
+	if pub.ManifestFingerprint != manifest.Fingerprint() {
+		return fmt.Errorf("sealed publication proof manifest fingerprint mismatch: record %s manifest %s", pub.ManifestFingerprint, manifest.Fingerprint())
+	}
+	if pub.CheckpointNumber != manifest.CheckpointNumber {
+		return fmt.Errorf("sealed publication proof checkpoint mismatch: record CP%d manifest CP%d", pub.CheckpointNumber, manifest.CheckpointNumber)
+	}
+	if strings.TrimSpace(pub.TaskID) == "" || pub.TaskID != manifest.TaskID {
+		return fmt.Errorf("sealed publication proof task mismatch: record %q manifest %q", pub.TaskID, manifest.TaskID)
+	}
+	headBefore, err := ac.getCurrentGitSHA()
+	if err != nil {
+		return fmt.Errorf("failed to read HEAD before publication: %w", err)
+	}
+	if headBefore != pub.ParentSHA {
+		return fmt.Errorf("sealed publication proof parent mismatch: HEAD %s expected %s", headBefore, pub.ParentSHA)
+	}
 	if err := ac.validateNoUnrelatedStaged(manifest); err != nil {
 		return err
 	}
@@ -751,10 +781,10 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 		return fmt.Errorf("failed to get local git SHA: %w", err)
 	}
 
-	// MT07: validate the actual commit against the manifest and require a
-	// clean exit for the manifest paths before any push. A mismatch blocks
-	// publication; the local commit is preserved for reconciliation, never
-	// discarded or force-pushed over.
+	// MT07/U15: validate the actual commit against the sealed expectation and
+	// require a clean exit for the manifest paths before any push. A mismatch
+	// blocks publication; the local commit is preserved for reconciliation,
+	// never discarded or force-pushed over.
 	if manifest != nil {
 		if err := ac.ValidateCommitAgainstManifest(localSHA, manifest); err != nil {
 			return fmt.Errorf("publication blocked by manifest validation: %w", err)
@@ -762,6 +792,31 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 		if err := ac.verifyManifestPathsClean(manifest); err != nil {
 			return fmt.Errorf("publication did not exit clean: %w", err)
 		}
+	}
+	// U15: validate actual committed parent and tree against the sealed
+	// expectation. The parent must be the sealed parent SHA and the committed
+	// tree must contain exactly the manifest paths (no extra/missing) with
+	// content already proven to match the sealed fingerprints above.
+	parentOut, err := ac.gitCommand("git", "rev-parse", localSHA+"^").Output()
+	if err != nil {
+		return fmt.Errorf("failed to resolve committed parent for %s: %w", localSHA, err)
+	}
+	actualParent := strings.TrimSpace(string(parentOut))
+	if actualParent != pub.ParentSHA {
+		return fmt.Errorf("publication blocked: committed parent %s does not match sealed parent %s", actualParent, pub.ParentSHA)
+	}
+	treeOut, err := ac.gitCommand("git", "rev-parse", localSHA+"^{tree}").Output()
+	if err != nil {
+		return fmt.Errorf("failed to resolve committed tree for %s: %w", localSHA, err)
+	}
+	if strings.TrimSpace(string(treeOut)) == "" {
+		return fmt.Errorf("publication blocked: committed tree for %s is empty", localSHA)
+	}
+	// Tree content equivalence is enforced by ValidateCommitAgainstManifest
+	// (exact path set + per-path sealed fingerprint match). The sealed manifest
+	// fingerprint binds the full expected tree content. Reconfirm binding.
+	if pub.ManifestFingerprint != manifest.Fingerprint() {
+		return fmt.Errorf("publication blocked: sealed manifest fingerprint changed during publication")
 	}
 
 	// MT20/S3-04: advance the durable record to the committed boundary only

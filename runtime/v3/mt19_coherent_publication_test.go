@@ -221,6 +221,16 @@ func TestMT19UnrelatedUnstagedFileBlocksPublication(t *testing.T) {
 		t.Fatalf("build manifest: %v", err)
 	}
 	data.Manifest = manifest
+	parent := strings.TrimSpace(mt07RunGit(t, root, "rev-parse", "HEAD"))
+	data.Publication = &PublicationIdentityRecord{
+		TransitionKey:       "CP144/MT07-TASK",
+		PackageID:           "V3-P001",
+		CheckpointNumber:    145,
+		TaskID:              "MT07-TASK",
+		ParentSHA:           parent,
+		Phase:               PublicationPhasePending,
+		ManifestFingerprint: manifest.Fingerprint(),
+	}
 
 	err = ac.PublishAtomicCheckpoint(data)
 	if err == nil || !strings.Contains(err.Error(), "unrelated unstaged file(s) block publication") {
@@ -257,6 +267,17 @@ func TestMT19CoherentPublicationPublishes(t *testing.T) {
 		t.Fatalf("create checkpoint: %v", err)
 	}
 	data.Manifest = manifest
+	// U15: direct callers bind the same sealed expectation proof.
+	parent := strings.TrimSpace(mt07RunGit(t, root, "rev-parse", "HEAD"))
+	data.Publication = &PublicationIdentityRecord{
+		TransitionKey:       "CP144/MT07-TASK",
+		PackageID:           "V3-P001",
+		CheckpointNumber:    145,
+		TaskID:              "MT07-TASK",
+		ParentSHA:           parent,
+		Phase:               PublicationPhasePending,
+		ManifestFingerprint: manifest.Fingerprint(),
+	}
 
 	if err := ac.PublishAtomicCheckpoint(data); err != nil {
 		t.Fatalf("coherent publication must succeed: %v", err)

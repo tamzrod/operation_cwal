@@ -1533,7 +1533,11 @@ func (r *Runtime) publicationImplementationPaths(root string) ([]string, error) 
 
 // resolveVerifiedSuccessor binds the verified publication identity to the
 // captured verification evidence and resolves exactly one coherent successor
-// through the controller's MT05/MT06 completion resolution.
+// through the controller's MT05/MT06 completion resolution. The successor
+// prepared during preparation is bound across selection and resolution (U12):
+// revalidation rejects drift before the replay key is consumed instead of
+// substituting a new winner after consumption. An empty preparedNext falls
+// back to the internal pre-check freeze.
 func (r *Runtime) resolveVerifiedSuccessor(publicationSHA string) (*v3.VerifiedSuccessor, error) {
 	key, err := r.controller.TransitionKey()
 	if err != nil {
@@ -1545,7 +1549,7 @@ func (r *Runtime) resolveVerifiedSuccessor(publicationSHA string) (*v3.VerifiedS
 
 	binding := *r.pendingVerification
 	binding.PublicationIdentity = publicationSHA
-	return r.controller.ResolveVerifiedPublication(key, &binding)
+	return r.controller.ResolveVerifiedPublicationForPrepared(key, &binding, r.preparedNext)
 }
 
 // logVerifiedSuccessor reports the single coherent successor prepared on a

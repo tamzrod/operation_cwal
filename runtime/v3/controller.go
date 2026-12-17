@@ -299,11 +299,30 @@ type VerifiedSuccessor struct {
 // MT04 advancement only when the publication is verified (MT06). Successor
 // selection is pre-checked before the replay key is consumed, so a selection
 // failure never burns the key and a corrected valid request remains usable
-// exactly once. Failed, incomplete or stale evidence stops explicitly without
+// exactly once. The pre-checked eligible identity is frozen and bound across
+// selection and resolution (U12): the dispatched successor is exactly the
+// prepared action, and revalidation may reject a change but never substitutes
+// a new winner. Failed, incomplete or stale evidence stops explicitly without
 // preparing or persisting any successor. This method is the completion
 // resolution point: it is invoked only after a verified publication exists,
 // which is why it does not re-gate on the lifecycle state.
 func (c *Controller) ResolveVerifiedPublication(key string, binding *VerificationBinding) (*VerifiedSuccessor, error) {
+	return c.resolveVerifiedPublication(key, binding, "")
+}
+
+// ResolveVerifiedPublicationForPrepared binds one prepared eligible action
+// across selection and resolution (U12): the frozen identity prepared during
+// successor preparation is revalidated against current selection before the
+// replay key is consumed. A mismatched or failed revalidation stops explicitly
+// without advancing, without substituting a new winner and without persisting
+// exhaustion artifacts, so the key remains usable for a corrected request
+// exactly once. An empty preparedTask falls back to the internal pre-check
+// freeze of ResolveVerifiedPublication.
+func (c *Controller) ResolveVerifiedPublicationForPrepared(key string, binding *VerificationBinding, preparedTask string) (*VerifiedSuccessor, error) {
+	return c.resolveVerifiedPublication(key, binding, strings.TrimSpace(preparedTask))
+}
+
+func (c *Controller) resolveVerifiedPublication(key string, binding *VerificationBinding, preparedTask string) (*VerifiedSuccessor, error) {
 	if c == nil || strings.TrimSpace(key) == "" {
 		return nil, fmt.Errorf("invalid transition request")
 	}
@@ -318,12 +337,26 @@ func (c *Controller) ResolveVerifiedPublication(key string, binding *Verificatio
 		}}, nil
 	}
 
-	// Pre-check successor selection before the replay key is consumed (MT05
-	// corrected-request semantics): a selection failure must not burn the key.
-	if _, err := c.nextTaskSelector.SelectNextEligible(c.state); err != nil {
+	// Freeze one prepared eligible action before the replay key is consumed
+	// (MT05 corrected-request semantics): a selection failure must not burn
+	// the key. A successor prepared during preparation is revalidated against
+	// current selection; otherwise the pre-check selects and freezes the
+	// identity. Revalidation may reject a change but never substitutes a new
+	// winner (U12).
+	frozenTask := preparedTask
+	selected, err := c.nextTaskSelector.SelectNextEligible(c.state)
+	if err != nil {
 		return &VerifiedSuccessor{Decision: TransitionDecision{
 			Stop:   true,
 			Reason: fmt.Sprintf("next-task selection failed: %v", err),
+		}}, nil
+	}
+	if frozenTask == "" {
+		frozenTask = selected
+	} else if selected != frozenTask {
+		return &VerifiedSuccessor{Decision: TransitionDecision{
+			Stop:   true,
+			Reason: fmt.Sprintf("prepared successor %q is no longer the selected eligible action %q; refusing to substitute", frozenTask, selected),
 		}}, nil
 	}
 
@@ -344,6 +377,15 @@ func (c *Controller) ResolveVerifiedPublication(key string, binding *Verificatio
 		return &VerifiedSuccessor{Decision: TransitionDecision{
 			Stop:   true,
 			Reason: fmt.Sprintf("successor preparation failed: %v", err),
+		}}, nil
+	}
+	// Bind the frozen identity across resolution (U12): the revalidated
+	// selection must equal the prepared eligible action. Any drift stops
+	// explicitly without dispatching or persisting a substituted successor.
+	if nextTask != frozenTask {
+		return &VerifiedSuccessor{Decision: TransitionDecision{
+			Stop:   true,
+			Reason: fmt.Sprintf("revalidated successor selection %q differs from prepared eligible action %q; refusing to substitute", nextTask, frozenTask),
 		}}, nil
 	}
 	successor.NextTask = nextTask

@@ -67,6 +67,10 @@ Minimal integration requirement for full LD01 closure:
 
 Status: BLOCKED on live-launcher escape verification; the in-repo checker defect is reproduced, corrected and verified. Counters preserved; no failure increment for an incomplete attempt; U14 not advanced.
 
+## Resolution (owner decision, 2026-12-18)
+
+Owner switched to manual mode and reported Night Shift off ("switched to manual mode night shift is now off. then continue naturally"). Per CP180 next action option (a), this is accepted as LD01 resolution: the verified in-repo short-cycle correction plus the recorded external-launcher boundary and minimal integration requirement stand as the LD01 outcome; the live Night Shift launcher is deactivated, so live-launcher escape verification no longer gates advancement. LD01-ATTEMPT-1 remains blocked-not-failed (no counter increment). CURRENT restored to V3-P001-PRODUCTION-PATH-INTEGRATION; U14-ATTEMPT-1 resumed per CP179.
+
 ## Completion and continuation
 
 20K project context target, warning 16K; separate accounting; no new context expansion to chase a missing log. Use the existing LD01 registration in state and confirm local ownership before mutation. Publish a scoped checkpoint only with verified evidence, remote equality and clean tree. On success restore original production-path CURRENT at U14; CP179 located the existing U14-ATTEMPT-1 registration. Resume that identity in fresh context using the CP179 recovery instructions. On blocker preserve evidence and stop, not advance. CP163 production hold, plan revision, all 26 units, independent U24–U26 and failure accounting stay untouched.

@@ -22,7 +22,7 @@ While executing any CWAL unit: on three repetitions of the same tool request/res
 
 ## Completion and continuation
 
-20K project context target, warning 16K; separate accounting; no new context expansion to chase a missing log. Register LD01 according to state and confirm local ownership before mutation. Publish a scoped checkpoint only with verified evidence, remote equality and clean tree. On success restore original production-path CURRENT at U14; no U14 attempt has been started. Register it separately in fresh context. On blocker preserve evidence and stop, not advance. CP163 production hold, plan revision, all 26 units, independent U24–U26 and failure accounting stay untouched.
+20K project context target, warning 16K; separate accounting; no new context expansion to chase a missing log. Use the existing LD01 registration in state and confirm local ownership before mutation. Publish a scoped checkpoint only with verified evidence, remote equality and clean tree. On success restore original production-path CURRENT at U14; CP179 located the existing U14-ATTEMPT-1 registration. Resume that identity in fresh context using the CP179 recovery instructions. On blocker preserve evidence and stop, not advance. CP163 production hold, plan revision, all 26 units, independent U24–U26 and failure accounting stay untouched.
 
 Original U14 next action at immutable CP177:
 

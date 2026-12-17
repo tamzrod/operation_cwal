@@ -43,10 +43,6 @@ func (r *Runtime) prepareSuccessor() error {
 	if sha256Hex([]byte(state)) != b.InputFingerprints[v3.ManifestStatePath] {
 		return fmt.Errorf("verified state differs from initialization")
 	}
-	updated, err := advanceState(state, current, next, head, cp)
-	if err != nil {
-		return err
-	}
 	workflow := filepath.Join(root, "workflow", "v3")
 	// Reject redirected control paths before any write, including a symlink
 	// to an otherwise valid task record.
@@ -61,21 +57,22 @@ func (r *Runtime) prepareSuccessor() error {
 	if err != nil {
 		return err
 	}
-	lines := strings.Split(string(data), "\n")
-	found := false
-	for i, line := range lines {
-		if strings.HasPrefix(strings.TrimSpace(line), "Status:") {
-			if found {
-				return fmt.Errorf("ambiguous task status")
-			}
-			found = true
-			lines[i] = "Status: COMPLETE"
-		}
+	// U13: the exact successor bytes come from the extracted renderer over the
+	// captured inputs; this writer consumes them unchanged until U14 joins the
+	// rendered outputs to the frozen tree. No other path may re-derive them.
+	rendered, err := renderSuccessorOutputs(SuccessorRenderInputs{
+		StateContent:     state,
+		PriorTaskContent: data,
+		CurrentTask:      current,
+		NextTask:         next,
+		HeadSHA:          head,
+		CheckpointNumber: cp,
+		PackageID:        r.snapshot.PackageID,
+		Binding:          b,
+	})
+	if err != nil {
+		return err
 	}
-	if !found {
-		lines = append(lines, "Status: COMPLETE", "")
-	}
-	record := fmt.Sprintf("# CP%d — %s completed\n\nPackage: %s\nParent: %s\nSuccessor: %s\nVerification: %s\nExit: %d\nVerified Unix ms: %d\nEvidence SHA-256: %s\n", cp, current, r.snapshot.PackageID, head, next, b.CommandIdentity, b.ExitStatus, b.VerifiedAt, b.ComputeBindingFingerprint())
 	dir := filepath.Join(workflow, "checkpoints")
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
@@ -87,7 +84,7 @@ func (r *Runtime) prepareSuccessor() error {
 	if err != nil {
 		return err
 	}
-	_, writeErr := f.WriteString(record)
+	_, writeErr := f.WriteString(string(rendered.Checkpoint))
 	closeErr := f.Close()
 	if writeErr != nil {
 		return writeErr
@@ -95,10 +92,10 @@ func (r *Runtime) prepareSuccessor() error {
 	if closeErr != nil {
 		return closeErr
 	}
-	if err := os.WriteFile(task, []byte(strings.Join(lines, "\n")), 0644); err != nil {
+	if err := os.WriteFile(task, rendered.PriorTask, 0644); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(root, v3.ManifestStatePath), []byte(updated), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, v3.ManifestStatePath), rendered.State, 0644); err != nil {
 		return err
 	}
 	r.preparedNext = next

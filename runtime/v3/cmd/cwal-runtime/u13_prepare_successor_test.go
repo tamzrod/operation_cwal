@@ -67,6 +67,14 @@ func u13FixtureRuntime(t *testing.T, root, state string) *Runtime {
 	binding := u13GoldenBinding()
 	binding.SourceFingerprint = head
 	binding.InputFingerprints[v3.ManifestStatePath] = sha256Hex([]byte(state))
+	// U14: successor sealing requires the frozen captured-inputs identity bound
+	// by verification evidence. The fixture binds the actual capture of its
+	// single uncommitted implementation change, preserving the golden semantics.
+	captured, err := v3.CaptureImplementationInputs(root, []string{"runtime/v3/impl.go"})
+	if err != nil {
+		t.Fatalf("capture fixture implementation inputs: %v", err)
+	}
+	binding.InputFingerprints[capturedInputsFingerprintKey] = captured.Fingerprint()
 	runtime.pendingVerification = binding
 	return runtime
 }

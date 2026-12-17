@@ -90,6 +90,15 @@ type Runtime struct {
 	pendingVerification *v3.VerificationBinding
 	preparedNext        string
 
+	// sealedSuccessor holds the U14 sealed successor expectation constructed
+	// before any workflow write: the rendered outputs joined to the frozen
+	// tree, the transition identity from the pre-advance key and next
+	// checkpoint number, and the durable PENDING record persisted before the
+	// first workflow output. Publication consumes this seal instead of
+	// reconstructing intent after the fact; nil on paths that never prepared a
+	// successor (direct publication callers keep the legacy reconstruction).
+	sealedSuccessor *SealedSuccessor
+
 	// captureEvidence captures verification evidence for the verify phase
 	// (MT06). Injectable for deterministic fixtures; nil uses the default
 	// production collector (MT18), which executes the bounded authorized
@@ -1290,12 +1299,15 @@ func (r *Runtime) checkpointAndPublish() error {
 
 	// MT08: reconcile any persisted publication identity before mutation.
 	// Unknown remotes and divergence block here without mutation or inferred
-	// success; a consumed publication rejects duplicate dispatch.
+	// success; a consumed publication rejects duplicate dispatch. A record
+	// carrying exactly this run's sealed identity (U14) is the preparation's
+	// own durable intent and continues the fresh publication path instead of
+	// resuming.
 	existing, err := v3.LoadPublicationIdentity(root, key)
 	if err != nil {
 		return fmt.Errorf("failed to load publication identity: %w", err)
 	}
-	if existing != nil {
+	if existing != nil && !sealedSuccessorMatchesRecord(r.sealedSuccessor, existing) {
 		return r.resumeVerifiedPublication(key, root, existing)
 	}
 
@@ -1320,6 +1332,13 @@ func (r *Runtime) checkpointAndPublish() error {
 
 	checkpointNumber := r.controller.State().Checkpoint
 	taskID := r.controller.State().CurrentTask
+	if r.sealedSuccessor != nil {
+		// U14: carry the sealed transition identity — the pre-advance key and
+		// the next checkpoint number constructed at preparation time — instead
+		// of reconstructing it from post-advance controller state.
+		checkpointNumber = r.sealedSuccessor.CheckpointNumber
+		taskID = r.sealedSuccessor.TaskID
+	}
 	taskStatus := r.controller.State().State.String()
 	nextAction := "Continue with next microtask"
 	if r.preparedNext != "" {
@@ -1338,42 +1357,46 @@ func (r *Runtime) checkpointAndPublish() error {
 		return fmt.Errorf("failed to create checkpoint: %w", err)
 	}
 
-	// MT07: build the explicit publication manifest for this successor before
-	// any staging or commit. The manifest covers the implementation changes
-	// plus the new state, task record and checkpoint record; omitted
-	// implementations or missing records block publication fail-closed.
-	implementationPaths, err := r.publicationImplementationPaths(root)
-	if err != nil {
-		return fmt.Errorf("publication manifest blocked: %w", err)
-	}
-	manifest, err := v3.BuildPublicationManifest(root, checkpointNumber, taskID, implementationPaths)
-	if err != nil {
-		return fmt.Errorf("publication manifest build failed: %w", err)
+	var manifest *v3.PublicationManifest
+	var record *v3.PublicationIdentityRecord
+	if r.sealedSuccessor != nil {
+		// U14: the sealed expectation constructed before any workflow write is
+		// the publication gate. Expected fingerprints cover the rendered
+		// successor records joined with the frozen implementation blobs; no
+		// later path re-seeds expected hashes from disk or reconstructs the
+		// durable record. The PENDING record was persisted before the first
+		// workflow output and is carried through unchanged.
+		manifest = r.sealedSuccessor.Manifest
+		record = r.sealedSuccessor.Record
+	} else {
+		// Legacy path for direct publication callers that never prepared a
+		// sealed successor: build the explicit manifest from the worktree
+		// (MT07) and construct the durable record before any mutation
+		// (MT20/S3-04).
+		implementationPaths, err := r.publicationImplementationPaths(root)
+		if err != nil {
+			return fmt.Errorf("publication manifest blocked: %w", err)
+		}
+		manifest, err = v3.BuildPublicationManifest(root, checkpointNumber, taskID, implementationPaths)
+		if err != nil {
+			return fmt.Errorf("publication manifest build failed: %w", err)
+		}
+		parentSHA, err := r.headSHA(root)
+		if err != nil {
+			return fmt.Errorf("failed to capture parent identity for publication: %w", err)
+		}
+		record = &v3.PublicationIdentityRecord{
+			TransitionKey:       key,
+			PackageID:           r.controller.State().PackageID,
+			CheckpointNumber:    checkpointNumber,
+			TaskID:              taskID,
+			ParentSHA:           parentSHA,
+			Phase:               v3.PublicationPhasePending,
+			ManifestFingerprint: manifest.Fingerprint(),
+			PublishedAt:         time.Now().UTC(),
+		}
 	}
 	checkpointData.Manifest = manifest
-
-	// MT08: capture the parent identity before the publication commit so the
-	// persisted record can be reconciled against repository history.
-	parentSHA, err := r.headSHA(root)
-	if err != nil {
-		return fmt.Errorf("failed to capture parent identity for publication: %w", err)
-	}
-
-	// MT20/S3-04: build the durable publication identity before any mutation
-	// and carry it on the checkpoint data. The publisher persists it at every
-	// durability boundary (pending, committed, published), so an interrupted
-	// publisher leaves recoverable evidence at each one instead of only after
-	// a completed publication.
-	record := &v3.PublicationIdentityRecord{
-		TransitionKey:       key,
-		PackageID:           r.controller.State().PackageID,
-		CheckpointNumber:    checkpointNumber,
-		TaskID:              taskID,
-		ParentSHA:           parentSHA,
-		Phase:               v3.PublicationPhasePending,
-		ManifestFingerprint: manifest.Fingerprint(),
-		PublishedAt:         time.Now().UTC(),
-	}
 	checkpointData.Publication = record
 
 	// Publish the checkpoint

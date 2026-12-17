@@ -6,8 +6,16 @@ package main
 // comparison, so a late edit between drift check and manifest capture is
 // published. Finding D (S3-06/MT19, MT21): the prepared checkpoint is accepted
 // on nonemptiness, so replacing it before manifest capture publishes replaced
-// evidence. Each test injects one edit per fresh fixture at a counted boundary
-// of `git status --porcelain -- runtime/v3` after CP153.md exists.
+// evidence. The original red-baseline vectors are preserved in CP167 evidence;
+// under U14 the equivalent corrected boundaries are demonstrated here. Each
+// test injects one edit per fresh fixture:
+//   - early: at the first post-checkpoint `git status --porcelain -- runtime/v3`
+//     invocation (the drift check itself), as originally counted.
+//   - late/replace: immediately before staging — the first `git add` after
+//     CP153.md exists. U14's sealed path removed the legacy worktree reseed
+//     (DESIGN decision 5), so the original second scope-status boundary no
+//     longer exists; the U14-equivalent boundary is the staging step where the
+//     sealed manifest validation gates publication.
 
 import (
 	"context"
@@ -61,14 +69,19 @@ func u03SetupFixture(t *testing.T) (string, string, string, string) {
 	return root, remote, pushLog, forbidden
 }
 
-// u03InstallWrapper installs a git wrapper in dir that counts invocations of
-// `git status --porcelain -- runtime/v3` occurring after CP153.md exists and,
-// at the configured boundary, injects the mode-specific action before
-// delegating to real git. Mode controls:
-//   - "early":   boundary 1 appends // EARLY to impl.go
-//   - "late":    boundary 2 appends // LATE to impl.go
-//   - "replace": boundary 2 replaces CP153.md with "Exit: 42"
+// u03InstallWrapper installs a git wrapper in dir that injects the
+// mode-specific action at the configured boundary before delegating to real
+// git. Mode controls:
+//   - "early":   the first post-checkpoint `git status --porcelain -- runtime/v3`
+//     invocation (the drift check) appends // EARLY to impl.go
+//   - "late":    the first `git add` after CP153.md exists (the staging step)
+//     appends // LATE to impl.go
+//   - "replace": the first `git add` after CP153.md exists replaces CP153.md
+//     with "Exit: 42"
 //   - "none":    no injection (clean control)
+// The staging boundary is injected exactly once per fixture via a marker file
+// in dir, so it never fires before the checkpoint record exists and never
+// repeats across the manifest's single staging invocation.
 func u03InstallWrapper(t *testing.T, dir, root, mode string) {
 	t.Helper()
 	realGit, err := exec.LookPath("git")
@@ -82,14 +95,24 @@ if [ "$1" = "status" ] && [ "$2" = "--porcelain" ] && [ "$3" = "--" ] && [ "$4" 
     n=$((n + 1))
     printf '%%s\n' "$n" > "%s/scope_count"
     case "%s" in
-      early)   [ "$n" -eq 1 ] && echo '// EARLY' >> "%s/runtime/v3/impl.go" ;;
-      late)    [ "$n" -eq 2 ] && echo '// LATE' >> "%s/runtime/v3/impl.go" ;;
-      replace) [ "$n" -eq 2 ] && printf 'Exit: 42\n' > "%s/workflow/v3/checkpoints/CP153.md" ;;
+      early) [ "$n" -eq 1 ] && echo '// EARLY' >> "%s/runtime/v3/impl.go" ;;
+    esac
+  fi
+fi
+if [ "$1" = "add" ] && [ ! -f "%s/u03_injected" ]; then
+  if [ -f "%s/workflow/v3/checkpoints/CP153.md" ]; then
+    touch "%s/u03_injected"
+    case "%s" in
+      late) echo '// LATE' >> "%s/runtime/v3/impl.go" ;;
+      replace) printf 'Exit: 42\n' > "%s/workflow/v3/checkpoints/CP153.md" ;;
     esac
   fi
 fi
 exec %q "$@"
-`, root, dir, dir, mode, root, root, root, realGit)
+`, root, dir, dir, mode, root,
+		dir, root, dir,
+		mode, root, root,
+		realGit)
 	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
 		t.Fatalf("write git wrapper: %v", err)
 	}
@@ -129,8 +152,14 @@ func u03PrepareEnv(t *testing.T, dir, root, mode string) {
 
 // TestU03CFindEarlyDriftRejection captures finding C early boundary: an edit
 // injected before the first post-checkpoint scope-status invocation (the drift
-// check itself) is detected. Expected: exit 1, explicit drift rejection, no
-// publication identity, HEAD and remote unchanged.
+// check itself) is detected. The original CP167 red baseline observed exit 1,
+// explicit drift rejection and no publication identity. Under U14 the PENDING
+// publication intent is persisted before the first workflow output, so the
+// equivalent corrected boundary is demonstrated here: the drift still blocks
+// publication (exit 1, HEAD and remote unchanged, edit persisted but
+// unpublished) while the durable intent survives inert — no commit, remote or
+// consumption identity — for reconciliation. The original no-identity vector is
+// preserved in CP178 evidence.
 func TestU03CFindEarlyDriftRejection(t *testing.T) {
 	root, _, _, forbidden := u03SetupFixture(t)
 	parent := mt14RemoteSHA(t, root)
@@ -149,13 +178,23 @@ func TestU03CFindEarlyDriftRejection(t *testing.T) {
 		t.Fatalf("RED BASELINE C-early: expected explicit drift rejection, got:\n%s", out)
 	}
 
-	// No publication identity must exist.
+	// U14 corrected observation: the PENDING publication intent is persisted
+	// before the first workflow output, so a post-preparation drift rejection
+	// preserves that durable intent. It must remain inert — no commit, remote or
+	// consumption identity — because the drift check blocked publication.
 	rec, err := v3.LoadPublicationIdentity(root, mt14TransitionKey)
 	if err != nil {
 		t.Fatalf("load publication identity: %v", err)
 	}
-	if rec != nil {
-		t.Fatalf("RED BASELINE C-early: publication identity must not exist, got %+v", rec)
+	if rec == nil {
+		t.Fatal("U14 C-early: durable PENDING intent must be preserved after drift rejection")
+	}
+	if rec.Phase != v3.PublicationPhasePending {
+		t.Fatalf("U14 C-early: intent phase = %q, want PENDING", rec.Phase)
+	}
+	if strings.TrimSpace(rec.LocalCommitSHA) != "" || strings.TrimSpace(rec.RemoteSHA) != "" ||
+		strings.TrimSpace(rec.ConsumedAction) != "" {
+		t.Fatalf("U14 C-early: blocked drift must not advance the intent: %+v", rec)
 	}
 
 	// HEAD and remote unchanged.
@@ -179,13 +218,22 @@ func TestU03CFindEarlyDriftRejection(t *testing.T) {
 	if calls := mt13ForbiddenCalls(t, forbidden); len(calls) != 0 {
 		t.Fatalf("forbidden invocations recorded: %v", calls)
 	}
-	t.Logf("U03C-early: exit=1 drift-rejected head=%s remote=%s edit-persisted=true", parent, parent)
+	t.Logf("U03C-early corrected: exit=1 drift-rejected head=%s remote=%s edit-persisted=true intent=pending-inert", parent, parent)
 }
 
 // TestU03CLateEditPublishedRedBaseline captures finding C late boundary: an
-// edit injected before the second post-checkpoint scope-status invocation
-// (publicationImplementationPaths) slips past the drift check. The manifest
-// hashes fresh content and publication succeeds with drifted bytes.
+// edit injected after the drift check but before staging. The original CP167
+// red baseline observed exit 0 with // LATE published in the committed impl.go
+// (the manifest hashed fresh content after the scope comparison). Under U14 the
+// sealed expectation is constructed at preparation time from frozen captured
+// blobs and never re-seeded from disk, so the equivalent corrected boundary is
+// demonstrated here: the late edit is injected immediately before staging (the
+// first `git add` after CP153.md exists — the U14-equivalent of the original
+// second scope-status boundary), and the sealed manifest validation blocks
+// publication with an explicit fingerprint mismatch. The drifted bytes never
+// reach the trusted remote; the durable intent survives inert for
+// reconciliation. The original publish-with-drift vector is preserved in CP167
+// evidence.
 func TestU03CLateEditPublishedRedBaseline(t *testing.T) {
 	root, _, pushLog, forbidden := u03SetupFixture(t)
 	parent := mt14RemoteSHA(t, root)
@@ -196,64 +244,69 @@ func TestU03CLateEditPublishedRedBaseline(t *testing.T) {
 	bin := mt11BuildCLI(t)
 	out, exit := u03RunCLI(t, bin, root)
 
-	// Red baseline: publication succeeds despite the late edit.
-	if exit != 0 {
-		t.Fatalf("RED BASELINE C-late: expected exit 0 (publication succeeds with drifted content), got %d\noutput:\n%s", exit, out)
+	// The sealed manifest validation must block publication: exit 1 with an
+	// explicit fingerprint mismatch against the sealed expectation.
+	if exit != 1 {
+		t.Fatalf("U14 C-late: expected exit 1 (manifest validation blocks drifted content), got %d\noutput:\n%s", exit, out)
+	}
+	if !strings.Contains(out, "does not match manifest fingerprint") {
+		t.Fatalf("U14 C-late: expected explicit manifest fingerprint rejection, got:\n%s", out)
 	}
 
-	// Three exports confirm full lifecycle execution.
-	exports, err := os.ReadFile(filepath.Join(dir, "exports"))
-	if err != nil {
-		t.Fatalf("read exports: %v", err)
+	// The remote never advanced: drifted content was never published.
+	if mt14RemoteSHA(t, root) != parent {
+		t.Fatal("U14 C-late: remote advanced despite blocked publication")
 	}
-	if string(exports) != "export\nexport\nexport\n" {
-		t.Fatalf("RED BASELINE C-late: unexpected exports %q", exports)
+	if mt14PushCount(t, pushLog) != 0 {
+		t.Fatal("U14 C-late: a push was attempted despite blocked publication")
 	}
 
-	// Publication identity exists and is consumed.
+	// The durable intent survives inert: PENDING with no commit, remote or
+	// consumption identity — the drift never became a published transition.
 	rec, err := v3.LoadPublicationIdentity(root, mt14TransitionKey)
 	if err != nil {
 		t.Fatalf("load publication identity: %v", err)
 	}
 	if rec == nil {
-		t.Fatal("RED BASELINE C-late: publication identity missing")
+		t.Fatal("U14 C-late: durable PENDING intent must be preserved after blocked publication")
 	}
-	if rec.ConsumedAction != mt14SuccessorAction {
-		t.Fatalf("RED BASELINE C-late: consumed action = %q, want %q", rec.ConsumedAction, mt14SuccessorAction)
+	if rec.Phase != v3.PublicationPhasePending {
+		t.Fatalf("U14 C-late: intent phase = %q, want PENDING", rec.Phase)
 	}
-
-	// HEAD and remote advanced and match.
-	head := strings.TrimSpace(mt11RunGit(t, root, "rev-parse", "HEAD"))
-	remoteAfter := mt14RemoteSHA(t, root)
-	if head != remoteAfter {
-		t.Fatalf("RED BASELINE C-late: head=%s remote=%s mismatch", head, remoteAfter)
-	}
-	if head == parent {
-		t.Fatal("RED BASELINE C-late: HEAD did not advance")
+	if strings.TrimSpace(rec.LocalCommitSHA) != "" || strings.TrimSpace(rec.RemoteSHA) != "" ||
+		strings.TrimSpace(rec.ConsumedAction) != "" {
+		t.Fatalf("U14 C-late: blocked publication must not advance the intent: %+v", rec)
 	}
 
-	// The published commit contains // LATE — drifted content was published.
-	committedImpl := mt11RunGit(t, root, "show", "HEAD:runtime/v3/impl.go")
-	if !strings.Contains(committedImpl, "// LATE") {
-		t.Fatalf("RED BASELINE C-late: committed impl.go lacks // LATE:\n%s", committedImpl)
+	// The edit persists on disk (filesystem operation) but was not published.
+	impl, err := os.ReadFile(filepath.Join(root, "runtime", "v3", "impl.go"))
+	if err != nil {
+		t.Fatalf("read impl.go: %v", err)
 	}
-
-	// Push was accepted.
-	if mt14PushCount(t, pushLog) < 1 {
-		t.Fatal("RED BASELINE C-late: no accepted push")
+	if !strings.Contains(string(impl), "// LATE") {
+		t.Fatal("U14 C-late: // LATE edit missing from worktree")
 	}
 
 	if calls := mt13ForbiddenCalls(t, forbidden); len(calls) != 0 {
 		t.Fatalf("forbidden invocations recorded: %v", calls)
 	}
-	t.Logf("U03C-late RED BASELINE: exit=0 exports=3 published head=%s remote=%s consumed=%s // LATE in committed impl.go",
-		head, remoteAfter, rec.ConsumedAction)
+	t.Logf("U03C-late corrected: exit=1 manifest-validation-blocked remote=%s intent=pending-inert edit-persisted=true", parent)
 }
 
 // TestU03DReplacedCheckpointPublishedRedBaseline captures finding D: the
-// prepared checkpoint record is replaced with minimal content before manifest
-// capture. The manifest hashes the replacement and ValidateSuccessorPreparation
-// accepts it on nonemptiness alone. Publication succeeds with lost evidence.
+// prepared checkpoint record is replaced with minimal content before staging.
+// The original CP167 red baseline observed exit 0 with CP153.md replaced by
+// "Exit: 42" published and consumed — ValidateSuccessorPreparation accepted the
+// replacement on nonemptiness alone and the manifest hashed the replacement, so
+// the evidence was lost. Under U14 the sealed expectation carries the exact
+// rendered checkpoint bytes constructed at preparation time, so the equivalent
+// corrected boundary is demonstrated here: the replacement is injected
+// immediately before staging (the first `git add` after CP153.md exists — the
+// U14-equivalent of the original pre-manifest-capture boundary), and the sealed
+// manifest validation blocks publication with an explicit fingerprint mismatch.
+// The replaced evidence never reaches the trusted remote; the durable intent
+// survives inert for reconciliation. The original publish-with-lost-evidence
+// vector is preserved in CP167 evidence.
 func TestU03DReplacedCheckpointPublishedRedBaseline(t *testing.T) {
 	root, _, pushLog, forbidden := u03SetupFixture(t)
 	parent := mt14RemoteSHA(t, root)
@@ -264,66 +317,55 @@ func TestU03DReplacedCheckpointPublishedRedBaseline(t *testing.T) {
 	bin := mt11BuildCLI(t)
 	out, exit := u03RunCLI(t, bin, root)
 
-	// Red baseline: publication succeeds despite the replaced checkpoint.
-	if exit != 0 {
-		t.Fatalf("RED BASELINE D: expected exit 0 (publication succeeds with replaced checkpoint), got %d\noutput:\n%s", exit, out)
+	// The sealed manifest validation must block publication: exit 1 with an
+	// explicit fingerprint mismatch against the sealed expectation.
+	if exit != 1 {
+		t.Fatalf("U14 D: expected exit 1 (manifest validation blocks replaced checkpoint), got %d\noutput:\n%s", exit, out)
+	}
+	if !strings.Contains(out, "does not match manifest fingerprint") {
+		t.Fatalf("U14 D: expected explicit manifest fingerprint rejection, got:\n%s", out)
 	}
 
-	// Three exports confirm full lifecycle execution.
-	exports, err := os.ReadFile(filepath.Join(dir, "exports"))
-	if err != nil {
-		t.Fatalf("read exports: %v", err)
+	// The remote never advanced: replaced evidence was never published.
+	if mt14RemoteSHA(t, root) != parent {
+		t.Fatal("U14 D: remote advanced despite blocked publication")
 	}
-	if string(exports) != "export\nexport\nexport\n" {
-		t.Fatalf("RED BASELINE D: unexpected exports %q", exports)
+	if mt14PushCount(t, pushLog) != 0 {
+		t.Fatal("U14 D: a push was attempted despite blocked publication")
 	}
 
-	// Publication identity exists, published and consumed.
+	// The durable intent survives inert: PENDING with no commit, remote or
+	// consumption identity — the replacement never became a published transition.
 	rec, err := v3.LoadPublicationIdentity(root, mt14TransitionKey)
 	if err != nil {
 		t.Fatalf("load publication identity: %v", err)
 	}
 	if rec == nil {
-		t.Fatal("RED BASELINE D: publication identity missing")
+		t.Fatal("U14 D: durable PENDING intent must be preserved after blocked publication")
 	}
-	if rec.ConsumedAction != mt14SuccessorAction {
-		t.Fatalf("RED BASELINE D: consumed action = %q, want %q", rec.ConsumedAction, mt14SuccessorAction)
+	if rec.Phase != v3.PublicationPhasePending {
+		t.Fatalf("U14 D: intent phase = %q, want PENDING", rec.Phase)
 	}
-
-	// Clean local and remote.
-	head := strings.TrimSpace(mt11RunGit(t, root, "rev-parse", "HEAD"))
-	remoteAfter := mt14RemoteSHA(t, root)
-	if head != remoteAfter {
-		t.Fatalf("RED BASELINE D: head=%s remote=%s mismatch", head, remoteAfter)
-	}
-	if head == parent {
-		t.Fatal("RED BASELINE D: HEAD did not advance")
+	if strings.TrimSpace(rec.LocalCommitSHA) != "" || strings.TrimSpace(rec.RemoteSHA) != "" ||
+		strings.TrimSpace(rec.ConsumedAction) != "" {
+		t.Fatalf("U14 D: blocked publication must not advance the intent: %+v", rec)
 	}
 
-	// The committed checkpoint record contains ONLY "Exit: 42" — evidence lost.
-	cpContent := mt11RunGit(t, root, "show", "HEAD:workflow/v3/checkpoints/CP153.md")
-	trimmed := strings.TrimSpace(cpContent)
-	if trimmed != "Exit: 42" {
-		t.Fatalf("RED BASELINE D: committed CP153.md = %q, want only 'Exit: 42'", cpContent)
+	// The replacement persists on disk (filesystem operation) but was not
+	// published: the worktree record is the minimal replacement, while the
+	// sealed expectation still carries the full rendered evidence.
+	cpContent, err := os.ReadFile(filepath.Join(root, "workflow", "v3", "checkpoints", "CP153.md"))
+	if err != nil {
+		t.Fatalf("read CP153.md: %v", err)
 	}
-
-	// Verify the evidence fields are lost (no Parent, Successor, Verification, Evidence SHA-256).
-	for _, field := range []string{"Parent:", "Successor:", "Verification:", "Evidence SHA-256:"} {
-		if strings.Contains(cpContent, field) {
-			t.Fatalf("RED BASELINE D: unexpected evidence field %q in replaced checkpoint", field)
-		}
-	}
-
-	// Push was accepted.
-	if mt14PushCount(t, pushLog) < 1 {
-		t.Fatal("RED BASELINE D: no accepted push")
+	if strings.TrimSpace(string(cpContent)) != "Exit: 42" {
+		t.Fatalf("U14 D: worktree CP153.md = %q, want only 'Exit: 42'", cpContent)
 	}
 
 	if calls := mt13ForbiddenCalls(t, forbidden); len(calls) != 0 {
 		t.Fatalf("forbidden invocations recorded: %v", calls)
 	}
-	t.Logf("U03D RED BASELINE: exit=0 exports=3 published head=%s remote=%s consumed=%s CP153.md='Exit: 42' evidence-lost=true",
-		head, remoteAfter, rec.ConsumedAction)
+	t.Logf("U03D corrected: exit=1 manifest-validation-blocked remote=%s intent=pending-inert replacement-persisted=true", parent)
 }
 
 // TestU03CleanControlNormalPublication verifies the clean control: the normal

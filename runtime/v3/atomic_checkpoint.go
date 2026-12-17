@@ -165,6 +165,48 @@ func (m *PublicationManifest) contains(path string) bool {
 	return false
 }
 
+// SealPublicationManifest constructs the publication manifest from expected
+// content sealed before any workflow write (U14). Unlike BuildPublicationManifest
+// it never reads the worktree: every fingerprint is the SHA-256 of the exact
+// expected bytes supplied by the caller — the rendered successor records joined
+// with the frozen captured implementation blobs. Publication then compares
+// actual staged and committed content against these sealed fingerprints, so a
+// mutation after sealing can never replace an expected input. It fails closed
+// on a non-positive checkpoint (default substitution rejected), a missing task
+// identity or empty expected content.
+func SealPublicationManifest(checkpointNumber int, taskID string, expected map[string][]byte) (*PublicationManifest, error) {
+	if checkpointNumber <= 0 {
+		return nil, fmt.Errorf("sealed publication manifest requires a positive checkpoint number; default substitution rejected")
+	}
+	taskID = strings.TrimSpace(taskID)
+	if taskID == "" {
+		return nil, fmt.Errorf("sealed publication manifest requires a CURRENT task identity")
+	}
+	if len(expected) == 0 {
+		return nil, fmt.Errorf("sealed publication manifest requires expected content for every required path")
+	}
+
+	manifest := &PublicationManifest{
+		CheckpointNumber: checkpointNumber,
+		TaskID:           taskID,
+		Fingerprints:     make(map[string]string, len(expected)),
+	}
+	for p, content := range expected {
+		p = strings.TrimSpace(filepath.ToSlash(p))
+		if p == "" {
+			return nil, fmt.Errorf("sealed publication manifest requires non-empty repository-relative paths")
+		}
+		manifest.Fingerprints[p] = manifestContentSHA256(content)
+	}
+
+	manifest.Paths = make([]string, 0, len(manifest.Fingerprints))
+	for p := range manifest.Fingerprints {
+		manifest.Paths = append(manifest.Paths, p)
+	}
+	sort.Strings(manifest.Paths)
+	return manifest, nil
+}
+
 // ValidateSuccessorPreparation verifies that the coherent successor records are
 // actually prepared on disk before publication (MT19/S3-06): the state record
 // names the successor CURRENT task, the previous task record is completed and

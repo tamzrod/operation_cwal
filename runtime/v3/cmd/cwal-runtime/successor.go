@@ -80,7 +80,42 @@ func (r *Runtime) prepareSuccessor() error {
 	if real, err := filepath.EvalSymlinks(dir); err != nil || real != dir {
 		return fmt.Errorf("untrusted checkpoint directory")
 	}
-	f, err := os.OpenFile(filepath.Join(dir, fmt.Sprintf("CP%d.md", cp)), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	cpPath := filepath.Join(dir, fmt.Sprintf("CP%d.md", cp))
+	if _, err := os.Stat(cpPath); err == nil {
+		// Refuse an existing checkpoint record before any intent persistence:
+		// the sentinel survives and no publication record is created.
+		return fmt.Errorf("checkpoint record CP%d already exists: refusing to overwrite", cp)
+	}
+
+	// U14: join the rendered outputs to the frozen tree, construct the
+	// transition from the pre-advance key and the next checkpoint number, and
+	// persist the PENDING intent before the first workflow output. A fault at
+	// this persistence leaves the workflow unchanged; a kill after any later
+	// file preserves the durable intent for reconciliation. No later path
+	// reconstructs this intent from disk or post-advance state.
+	seal, err := sealSuccessorPreparation(r, root, rendered, current, cp, head)
+	if err != nil {
+		return err
+	}
+	existing, err := v3.LoadPublicationIdentity(root, seal.TransitionKey)
+	if err != nil {
+		return fmt.Errorf("failed to load publication identity before successor materialization: %w", err)
+	}
+	switch {
+	case existing == nil:
+		if err := v3.PersistPublicationIdentity(root, seal.Record); err != nil {
+			return fmt.Errorf("failed to persist pending publication intent before workflow writes: %w", err)
+		}
+	case sealedSuccessorMatchesRecord(seal, existing):
+		// Idempotent re-preparation of this run's own durable intent (for
+		// example after a kill between intent persistence and the first
+		// workflow write): the record already carries exactly this identity.
+	default:
+		return fmt.Errorf("publication %s already recorded with a different identity; reconciliation required before successor materialization", seal.TransitionKey)
+	}
+	r.sealedSuccessor = seal
+
+	f, err := os.OpenFile(cpPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 	if err != nil {
 		return err
 	}

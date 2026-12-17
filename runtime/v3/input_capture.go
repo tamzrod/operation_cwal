@@ -87,7 +87,7 @@ func CaptureImplementationInputs(root string, authorizedPaths []string) (*Captur
 		return nil, fmt.Errorf("input capture requires a committed baseline parent")
 	}
 
-	status, err := runGitCapture(root, nil, "status", "--porcelain")
+	status, err := runGitCapture(root, nil, "status", "--porcelain", "--untracked-files=all")
 	if err != nil {
 		return nil, fmt.Errorf("failed to enumerate worktree and index changes: %w", err)
 	}
@@ -124,6 +124,50 @@ func CaptureImplementationInputs(root string, authorizedPaths []string) (*Captur
 		Entries: entries,
 	}
 	captured.fingerprint = manifestContentSHA256([]byte(captureFingerprintBody(parent, treeSHA, entries)))
+	return captured, nil
+}
+
+// CaptureParentInputs captures the unmodified parent tree as the frozen input
+// identity for a clean worktree: no changed paths exist, so the implementation
+// tree is the parent tree itself. It fails closed on an unborn HEAD and on any
+// worktree change (a dirty tree must go through CaptureImplementationInputs
+// with an explicit authorized set). The fingerprint binds parent, tree and the
+// empty manifest through the same canonical body as CaptureImplementationInputs.
+// The real index and worktree are never written.
+func CaptureParentInputs(root string) (*CapturedInputs, error) {
+	root = strings.TrimSpace(root)
+	if root == "" {
+		return nil, fmt.Errorf("input capture requires a resolved repository root")
+	}
+
+	parent, err := runGitCapture(root, nil, "rev-parse", "HEAD")
+	if err != nil {
+		return nil, fmt.Errorf("input capture requires a committed baseline parent: %w", err)
+	}
+	parent = strings.TrimSpace(parent)
+	if parent == "" {
+		return nil, fmt.Errorf("input capture requires a committed baseline parent")
+	}
+
+	status, err := runGitCapture(root, nil, "status", "--porcelain", "--untracked-files=all")
+	if err != nil {
+		return nil, fmt.Errorf("failed to verify the clean-tree boundary: %w", err)
+	}
+	if strings.TrimSpace(string(status)) != "" {
+		return nil, fmt.Errorf("clean-tree capture requires an unchanged worktree; changed paths must be captured with an explicit authorized set")
+	}
+
+	treeSHA, err := runGitCapture(root, nil, "rev-parse", parent+"^{tree}")
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve the parent tree: %w", err)
+	}
+	treeSHA = strings.TrimSpace(treeSHA)
+
+	captured := &CapturedInputs{
+		Parent:  parent,
+		TreeSHA: treeSHA,
+	}
+	captured.fingerprint = manifestContentSHA256([]byte(captureFingerprintBody(parent, treeSHA, nil)))
 	return captured, nil
 }
 
@@ -338,7 +382,7 @@ func reverifyCapture(root, parent string, authorized map[string]bool, entries []
 			}
 		}
 	}
-	status, err := runGitCapture(root, nil, "status", "--porcelain")
+	status, err := runGitCapture(root, nil, "status", "--porcelain", "--untracked-files=all")
 	if err != nil {
 		return fmt.Errorf("failed to re-check worktree boundary: %w", err)
 	}

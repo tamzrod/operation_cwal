@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -976,6 +977,17 @@ func (r *Runtime) verify() error {
 // verification binds the immutable implementation scope (MT18/S3-02).
 const implScopeFingerprintKey = "impl-scope"
 
+// capturedInputsFingerprintKey is the input-fingerprint name under which
+// verification binds the frozen captured input identity (U11): parent,
+// implementation tree and every manifest row.
+const capturedInputsFingerprintKey = "captured-inputs"
+
+// frozenInputEnumerationCommand is the identity of the read-only worktree
+// enumeration that precedes frozen input capture; untracked files are listed
+// individually so no ambiguous directory entry can arise. Its actual exit is
+// recorded as evidence when it fails with a non-zero status.
+const frozenInputEnumerationCommand = "git --no-optional-locks status --porcelain --untracked-files=all"
+
 // computeImplementationScopeFingerprint returns a deterministic fingerprint of
 // the current implementation scope at root: every changed, staged or untracked
 // path under runtime/v3 with its content hash; deleted paths are recorded as
@@ -1028,12 +1040,16 @@ var defaultVerificationCommands = []string{
 }
 
 // defaultCaptureVerificationEvidence captures verification evidence from
-// actual authorized command execution (MT18/S3-01): every executed command's
+// actual authorized command execution (MT18/S3-01) against an isolated
+// materialization of the frozen captured inputs (U11): every executed command's
 // identity and explicit exit status is captured, an implicit zero is never
 // evidence, and the immutable source identity, authoritative state fingerprint,
-// attempt provenance fingerprint, implementation scope fingerprint and
-// environment/policy context are recorded. A failed command records its actual
-// non-zero exit so validation fails closed; quiescence alone can never dispatch.
+// attempt provenance fingerprint, frozen input identity, implementation scope
+// fingerprint and environment/policy context are recorded. The materialized
+// inputs and the policy/environment/attempt evidence are fingerprinted before
+// and after the commands; any change during the verification window is a
+// changed input and fails closed. A failed command records its actual non-zero
+// exit so validation fails closed; quiescence alone can never dispatch.
 func defaultCaptureVerificationEvidence(r *Runtime) (*v3.VerificationBinding, error) {
 	root, err := r.repositoryRoot()
 	if err != nil {
@@ -1047,12 +1063,68 @@ func defaultCaptureVerificationEvidence(r *Runtime) (*v3.VerificationBinding, er
 		ExitRecorded:      true,
 	}
 
-	// Execute each authorized verification command and capture its actual exit.
+	// U11 frozen input identity: capture the immutable implementation inputs
+	// before any verification command runs. A clean worktree freezes the
+	// parent tree itself; ambiguous or unrelated changes fail closed here.
+	captured, enumErr := captureFrozenVerificationInputs(root)
+	if enumErr != nil {
+		var exitErr *exec.ExitError
+		if errors.As(enumErr, &exitErr) {
+			// The frozen-input enumeration itself failed with an actual
+			// non-zero exit (for example a non-repository root): record the
+			// explicit exit as evidence and fail closed downstream rather
+			// than erroring without evidence.
+			binding.ExitStatus = exitErr.ExitCode()
+			binding.CommandIdentity = frozenInputEnumerationCommand
+			binding.VerifiedAt = time.Now().UnixMilli()
+			return binding, nil
+		}
+		return nil, enumErr
+	}
+
+	// U11 isolated materialization: verification commands execute against a
+	// private materialization of the captured tree with the parent baseline,
+	// never the live worktree. The real index, worktree and HEAD are untouched.
+	mat, err := materializeCapturedTree(root, captured)
+	if err != nil {
+		return nil, fmt.Errorf("failed to materialize captured inputs: %w", err)
+	}
+	defer mat.cleanup()
+
+	// Verify materialized inputs before the commands (DESIGN inputs item 2).
+	beforeMaterialization, err := mat.fingerprint()
+	if err != nil {
+		return nil, err
+	}
+
+	// Fingerprint policy, environment and attempt evidence before the commands.
+	statePath, err := r.stateFilePath()
+	if err != nil {
+		return nil, err
+	}
+	stateBefore, err := os.ReadFile(statePath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read state file for fingerprint: %w", err)
+	}
+	attemptID := strings.TrimSpace(r.config.AttemptID)
+	var attemptBefore []byte
+	attemptPresent := false
+	if attemptID != "" {
+		content, readErr := os.ReadFile(filepath.Join(root, ".cwal", "attempts", attemptID+".json"))
+		if readErr == nil {
+			attemptBefore = content
+			attemptPresent = true
+		}
+	}
+
+	// Execute each authorized verification command in the isolated
+	// materialization and capture its actual exit.
 	var identities []string
 	for _, identity := range defaultVerificationCommands {
 		args := strings.Fields(identity)
 		cmd := exec.Command(args[0], args[1:]...)
-		cmd.Dir = root
+		cmd.Dir = mat.dir
+		cmd.Env = append(os.Environ(), mat.env()...)
 		output, runErr := cmd.Output()
 		exit := 0
 		if runErr != nil {
@@ -1072,31 +1144,56 @@ func defaultCaptureVerificationEvidence(r *Runtime) (*v3.VerificationBinding, er
 			return binding, nil
 		}
 		if identity == "git rev-parse HEAD" {
-			// Immutable source identity: the current HEAD SHA.
+			// Immutable source identity: the parent baseline the captured
+			// implementation tree is built on (parent HEAD semantics).
 			binding.SourceFingerprint = strings.TrimSpace(string(output))
 		}
 	}
 	binding.CommandIdentity = strings.Join(identities, "; ")
 
-	// Authoritative state fingerprint.
-	statePath, err := r.stateFilePath()
+	// Verify materialized inputs and the policy/environment/attempt evidence
+	// after the commands: any change during the verification window is a
+	// changed input and fails closed.
+	afterMaterialization, err := mat.fingerprint()
 	if err != nil {
 		return nil, err
 	}
-	stateContent, err := os.ReadFile(statePath)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read state file for fingerprint: %w", err)
+	if afterMaterialization != beforeMaterialization {
+		return nil, fmt.Errorf("changed inputs detected during verification: materialized implementation tree changed while verification commands ran")
 	}
-	binding.InputFingerprints["workflow/v3/state.md"] = sha256Hex(stateContent)
 
-	// Attempt provenance fingerprint when an attempt is registered.
-	if strings.TrimSpace(r.config.AttemptID) != "" {
-		attemptPath := filepath.Join(root, ".cwal", "attempts", r.config.AttemptID+".json")
-		attemptContent, err := os.ReadFile(attemptPath)
-		if err == nil {
-			binding.InputFingerprints[".cwal/attempts/"+r.config.AttemptID+".json"] = sha256Hex(attemptContent)
+	stateAfter, err := os.ReadFile(statePath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to re-read state file for fingerprint: %w", err)
+	}
+	if !bytes.Equal(stateBefore, stateAfter) {
+		return nil, fmt.Errorf("changed inputs detected during verification: authoritative state changed while verification commands ran")
+	}
+
+	// Authoritative state fingerprint.
+	binding.InputFingerprints["workflow/v3/state.md"] = sha256Hex(stateAfter)
+
+	// Attempt provenance fingerprint when an attempt is registered; a change,
+	// appearance or disappearance during the verification window fails closed.
+	if attemptID != "" {
+		content, readErr := os.ReadFile(filepath.Join(root, ".cwal", "attempts", attemptID+".json"))
+		switch {
+		case readErr != nil && !attemptPresent:
+			// No attempt record existed before or after; nothing to bind.
+		case readErr != nil:
+			return nil, fmt.Errorf("changed inputs detected during verification: attempt provenance disappeared while verification commands ran")
+		case !attemptPresent:
+			return nil, fmt.Errorf("changed inputs detected during verification: attempt provenance appeared while verification commands ran")
+		case !bytes.Equal(attemptBefore, content):
+			return nil, fmt.Errorf("changed inputs detected during verification: attempt provenance changed while verification commands ran")
+		default:
+			binding.InputFingerprints[".cwal/attempts/"+attemptID+".json"] = sha256Hex(content)
 		}
 	}
+
+	// Frozen input identity (U11): the capture binds parent, implementation
+	// tree and every manifest row.
+	binding.InputFingerprints[capturedInputsFingerprintKey] = captured.Fingerprint()
 
 	// Immutable implementation scope fingerprint (MT18/S3-02): publication
 	// rejects any post-verification drift of this scope.
@@ -1108,6 +1205,47 @@ func defaultCaptureVerificationEvidence(r *Runtime) (*v3.VerificationBinding, er
 
 	binding.VerifiedAt = time.Now().UnixMilli()
 	return binding, nil
+}
+
+// captureFrozenVerificationInputs captures the frozen implementation inputs
+// for verification (U11): the full changed-path set when the worktree carries
+// changes, or the unmodified parent tree when it is clean. Ambiguous, unrelated
+// or drifted changes fail closed inside the capture primitives; foreign bytes
+// never become verification inputs.
+func captureFrozenVerificationInputs(root string) (*v3.CapturedInputs, error) {
+	args := strings.Fields(frozenInputEnumerationCommand)
+	cmd := exec.Command(args[0], args[1:]...)
+	cmd.Dir = root
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to enumerate worktree changes for frozen input capture: %w", err)
+	}
+
+	var paths []string
+	seen := make(map[string]bool)
+	for _, line := range strings.Split(string(output), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		// Porcelain v1 format: "XY <path>"; rename/copy entries carry the new
+		// path first ("R  new -> old"). Ambiguous entries are passed through
+		// so the capture primitives reject them explicitly.
+		entry := line[3:]
+		if i := strings.Index(entry, " -> "); i >= 0 {
+			entry = entry[:i]
+		}
+		entry = strings.TrimSpace(entry)
+		if entry == "" || seen[entry] {
+			continue
+		}
+		seen[entry] = true
+		paths = append(paths, entry)
+	}
+
+	if len(paths) == 0 {
+		return v3.CaptureParentInputs(root)
+	}
+	return v3.CaptureImplementationInputs(root, paths)
 }
 
 // sha256Hex returns the lowercase hex SHA-256 fingerprint of data.

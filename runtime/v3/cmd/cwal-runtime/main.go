@@ -1417,18 +1417,12 @@ func (r *Runtime) checkpointAndPublish() error {
 	if r.preparedNext != "" && successor.NextTask != r.preparedNext {
 		return fmt.Errorf("selected successor differs from published CURRENT")
 	}
-	// MT20/S3-05: record the resolved dispatch action on the durable record
-	// before consumption, so a restart can reconcile an outstanding predecessor
-	// exactly once from recorded evidence instead of an inferred dispatch.
-	record.DispatchAction = publicationConsumedAction(successor)
-	if err := v3.PersistPublicationIdentity(root, record); err != nil {
-		return fmt.Errorf("failed to persist publication dispatch identity: %w", err)
-	}
-
-	// MT08 + U18: consume the successor action exactly once as a conditional
-	// owned claim under this invocation's ownership. Only the winner of the
-	// conditional transition proceeds; an identical completed claim is a
-	// duplicate dispatch here and is rejected without mutation.
+	// U19: no separate dispatch-action write here. The conditional owned claim
+	// below is the single shared writer: it binds the resolved action to the
+	// durable record atomically with consumption under the publication store
+	// lock, so normal, resume and startup all route through one claim and a
+	// stale in-memory copy can never rewrite the record between publication and
+	// consumption.
 	if _, outcome, err := v3.ConsumePublicationIdentity(r.ownership, root, key, publicationConsumedAction(successor)); err != nil {
 		return fmt.Errorf("failed to consume verified publication: %w", err)
 	} else if outcome == v3.PublicationClaimAlreadyConsumed {
@@ -1446,9 +1440,10 @@ func (r *Runtime) checkpointAndPublish() error {
 // publication resolves the successor exactly once and consumes it, without
 // re-committing or re-publishing. Unknown remotes and divergence block here
 // before any mutation. U17: the unified remote proof records the PUBLISHED
-// boundary durably under ownership before consumption; this path reloads the
-// fresh durable record for the dispatch action instead of rewriting the phase
-// from its stale in-memory copy.
+// boundary durably under ownership before consumption. U19: the conditional
+// owned claim is the single shared writer — it reloads the fresh durable record
+// under the store lock and binds the dispatch action atomically with
+// consumption, so no stale post-recovery write remains on this path.
 func (r *Runtime) resumeVerifiedPublication(key, root string, record *v3.PublicationIdentityRecord) error {
 	rec, err := r.checkpoint.ResumePendingPublication(r.ownership, record)
 	if err != nil {
@@ -1471,29 +1466,14 @@ func (r *Runtime) resumeVerifiedPublication(key, root string, record *v3.Publica
 		return fmt.Errorf("publication not dispatched: %s", successor.Decision.Reason)
 	}
 
-	// MT20/S3-05 + U17: the durable record already carries the PUBLISHED
-	// boundary and the verified remote SHA, recorded under ownership before
-	// this point. Reload the fresh durable record and record the dispatch
-	// action on it — never rewrite the phase from the stale in-memory copy, so
-	// an interruption in this window still reconciles exactly once from
-	// recorded evidence and a newer transition is never overwritten.
-	fresh, err := v3.LoadPublicationIdentity(root, key)
-	if err != nil {
-		return fmt.Errorf("failed to reload publication identity: %w", err)
-	}
-	// PUBLISHED or a legacy full record (empty phase ranks as published and is
-	// preserved without migration); anything else is not at the boundary.
-	if fresh == nil || (fresh.Phase != v3.PublicationPhasePublished && strings.TrimSpace(fresh.Phase) != "") {
-		return fmt.Errorf("publication %s durable record is not at the published boundary: %+v", key, fresh)
-	}
-	fresh.DispatchAction = publicationConsumedAction(successor)
-	if err := v3.PersistPublicationIdentity(root, fresh); err != nil {
-		return fmt.Errorf("failed to persist publication dispatch identity: %w", err)
-	}
-
-	// U18: the conditional owned claim returns fresh success only to the
-	// writer completing the transition; an identical completed claim here is a
-	// duplicate dispatch and is rejected without mutation.
+	// U19: no reload-and-persist window here. The conditional owned claim below
+	// is the single shared writer: it reloads the fresh durable record under the
+	// publication store lock and binds the resolved action atomically with
+	// consumption, so a stale in-memory copy can never rewrite a newer
+	// transition and an interruption in this window still reconciles exactly
+	// once from recorded evidence or the published state. The claim's phase gate
+	// (PUBLISHED or legacy-only; pending/committed rejected) covers the boundary
+	// check the removed reload performed.
 	if _, outcome, err := v3.ConsumePublicationIdentity(r.ownership, root, key, publicationConsumedAction(successor)); err != nil {
 		return fmt.Errorf("failed to consume verified publication: %w", err)
 	} else if outcome == v3.PublicationClaimAlreadyConsumed {

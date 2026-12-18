@@ -475,7 +475,11 @@ func acquirePublicationStoreLock(repoRoot string) (func(), error) {
 // durably replaces the record through a unique same-directory temporary
 // sibling with flush, atomic rename and directory fsync, so concurrent
 // consumers never share a temporary filename and prior bytes stay stable
-// across every rejection.
+// across every rejection. U19: when the durable record carries no dispatch
+// action yet, the winning claim binds it atomically with consumption in that
+// same replacement — the claim is the only writer of the dispatch action on
+// the production path, so normal, resume and startup all route through this
+// one shared claim.
 func ConsumePublicationIdentity(owner *InvocationOwnership, repoRoot, key, action string) (*PublicationIdentityRecord, PublicationClaimOutcome, error) {
 	if !owner.Held() {
 		return nil, PublicationClaimFresh, fmt.Errorf("publication claim requires a live invocation owner: ownership is nil or already released — no claim without verified ownership")
@@ -535,6 +539,16 @@ func ConsumePublicationIdentity(owner *InvocationOwnership, repoRoot, key, actio
 	}
 
 	next := *durable
+	// U19: when the durable record carries no dispatch action yet, the winning
+	// claim binds it atomically with consumption under the store lock. A record
+	// that already carries one was matched above and is never rewritten. The
+	// action and the consumption therefore land in one durable replacement:
+	// there is no separate post-publication write window for a stale copy to
+	// race, and an interruption before the claim reconciles from the published
+	// state instead of a half-bound record.
+	if strings.TrimSpace(next.DispatchAction) == "" {
+		next.DispatchAction = action
+	}
 	next.ConsumedAction = action
 	next.ConsumedAt = time.Now().UTC()
 	if err := validatePublicationIdentityRecord(&next); err != nil {
@@ -1025,7 +1039,12 @@ func reconcileOutstandingPublication(owner *InvocationOwnership, repoRoot, upstr
 // another dispatch. When no action was recorded (an interruption in the
 // publication window), it is derived only from the published state's advanced
 // CURRENT task; anything else requires explicit reconciliation instead of an
-// inferred dispatch.
+// inferred dispatch. U19: the outcome is authoritative — a fresh success and
+// an already-consumed recovery observation both reconcile without error, and
+// any other failure blocks explicitly. The reload-on-error fallback is gone:
+// an identical completed claim returns no error with the distinct
+// already-consumed outcome, so a matching prior claim is treated as a recovery
+// observation only and never re-dispatches or rewrites the record.
 func consumeOutstandingPublication(owner *InvocationOwnership, repoRoot string, record *PublicationIdentityRecord) error {
 	action := strings.TrimSpace(record.DispatchAction)
 	if action == "" {
@@ -1035,14 +1054,15 @@ func consumeOutstandingPublication(owner *InvocationOwnership, repoRoot string, 
 		}
 		action = derived
 	}
-	if _, _, err := ConsumePublicationIdentity(owner, repoRoot, record.TransitionKey, action); err != nil {
-		// A concurrent caller may have completed the claim first: reload and
-		// accept only an identical completed claim of this same record.
-		reloaded, loadErr := LoadPublicationIdentity(repoRoot, record.TransitionKey)
-		if loadErr == nil && reloaded != nil && strings.TrimSpace(reloaded.ConsumedAction) == action {
-			return nil
-		}
+	_, outcome, err := ConsumePublicationIdentity(owner, repoRoot, record.TransitionKey, action)
+	if err != nil {
 		return err
+	}
+	if outcome == PublicationClaimAlreadyConsumed {
+		// Recovery observation only: a prior or concurrent identical claim
+		// already completed this transition. No new dispatch is emitted and the
+		// durable record is preserved unchanged.
+		return nil
 	}
 	return nil
 }

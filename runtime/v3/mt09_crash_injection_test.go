@@ -104,6 +104,14 @@ func mt09RunPublishHelper(t *testing.T, root, crashAt string) {
 	t.Helper()
 	ac := mt07NewCheckpointManager(root)
 
+	// U18: the conditional owned claim runs under this process's invocation
+	// ownership, exactly as production Run holds it through publication.
+	owner, err := AcquireInvocationOwnership(root)
+	if err != nil {
+		mt09Fail("acquire invocation ownership: %v", err)
+	}
+	defer owner.Release()
+
 	baseline, err := mt09Git(root, "rev-parse", "HEAD")
 	if err != nil {
 		mt09Fail("baseline rev-parse: %v", err)
@@ -157,12 +165,15 @@ func mt09RunPublishHelper(t *testing.T, root, crashAt string) {
 		mt09Crash(mt09AfterSHAVerification)
 	}
 
-	// Step 6: consume the successor action exactly once.
+	// Step 6: consume the successor action exactly once as a conditional owned
+	// claim (U18).
 	if crashAt == mt09BeforeConsumption {
 		mt09Crash(mt09BeforeConsumption)
 	}
-	if _, err := ConsumePublicationIdentity(root, mt09TransitionKey, mt09SuccessorAction); err != nil {
+	if _, outcome, err := ConsumePublicationIdentity(owner, root, mt09TransitionKey, mt09SuccessorAction); err != nil {
 		mt09Fail("consume successor: %v", err)
+	} else if outcome != PublicationClaimFresh {
+		mt09Fail("first consumption must be a fresh claim success, got outcome %d", outcome)
 	}
 	fmt.Println("MT09-PUBLISHED-AND-CONSUMED")
 }
@@ -260,8 +271,10 @@ func mt09RunReconcileHelper(t *testing.T, root string) {
 		if remoteSHA != local {
 			mt09Fail("remote SHA %s does not match recorded commit %s", remoteSHA, local)
 		}
-		if _, err := ConsumePublicationIdentity(root, mt09TransitionKey, mt09SuccessorAction); err != nil {
+		if _, outcome, err := ConsumePublicationIdentity(owner, root, mt09TransitionKey, mt09SuccessorAction); err != nil {
 			mt09Fail("consume successor: %v", err)
+		} else if outcome != PublicationClaimFresh {
+			mt09Fail("first consumption must be a fresh claim success, got outcome %d", outcome)
 		}
 		fmt.Println("MT09-STATUS PUBLISHED")
 		fmt.Println("MT09-CONSUMED " + mt09SuccessorAction)
@@ -289,18 +302,38 @@ func mt09RunReconcileHelper(t *testing.T, root string) {
 		mt09Fail("reload publication identity: %v", err)
 	}
 	if strings.TrimSpace(loaded.ConsumedAction) == "" {
-		consumed, err := ConsumePublicationIdentity(root, mt09TransitionKey, mt09SuccessorAction)
+		consumed, outcome, err := ConsumePublicationIdentity(owner, root, mt09TransitionKey, mt09SuccessorAction)
 		if err != nil {
 			mt09Fail("consume successor: %v", err)
+		}
+		if outcome != PublicationClaimFresh {
+			mt09Fail("first consumption must be a fresh claim success, got outcome %d", outcome)
 		}
 		fmt.Println("MT09-CONSUMED " + consumed.ConsumedAction)
 		return
 	}
 
-	// Already consumed: prove replay is rejected explicitly without mutation.
-	if _, err := ConsumePublicationIdentity(root, mt09TransitionKey, mt09SuccessorAction); err == nil ||
+	// Already consumed (U18): an identical completed claim is observed as
+	// already consumed without a new dispatch or write; a conflicting action
+	// blocks explicitly.
+	before, readErr := os.ReadFile(filepath.Join(root, ".cwal", "publications", "CP145__MT09-TASK.json"))
+	if readErr != nil {
+		mt09Fail("read record before replay: %v", readErr)
+	}
+	if _, outcome, err := ConsumePublicationIdentity(owner, root, mt09TransitionKey, mt09SuccessorAction); err != nil ||
+		outcome != PublicationClaimAlreadyConsumed {
+		mt09Fail("replay of consumed publication was not observed as already consumed: outcome=%d err=%v", outcome, err)
+	}
+	if _, _, err := ConsumePublicationIdentity(owner, root, mt09TransitionKey, mt09SuccessorAction+"-conflict"); err == nil ||
 		!strings.Contains(err.Error(), "already consumed") {
-		mt09Fail("replay of consumed publication was not rejected: %v", err)
+		mt09Fail("conflicting replay was not rejected: %v", err)
+	}
+	after, readErr := os.ReadFile(filepath.Join(root, ".cwal", "publications", "CP145__MT09-TASK.json"))
+	if readErr != nil {
+		mt09Fail("read record after replay: %v", readErr)
+	}
+	if string(after) != string(before) {
+		mt09Fail("replay must not mutate the record")
 	}
 	fmt.Println("MT09-REPLAY-REJECTED")
 }

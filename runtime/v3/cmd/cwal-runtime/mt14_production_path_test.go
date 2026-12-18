@@ -364,6 +364,17 @@ func mt14LifecycleRuntime(t *testing.T, root string, capture func(r *Runtime) (*
 	}
 	runtime.checkpoint = v3.NewAtomicCheckpoint(controller, nil, nil, nil)
 
+	// U18: publication claims are owned — mirror the production bootstrap,
+	// which retains invocation ownership through publication (U06). Cleanup
+	// releases it; a simulated fresh process releases explicitly before
+	// acquiring anew.
+	owner, err := v3.AcquireInvocationOwnership(root)
+	if err != nil {
+		t.Fatalf("acquire invocation ownership: %v", err)
+	}
+	runtime.ownership = owner
+	t.Cleanup(runtime.releaseOwnership)
+
 	// Hydration path following the real state machine: RECONCILE -> LOAD_CURRENT
 	// -> CHECK_AUTHORITY -> EXECUTE_MICROTASK. This is test scaffolding; the real
 	// CLI bootstrap path is exercised by the CLI subprocess runs.
@@ -649,6 +660,9 @@ func TestMT14ProductionPathCompletionPublicationAndFreshBootstrap(t *testing.T) 
 	// previous identity (the one that was published) even though the on-disk
 	// state now carries the successor.
 	mt11WriteFile(t, root, "workflow/v3/state.md", mt14State())
+	// Fresh invocation simulation: release this invocation's ownership so the
+	// replay acquires the lock anew (as a real fresh process would).
+	runtime.releaseOwnership()
 	fresh := mt14LifecycleRuntime(t, root, mt14CaptureEvidence)
 	mt14WriteSuccessorChanges(t, root) // restore successor state on disk
 	if err := fresh.verify(); err != nil {
@@ -667,6 +681,10 @@ func TestMT14ProductionPathCompletionPublicationAndFreshBootstrap(t *testing.T) 
 	if pushes := mt14PushCount(t, pushLog); pushes != 1 {
 		t.Fatalf("replay must not push again: pushes = %d, want 1", pushes)
 	}
+
+	// Release the replay invocation's ownership before the real CLI bootstrap:
+	// the subprocess acquires the invocation lock in its own process.
+	fresh.releaseOwnership()
 
 	// Run 2: a fresh CLI bootstrap against the published state hydrates the
 	// successor identity with attempt continuity.
@@ -977,6 +995,9 @@ func TestMT14RemoteMismatchDivergenceCannotDispatch(t *testing.T) {
 	}
 
 	// A restart/replay under remote mismatch must not dispatch or mutate.
+	// Fresh invocation simulation: release this invocation's ownership so the
+	// replay acquires the lock anew (as a real fresh process would).
+	runtime.releaseOwnership()
 	replay := mt14LifecycleRuntime(t, root, mt14CaptureEvidence)
 	if err := replay.verify(); err != nil {
 		t.Fatalf("replay verify: %v", err)
@@ -999,6 +1020,7 @@ func TestMT14RemoteMismatchDivergenceCannotDispatch(t *testing.T) {
 	}
 
 	// Repeated restart after mismatch still cannot dispatch.
+	replay.releaseOwnership()
 	replay2 := mt14LifecycleRuntime(t, root, mt14CaptureEvidence)
 	_ = replay2.verify()
 	if err2 := replay2.checkpointAndPublish(); err2 == nil {

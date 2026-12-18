@@ -221,12 +221,11 @@ func TestMT20S305RestartConsumesPredecessorExactlyOnce(t *testing.T) {
 	}
 
 	// U17: reconciliation records the published boundary under live invocation
-	// ownership. The lock is released explicitly before the real CLI restart
-	// below, which acquires it anew in its own process.
-	owner, err := v3.AcquireInvocationOwnership(root)
-	if err != nil {
-		t.Fatalf("acquire invocation ownership: %v", err)
-	}
+	// ownership. The lifecycle runtime already holds that ownership (U18: the
+	// production bootstrap retains it through publication), so reconciliation
+	// consumes under the same owner. The lock is released explicitly before the
+	// real CLI restart below, which acquires it anew in its own process.
+	owner := rt.ownership
 	recs, err := v3.ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err != nil || len(recs) != 1 {
 		t.Fatalf("outstanding predecessor must reconcile once, got %v (%d records)", err, len(recs))
@@ -352,12 +351,9 @@ func TestMT20PersistenceFailureAfterPushLeavesReconcilableRecord(t *testing.T) {
 	if err := os.Chmod(pubDir, 0o755); err != nil {
 		t.Fatalf("restore publications store: %v", err)
 	}
-	owner, err := v3.AcquireInvocationOwnership(root)
-	if err != nil {
-		t.Fatalf("acquire invocation ownership: %v", err)
-	}
-	defer owner.Release()
-	recs, err := v3.ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
+	// U18: reconcile under the lifecycle runtime's live invocation ownership;
+	// cleanup releases it at test end.
+	recs, err := v3.ReconcileOutstandingPublications(rt.ownership, root, "origin/v3-preparation")
 	if err != nil || len(recs) != 1 {
 		t.Fatalf("committed record must reconcile once, got %v (%d records)", err, len(recs))
 	}

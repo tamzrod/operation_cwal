@@ -411,36 +411,164 @@ func LoadPublicationIdentity(repoRoot, key string) (*PublicationIdentityRecord, 
 	return &record, nil
 }
 
-// ConsumePublicationIdentity records the consumed successor action exactly
-// once for a persisted publication. Consumption requires a complete recorded
-// publication identity; a replay against an already-consumed record is
-// rejected explicitly without mutation, so duplicate dispatch can never be
-// inferred as success.
-func ConsumePublicationIdentity(repoRoot, key, action string) (*PublicationIdentityRecord, error) {
-	if strings.TrimSpace(action) == "" {
-		return nil, fmt.Errorf("consumed action cannot be blank: an empty action is not a successor")
+// PublicationClaimOutcome distinguishes the result of one conditional owned
+// consumption claim (U18): winning the claim versus observing an identical
+// completed claim. Only the writer that completes the conditional transition
+// receives a fresh success; a same-identity, same-action replay is an
+// idempotent observation with no new dispatch and no write.
+type PublicationClaimOutcome int
+
+const (
+	// PublicationClaimFresh marks the single writer that completed the
+	// conditional transition: the consumed action and time are now durable.
+	PublicationClaimFresh PublicationClaimOutcome = iota
+
+	// PublicationClaimAlreadyConsumed marks an idempotent observation of a
+	// record already consumed with this same action: no new dispatch, no write.
+	PublicationClaimAlreadyConsumed
+)
+
+// publicationStoreLockName is the stable serialization lock file for the
+// publication store (U18). It is created once inside the publications
+// directory and never unlinked or replaced, so contention is detected by the
+// kernel rather than by stale PID files. This lock serializes the conditional
+// claim transition across concurrent callers; it is distinct from the
+// invocation lock: holding invocation ownership never recursively locks the
+// publication store.
+const publicationStoreLockName = "cwal-publication-store.lock"
+
+// acquirePublicationStoreLock takes the publication store's nonblocking
+// exclusive serialization lock and returns its release function. A busy lock
+// is an explicit BLOCKED outcome wrapping ErrLockBusy with no mutation, and
+// the kernel releases it when the owning process dies. No descriptor leaks on
+// any failure path.
+func acquirePublicationStoreLock(repoRoot string) (func(), error) {
+	dir := filepath.Join(repoRoot, ".cwal", "publications")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, fmt.Errorf("failed to create publication identity store %s: %w", dir, err)
 	}
-	record, err := LoadPublicationIdentity(repoRoot, key)
+	handle, err := OpenCommonDirHandle(dir)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("publication store lock: %w", err)
 	}
-	if record == nil {
-		return nil, fmt.Errorf("no publication identity recorded for %s: consumption requires a verified publication", key)
+	lock, err := AcquireCoordinationLock(handle, publicationStoreLockName)
+	if err != nil {
+		_ = handle.Close()
+		return nil, fmt.Errorf("publication store lock: %w", err)
 	}
-	if err := validatePublicationIdentityRecord(record); err != nil {
-		return nil, err
+	return func() {
+		_ = lock.Release()
+		_ = handle.Close()
+	}, nil
+}
+
+// ConsumePublicationIdentity performs one conditional owned claim of the
+// consumed successor action for a persisted publication (U18). Under a live
+// invocation owner it serializes the conditional transition with the
+// publication store lock, reloads the latest durable record from disk — never
+// a caller's in-memory copy — and admits exactly one winner: only a proven
+// published identity (phase PUBLISHED or a legacy full record) whose recorded
+// dispatch action matches the claimed action may win. A pending or committed
+// record is never accepted for consumption; an identical completed claim is
+// returned as a distinct already-consumed observation with no new dispatch and
+// no write; a conflicting action blocks without mutation. The winning claim
+// durably replaces the record through a unique same-directory temporary
+// sibling with flush, atomic rename and directory fsync, so concurrent
+// consumers never share a temporary filename and prior bytes stay stable
+// across every rejection.
+func ConsumePublicationIdentity(owner *InvocationOwnership, repoRoot, key, action string) (*PublicationIdentityRecord, PublicationClaimOutcome, error) {
+	if !owner.Held() {
+		return nil, PublicationClaimFresh, fmt.Errorf("publication claim requires a live invocation owner: ownership is nil or already released — no claim without verified ownership")
 	}
-	if strings.TrimSpace(record.ConsumedAction) != "" {
-		return nil, fmt.Errorf("publication %s already consumed (action %q); duplicate dispatch rejected without mutation",
-			key, record.ConsumedAction)
+	action = strings.TrimSpace(action)
+	if action == "" {
+		return nil, PublicationClaimFresh, fmt.Errorf("consumed action cannot be blank: an empty action is not a successor")
 	}
 
-	record.ConsumedAction = action
-	record.ConsumedAt = time.Now().UTC()
-	if err := PersistPublicationIdentity(repoRoot, record); err != nil {
-		return nil, err
+	release, err := acquirePublicationStoreLock(repoRoot)
+	if err != nil {
+		return nil, PublicationClaimFresh, err
 	}
-	return record, nil
+	defer release()
+
+	durable, err := LoadPublicationIdentity(repoRoot, key)
+	if err != nil {
+		return nil, PublicationClaimFresh, err
+	}
+	if durable == nil {
+		return nil, PublicationClaimFresh, fmt.Errorf("no publication identity recorded for %s: consumption requires a verified publication", key)
+	}
+	if err := validatePublicationIdentityRecord(durable); err != nil {
+		return nil, PublicationClaimFresh, err
+	}
+
+	// Only a proven published identity may win: PUBLISHED or a legacy full
+	// record (empty phase ranks as published and is preserved without
+	// migration). A pending or committed record is never accepted for
+	// consumption; an unknown phase requires explicit reconciliation.
+	switch strings.TrimSpace(durable.Phase) {
+	case "", PublicationPhasePublished:
+	case PublicationPhasePending:
+		return nil, PublicationClaimFresh, fmt.Errorf("publication %s is pending: pending/unverified consumption rejected without mutation — resume never commits and consumption requires a verified publication", key)
+	case PublicationPhaseCommitted:
+		return nil, PublicationClaimFresh, fmt.Errorf("publication %s is committed but not proven published: consumption rejected without mutation — the remote proof must be recorded first", key)
+	default:
+		return nil, PublicationClaimFresh, fmt.Errorf("publication %s carries unknown phase %q: explicit reconciliation required", key, durable.Phase)
+	}
+
+	// An identical completed claim is an idempotent observation: no new
+	// dispatch, no write. A conflicting action blocks without mutation.
+	if consumed := strings.TrimSpace(durable.ConsumedAction); consumed != "" {
+		if consumed == action {
+			return durable, PublicationClaimAlreadyConsumed, nil
+		}
+		return nil, PublicationClaimFresh, fmt.Errorf("publication %s already consumed (action %q); conflicting claim %q rejected without mutation",
+			key, consumed, action)
+	}
+
+	// The claimed action must match the recorded dispatch action when one was
+	// bound at publication time; a legacy record without one admits its first
+	// non-blank action exactly once.
+	if recorded := strings.TrimSpace(durable.DispatchAction); recorded != "" && recorded != action {
+		return nil, PublicationClaimFresh, fmt.Errorf("publication %s claim action %q does not match recorded dispatch action %q: rejected without mutation",
+			key, action, recorded)
+	}
+
+	next := *durable
+	next.ConsumedAction = action
+	next.ConsumedAt = time.Now().UTC()
+	if err := validatePublicationIdentityRecord(&next); err != nil {
+		return nil, PublicationClaimFresh, fmt.Errorf("resulting publication identity record is invalid: %w", err)
+	}
+
+	content, err := json.MarshalIndent(&next, "", "  ")
+	if err != nil {
+		return nil, PublicationClaimFresh, fmt.Errorf("failed to encode publication identity record: %w", err)
+	}
+	content = append(content, '\n')
+
+	path, err := publicationIdentityPath(repoRoot, key)
+	if err != nil {
+		return nil, PublicationClaimFresh, err
+	}
+	handle, err := OpenCommonDirHandle(filepath.Dir(path))
+	if err != nil {
+		return nil, PublicationClaimFresh, fmt.Errorf("failed to open publication identity store directory: %w", err)
+	}
+	defer handle.Close()
+
+	// Durable replace through the U05 primitive: unique same-directory
+	// temporary sibling, flushed before commit, atomic rename plus directory
+	// fsync. A failed commit preserves the last valid record.
+	replacement, err := PrepareReplacement(handle, filepath.Base(path), content)
+	if err != nil {
+		return nil, PublicationClaimFresh, fmt.Errorf("failed to prepare publication identity replacement for %s: %w", path, err)
+	}
+	if err := replacement.Commit(); err != nil {
+		replacement.Abort()
+		return nil, PublicationClaimFresh, fmt.Errorf("failed to durably replace publication identity record %s: %w", path, err)
+	}
+	return &next, PublicationClaimFresh, nil
 }
 
 // PublicationReconciliation is the restart reconciliation outcome (MT08): the
@@ -882,8 +1010,8 @@ func reconcileOutstandingPublication(owner *InvocationOwnership, repoRoot, upstr
 	}
 
 	// The trusted remote carries the recorded publication commit: consume the
-	// recorded dispatch action exactly once.
-	if err := consumeOutstandingPublication(repoRoot, record); err != nil {
+	// recorded dispatch action exactly once under the same owner.
+	if err := consumeOutstandingPublication(owner, repoRoot, record); err != nil {
 		return nil, err
 	}
 	rec.Status = PublicationStatusConsumed
@@ -892,12 +1020,13 @@ func reconcileOutstandingPublication(owner *InvocationOwnership, repoRoot, upstr
 }
 
 // consumeOutstandingPublication consumes the recorded dispatch action of an
-// outstanding predecessor exactly once. A concurrent consumption is reloaded
-// and accepted as reconciled. When no action was recorded (an interruption in
-// the publication window), it is derived only from the published state's
-// advanced CURRENT task; anything else requires explicit reconciliation
-// instead of an inferred dispatch.
-func consumeOutstandingPublication(repoRoot string, record *PublicationIdentityRecord) error {
+// outstanding predecessor exactly once under the same invocation owner (U18).
+// An identical completed claim is observed as reconciled without emitting
+// another dispatch. When no action was recorded (an interruption in the
+// publication window), it is derived only from the published state's advanced
+// CURRENT task; anything else requires explicit reconciliation instead of an
+// inferred dispatch.
+func consumeOutstandingPublication(owner *InvocationOwnership, repoRoot string, record *PublicationIdentityRecord) error {
 	action := strings.TrimSpace(record.DispatchAction)
 	if action == "" {
 		derived, err := deriveDispatchActionFromPublishedState(repoRoot, record)
@@ -906,11 +1035,11 @@ func consumeOutstandingPublication(repoRoot string, record *PublicationIdentityR
 		}
 		action = derived
 	}
-	if _, err := ConsumePublicationIdentity(repoRoot, record.TransitionKey, action); err != nil {
-		// A concurrent process may have consumed it first: reload and accept
-		// only an actual consumption of this same record.
+	if _, _, err := ConsumePublicationIdentity(owner, repoRoot, record.TransitionKey, action); err != nil {
+		// A concurrent caller may have completed the claim first: reload and
+		// accept only an identical completed claim of this same record.
 		reloaded, loadErr := LoadPublicationIdentity(repoRoot, record.TransitionKey)
-		if loadErr == nil && reloaded != nil && strings.TrimSpace(reloaded.ConsumedAction) != "" {
+		if loadErr == nil && reloaded != nil && strings.TrimSpace(reloaded.ConsumedAction) == action {
 			return nil
 		}
 		return err

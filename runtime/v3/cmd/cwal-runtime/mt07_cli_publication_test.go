@@ -105,6 +105,17 @@ func mt07CLIRuntime(t *testing.T, root string) *Runtime {
 
 	runtime.checkpoint = v3.NewAtomicCheckpoint(controller, nil, nil, nil)
 
+	// U18: publication claims are owned — mirror the production bootstrap,
+	// which retains invocation ownership through publication (U06). Cleanup
+	// releases it; a simulated fresh process releases explicitly before
+	// acquiring anew.
+	owner, err := v3.AcquireInvocationOwnership(root)
+	if err != nil {
+		t.Fatalf("acquire invocation ownership: %v", err)
+	}
+	runtime.ownership = owner
+	t.Cleanup(runtime.releaseOwnership)
+
 	if err := runtime.loadCurrentTask(); err != nil {
 		t.Fatalf("loadCurrentTask: %v", err)
 	}

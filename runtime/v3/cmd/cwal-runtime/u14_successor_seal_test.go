@@ -29,6 +29,15 @@ func u14FixtureRuntime(t *testing.T, root, state string) *Runtime {
 	t.Helper()
 	runtime := u13FixtureRuntime(t, root, state)
 	runtime.pendingVerification.VerifiedAt = time.Now().UnixMilli()
+
+	// U18: publication claims are owned — mirror the production bootstrap,
+	// which retains invocation ownership through publication (U06).
+	owner, err := v3.AcquireInvocationOwnership(root)
+	if err != nil {
+		t.Fatalf("acquire invocation ownership: %v", err)
+	}
+	runtime.ownership = owner
+	t.Cleanup(runtime.releaseOwnership)
 	return runtime
 }
 

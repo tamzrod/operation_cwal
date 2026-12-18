@@ -21,15 +21,23 @@ package main
 // the verified remote SHA under ownership before consumption, so restart after
 // a push/ls-remote kill reconciles exactly once and remote equality skips any
 // further push. The original red-baseline evidence is archived at CP168.
+//
+// U18 (CP185): the finding-E duplicate-consumption barrier and the finding-F
+// pending-acceptance checks are inverted into green controls — the conditional
+// owned claim admits only a proven published identity with a matching action,
+// serializes the transition under the publication store lock and returns a
+// distinct already-consumed result. The original red-baseline evidence is
+// archived at CP168.
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -58,177 +66,151 @@ func u04PublishedRecord() *v3.PublicationIdentityRecord {
 	}
 }
 
-// TestU04EHelperProcess is the disposable-consumer entry point for finding E:
-// it signals ready, blocks on the shared stdin pipe until the writer closes,
-// then calls ConsumePublicationIdentity(dir,"k","next-task:T2") once and exits
-// 1 on error else 0. Skipped in normal runs.
-func TestU04EHelperProcess(t *testing.T) {
-	dir := os.Getenv("U04_E_DIR")
-	if dir == "" {
-		t.Skip("U04 E helper process; not invoked directly")
+// TestU04EDuplicateConsumptionBarrierGreenControl is the U18 green control on
+// finding E: eight simultaneous consumers released together against one
+// PUBLISHED record yield exactly one fresh claim success. The red baseline
+// (CP168) archived duplicate consumption acknowledgements ([0,1,1,1,1,1,0,1]
+// with six temporary commit errors and two successes) because the read/check/
+// overwrite steps were separate and writers shared one temporary filename.
+// U18 serializes the conditional transition under the publication store lock
+// and replaces the record through a unique same-directory sibling: every
+// loser is explicitly blocked (ErrLockBusy) or observes the identical
+// completed claim, never a second fresh success, and prior bytes stay stable.
+// The original red-baseline evidence is archived at CP168; cross-process
+// concurrency is excluded by the exclusive invocation lock (U06), so this
+// control races eight consumers under one shared owner through the kernel-
+// serialized claim transition.
+func TestU04EDuplicateConsumptionBarrierGreenControl(t *testing.T) {
+	dir := t.TempDir()
+	if err := v3.PersistPublicationIdentity(dir, u04PublishedRecord()); err != nil {
+		t.Fatalf("persist publication identity: %v", err)
 	}
-	idx := os.Getenv("U04_E_IDX")
-	if err := os.WriteFile(filepath.Join(dir, "ready-"+idx), []byte("ready\n"), 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "ready signal: %v\n", err)
-		os.Exit(1)
-	}
-	if _, err := io.Copy(io.Discard, os.Stdin); err != nil {
-		fmt.Fprintf(os.Stderr, "stdin barrier: %v\n", err)
-		os.Exit(1)
-	}
-	rec, err := v3.ConsumePublicationIdentity(dir, "k", "next-task:T2")
+
+	owner, err := v3.AcquireInvocationOwnership(dir)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "consume: %v\n", err)
-		os.Exit(1)
+		t.Fatalf("acquire invocation ownership: %v", err)
 	}
-	fmt.Fprintf(os.Stdout, "consumed %s at %s\n", rec.TransitionKey, rec.ConsumedAt.Format(time.RFC3339Nano))
-	os.Exit(0)
-}
+	defer owner.Release()
 
-// u04RunBarrierRound starts eight independent helpers against the record in
-// dir, releases them together through the shared stdin pipe and returns their
-// exit codes plus first-line error excerpts.
-func u04RunBarrierRound(t *testing.T, dir string) ([]int, []string) {
-	t.Helper()
-	bin := os.Args[0]
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatalf("pipe: %v", err)
+	type claimResult struct {
+		rec     *v3.PublicationIdentityRecord
+		claim   v3.PublicationClaimOutcome
+		err     error
 	}
-	defer r.Close()
-
-	var cmds []*exec.Cmd
+	results := make([]claimResult, u04HelperCnt)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
 	for i := 0; i < u04HelperCnt; i++ {
-		idx := fmt.Sprintf("%d", i)
-		outFile, err := os.Create(filepath.Join(dir, "out-"+idx))
-		if err != nil {
-			t.Fatalf("create out-%s: %v", idx, err)
-		}
-		errFile, err := os.Create(filepath.Join(dir, "err-"+idx))
-		if err != nil {
-			t.Fatalf("create err-%s: %v", idx, err)
-		}
-		cmd := exec.Command(bin, "-test.run=^TestU04EHelperProcess$")
-		cmd.Env = append(os.Environ(), "U04_E_DIR="+dir, "U04_E_IDX="+idx)
-		cmd.Stdin = r
-		cmd.Stdout = outFile
-		cmd.Stderr = errFile
-		cmds = append(cmds, cmd)
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-start
+			rec, claim, err := v3.ConsumePublicationIdentity(owner, dir, "k", "next-task:T2")
+			results[i] = claimResult{rec: rec, claim: claim, err: err}
+		}(i)
 	}
-	for i, cmd := range cmds {
-		if err := cmd.Start(); err != nil {
-			t.Fatalf("start helper %d: %v", i, err)
-		}
-	}
+	close(start)
+	wg.Wait()
 
-	// Wait for all ready signals, then close the writer: every helper unblocks
-	// and races ConsumePublicationIdentity against the same record.
-	deadline := time.Now().Add(u04ProcTimeout)
-	for i := 0; i < u04HelperCnt; i++ {
-		readyPath := filepath.Join(dir, fmt.Sprintf("ready-%d", i))
-		for {
-			if _, err := os.Stat(readyPath); err == nil {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("helper %d did not signal ready", i)
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-	}
-	w.Close()
-
-	exits := make([]int, u04HelperCnt)
-	for i, cmd := range cmds {
-		err := cmd.Wait()
+	fresh := 0
+	for i, res := range results {
 		switch {
-		case err == nil:
-			exits[i] = 0
+		case res.err == nil && res.claim == v3.PublicationClaimFresh:
+			fresh++
+		case res.err == nil && res.claim == v3.PublicationClaimAlreadyConsumed:
+			// Idempotent observation of the identical completed claim.
+		case errors.Is(res.err, v3.ErrLockBusy):
+			// Explicit BLOCKED on the serialized conditional transition.
 		default:
-			var exitErr *exec.ExitError
-			if ok := asExitError(err, &exitErr); ok {
-				exits[i] = exitErr.ExitCode()
-			} else {
-				t.Fatalf("helper %d: %v", i, err)
-			}
+			t.Fatalf("consumer %d got non-blocking outcome: err=%v claim=%d", i, res.err, res.claim)
 		}
+	}
+	if fresh != 1 {
+		t.Fatalf("exactly one fresh claim success expected, got %d: %+v", fresh, results)
 	}
 
-	var errExcerpts []string
-	for i := 0; i < u04HelperCnt; i++ {
-		content, _ := os.ReadFile(filepath.Join(dir, fmt.Sprintf("err-%d", i)))
-		line := strings.TrimSpace(strings.SplitN(string(content), "\n", 2)[0])
-		if line != "" {
-			errExcerpts = append(errExcerpts, fmt.Sprintf("[%d] %s", i, line))
+	// Prior bytes stable: the durable record holds exactly the single
+	// consumption and no temporary siblings remain.
+	after, loadErr := v3.LoadPublicationIdentity(dir, "k")
+	if loadErr != nil || after == nil || after.ConsumedAction != "next-task:T2" || after.ConsumedAt.IsZero() {
+		t.Fatalf("record must retain the single consumption: %+v err=%v", after, loadErr)
+	}
+	entries, readErr := os.ReadDir(filepath.Join(dir, ".cwal", "publications"))
+	if readErr != nil {
+		t.Fatalf("read publications directory: %v", readErr)
+	}
+	for _, entry := range entries {
+		if strings.Contains(entry.Name(), ".tmp") {
+			t.Fatalf("temporary sibling left behind: %s", entry.Name())
 		}
 	}
-	return exits, errExcerpts
-}
-
-// TestU04EDuplicateConsumptionBarrierRedBaseline captures finding E: eight
-// independent Go helpers importing the candidate module, each blocked on the
-// same stdin pipe, released together against one PUBLISHED record. Expected
-// exactly one success; the red baseline archives duplicate consumption
-// acknowledgements (review observed [0,1,1,1,1,1,0,1] with six temporary
-// commit errors and two successes). The exact interleaving is timing
-// dependent, so bounded barrier rounds archive every exit vector and require
-// at least one round with duplicate wins; every round also proves the
-// concurrent check-then-overwrite defect because losers fail on the shared
-// temporary filename instead of an already-consumed rejection.
-func TestU04EDuplicateConsumptionBarrierRedBaseline(t *testing.T) {
-	const maxRounds = 30
-	var archive []string
-	duplicateWins := 0
-	for round := 1; round <= maxRounds; round++ {
-		dir := t.TempDir()
-		if err := v3.PersistPublicationIdentity(dir, u04PublishedRecord()); err != nil {
-			t.Fatalf("persist publication identity: %v", err)
-		}
-		exits, errExcerpts := u04RunBarrierRound(t, dir)
-		successes := 0
-		for _, code := range exits {
-			if code == 0 {
-				successes++
-			}
-		}
-		archive = append(archive, fmt.Sprintf("round %d: exits=%v successes=%d errors:\n%s", round, exits, successes, strings.Join(errExcerpts, "\n")))
-		t.Logf("U04E round %d: exits=%v successes=%d", round, exits, successes)
-		if successes >= 2 {
-			duplicateWins++
-			break
-		}
-	}
-	t.Logf("U04E RED BASELINE archive (%d rounds):\n%s", len(archive), strings.Join(archive, "\n"))
-	if duplicateWins == 0 {
-		t.Fatalf("RED BASELINE E: no barrier round produced duplicate consumption acknowledgements in %d rounds; archive:\n%s", maxRounds, strings.Join(archive, "\n"))
-	}
+	t.Logf("U04E GREEN CONTROL: eight simultaneous consumers yielded exactly one fresh success; losers blocked or observed the identical completed claim")
 }
 
 // TestU04ESerialReplayRejectionControl is the required serial control: one
-// consumer against a fresh PUBLISHED record succeeds exactly once (standalone
-// driver exit 0 equivalent); the second serial consumption is rejected
-// explicitly without mutation.
+// consumer against a fresh PUBLISHED record succeeds exactly once as a fresh
+// claim success (standalone driver exit 0 equivalent); the second serial claim
+// with the same action observes the distinct already-consumed result without a
+// new dispatch or write, and a conflicting action is rejected explicitly
+// without mutation (U18).
 func TestU04ESerialReplayRejectionControl(t *testing.T) {
 	dir := t.TempDir()
 	if err := v3.PersistPublicationIdentity(dir, u04PublishedRecord()); err != nil {
 		t.Fatalf("persist publication identity: %v", err)
 	}
-	first, err := v3.ConsumePublicationIdentity(dir, "k", "next-task:T2")
+	owner, err := v3.AcquireInvocationOwnership(dir)
+	if err != nil {
+		t.Fatalf("acquire invocation ownership: %v", err)
+	}
+	defer owner.Release()
+
+	first, outcome, err := v3.ConsumePublicationIdentity(owner, dir, "k", "next-task:T2")
 	if err != nil || first == nil || first.ConsumedAction != "next-task:T2" {
 		t.Fatalf("first serial consumption must succeed: rec=%+v err=%v", first, err)
 	}
-	second, err := v3.ConsumePublicationIdentity(dir, "k", "next-task:T2")
-	if err == nil {
-		t.Fatalf("serial replay must be rejected without mutation, got %+v", second)
+	if outcome != v3.PublicationClaimFresh {
+		t.Fatalf("first serial consumption must be a fresh claim success, got %d", outcome)
 	}
-	if !strings.Contains(err.Error(), "already consumed") {
-		t.Fatalf("serial replay rejection must name duplicate dispatch: %v", err)
+
+	path := filepath.Join(dir, ".cwal", "publications", "k.json")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read record: %v", err)
 	}
-	after, loadErr := v3.LoadPublicationIdentity(dir, "k")
-	if loadErr != nil || after == nil || after.ConsumedAction != "next-task:T2" {
-		t.Fatalf("record must retain the single consumption: %+v err=%v", after, loadErr)
+
+	// Second serial claim with the same action: distinct already-consumed
+	// observation without a new dispatch or write.
+	second, outcome, err := v3.ConsumePublicationIdentity(owner, dir, "k", "next-task:T2")
+	if err != nil {
+		t.Fatalf("serial replay must observe the identical completed claim: %v", err)
 	}
-	t.Logf("U04E serial control: first=consumed replay=rejected(%v)", err)
+	if outcome != v3.PublicationClaimAlreadyConsumed {
+		t.Fatalf("serial replay must not be a fresh success, got %d", outcome)
+	}
+	if second == nil || second.ConsumedAction != "next-task:T2" {
+		t.Fatalf("already-consumed observation must return the durable record: %+v", second)
+	}
+	after, readErr := os.ReadFile(path)
+	if readErr != nil {
+		t.Fatalf("read record after replay: %v", readErr)
+	}
+	if string(after) != string(before) {
+		t.Fatal("already-consumed observation must not mutate the record")
+	}
+
+	// Conflicting action: rejected explicitly without mutation.
+	if _, _, err := v3.ConsumePublicationIdentity(owner, dir, "k", "next-task:OTHER"); err == nil ||
+		!strings.Contains(err.Error(), "already consumed") {
+		t.Fatalf("conflicting serial claim must be rejected: %v", err)
+	}
+	final, readErr := os.ReadFile(path)
+	if readErr != nil {
+		t.Fatalf("read record after conflicting claim: %v", readErr)
+	}
+	if string(final) != string(before) {
+		t.Fatal("conflicting claim must not mutate the record")
+	}
+	t.Logf("U04E serial control: first=fresh replay=already-consumed conflict=rejected")
 }
 
 // asExitError adapts errors.As for the local exit-code extraction.
@@ -390,12 +372,13 @@ if [ "$U04_MODE" = "$1" ] && [ -f "%s/worker-$PPID" ]; then kill -KILL "$PPID"; 
 		mode, head, after.ConsumedAction, head)
 }
 
-// TestU04FPendingConsumptionAcceptedRedBaseline captures finding F's API-only
-// check: repeat E with one consumer against a PENDING record with blank
-// local/remote. Expected rejection; observed exit 0 equivalent (acceptance).
-// Ordinary pending startup did block; this check exercises the production API
-// directly.
-func TestU04FPendingConsumptionAcceptedRedBaseline(t *testing.T) {
+// TestU04FPendingConsumptionRejectedGreenControl is the U18 green control on
+// finding F's API-only check: one consumer against a PENDING record with blank
+// local/remote must be rejected. The red baseline (CP168) observed acceptance
+// (exit 0 equivalent); U18 admits only a proven published identity, so pending
+// consumption fails closed without mutation. Ordinary pending startup did
+// block; this check exercises the production API directly.
+func TestU04FPendingConsumptionRejectedGreenControl(t *testing.T) {
 	dir := t.TempDir()
 	pending := &v3.PublicationIdentityRecord{
 		TransitionKey:    "k",
@@ -410,16 +393,24 @@ func TestU04FPendingConsumptionAcceptedRedBaseline(t *testing.T) {
 		t.Fatalf("persist pending publication identity: %v", err)
 	}
 
-	consumed, err := v3.ConsumePublicationIdentity(dir, "k", "next-task:T2")
+	owner, err := v3.AcquireInvocationOwnership(dir)
 	if err != nil {
-		t.Fatalf("RED BASELINE F-pending: expected acceptance (exit 0 equivalent), got rejection: %v", err)
+		t.Fatalf("acquire invocation ownership: %v", err)
 	}
-	if consumed == nil || consumed.ConsumedAction != "next-task:T2" {
-		t.Fatalf("RED BASELINE F-pending: consumption not recorded: %+v", consumed)
+	defer owner.Release()
+
+	rec, _, err := v3.ConsumePublicationIdentity(owner, dir, "k", "next-task:T2")
+	if err == nil || !strings.Contains(err.Error(), "pending") {
+		t.Fatalf("PENDING consumption must be rejected without mutation, got rec=%+v err=%v", rec, err)
 	}
-	raw, readErr := os.ReadFile(filepath.Join(dir, ".cwal", "publications", "k.json"))
-	if readErr != nil {
-		t.Fatalf("read persisted record: %v", readErr)
+
+	// Prior bytes stable: the pending record is preserved unchanged.
+	after, loadErr := v3.LoadPublicationIdentity(dir, "k")
+	if loadErr != nil || after == nil || strings.TrimSpace(after.ConsumedAction) != "" {
+		t.Fatalf("rejected pending consumption must not mutate the record: %+v err=%v", after, loadErr)
 	}
-	t.Logf("U04F-pending RED BASELINE: PENDING blank-local/remote consumed instead of rejected; persisted:\n%s", raw)
+	t.Logf("U04F-pending GREEN CONTROL: PENDING blank-local/remote rejected; persisted:\n%s", func() string {
+		raw, _ := os.ReadFile(filepath.Join(dir, ".cwal", "publications", "k.json"))
+		return string(raw)
+	}())
 }

@@ -111,8 +111,11 @@ func TestMT08CLIReplayRejectsDuplicateDispatchWithoutMutation(t *testing.T) {
 		t.Fatalf("in-process replay must reject duplicate dispatch, got %v", err)
 	}
 
-	// Fresh process simulation: a new Runtime over the same repository and
-	// state rejects the same request without mutation.
+	// Fresh process simulation: release this invocation's ownership so a new
+	// invocation acquires the lock anew (as a real fresh process would), then
+	// a new Runtime over the same repository and state rejects the same
+	// request without mutation.
+	runtime.releaseOwnership()
 	fresh := mt07CLIRuntime(t, root)
 	err = fresh.checkpointAndPublish()
 	if err == nil || !strings.Contains(err.Error(), "already consumed") {

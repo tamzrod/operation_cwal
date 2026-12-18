@@ -40,6 +40,15 @@ func mt18VerifyRuntime(t *testing.T, root string, capture func(r *Runtime) (*v3.
 	}
 	runtime.checkpoint = v3.NewAtomicCheckpoint(controller, nil, nil, nil)
 
+	// U18: publication claims are owned — mirror the production bootstrap,
+	// which retains invocation ownership through publication (U06).
+	owner, err := v3.AcquireInvocationOwnership(root)
+	if err != nil {
+		t.Fatalf("acquire invocation ownership: %v", err)
+	}
+	runtime.ownership = owner
+	t.Cleanup(runtime.releaseOwnership)
+
 	// Hydration path following the real state machine: RECONCILE ->
 	// LOAD_CURRENT -> CHECK_AUTHORITY -> EXECUTE_MICROTASK.
 	controller.SetAuthority(v3.AuthorityReadOnly)
@@ -168,7 +177,10 @@ func TestMT18VerifyBindsImmutableScope(t *testing.T) {
 		t.Fatalf("verification must bind the immutable implementation scope, got %q", scope)
 	}
 
-	// A collector-supplied conflicting scope fails closed.
+	// A collector-supplied conflicting scope fails closed. Fresh invocation
+	// simulation: release this invocation's ownership so the second runtime
+	// acquires the lock anew (as a real fresh process would).
+	runtime.releaseOwnership()
 	runtime2 := mt18VerifyRuntime(t, root, func(r *Runtime) (*v3.VerificationBinding, error) {
 		binding := mt06CompleteBinding()
 		binding.InputFingerprints[mt18ScopeKey] = strings.Repeat("a", 64)

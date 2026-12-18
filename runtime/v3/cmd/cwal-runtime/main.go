@@ -1425,11 +1425,14 @@ func (r *Runtime) checkpointAndPublish() error {
 		return fmt.Errorf("failed to persist publication dispatch identity: %w", err)
 	}
 
-	// MT08: consume the successor action exactly once. A replay against this
-	// record is rejected without mutation, so duplicate dispatch can never be
-	// inferred as success across processes.
-	if _, err := v3.ConsumePublicationIdentity(root, key, publicationConsumedAction(successor)); err != nil {
+	// MT08 + U18: consume the successor action exactly once as a conditional
+	// owned claim under this invocation's ownership. Only the winner of the
+	// conditional transition proceeds; an identical completed claim is a
+	// duplicate dispatch here and is rejected without mutation.
+	if _, outcome, err := v3.ConsumePublicationIdentity(r.ownership, root, key, publicationConsumedAction(successor)); err != nil {
 		return fmt.Errorf("failed to consume verified publication: %w", err)
+	} else if outcome == v3.PublicationClaimAlreadyConsumed {
+		return fmt.Errorf("publication %s already consumed (action %q); duplicate dispatch rejected without mutation", key, publicationConsumedAction(successor))
 	}
 
 	r.logVerifiedSuccessor(successor)
@@ -1488,8 +1491,13 @@ func (r *Runtime) resumeVerifiedPublication(key, root string, record *v3.Publica
 		return fmt.Errorf("failed to persist publication dispatch identity: %w", err)
 	}
 
-	if _, err := v3.ConsumePublicationIdentity(root, key, publicationConsumedAction(successor)); err != nil {
+	// U18: the conditional owned claim returns fresh success only to the
+	// writer completing the transition; an identical completed claim here is a
+	// duplicate dispatch and is rejected without mutation.
+	if _, outcome, err := v3.ConsumePublicationIdentity(r.ownership, root, key, publicationConsumedAction(successor)); err != nil {
 		return fmt.Errorf("failed to consume verified publication: %w", err)
+	} else if outcome == v3.PublicationClaimAlreadyConsumed {
+		return fmt.Errorf("publication %s already consumed (action %q); duplicate dispatch rejected without mutation", key, publicationConsumedAction(successor))
 	}
 
 	r.logVerifiedSuccessor(successor)

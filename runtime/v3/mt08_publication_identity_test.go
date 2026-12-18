@@ -223,14 +223,23 @@ func TestMT08ReconcileRejectsUnknownRemoteAndDivergence(t *testing.T) {
 }
 
 // TestMT08ConsumePublicationIdentityRejectsReplay proves consumption happens
-// exactly once: the first consumption records the action; a replay is rejected
-// explicitly without mutation, and consumption without a recorded publication
-// or with a blank action fails closed.
+// exactly once: the first conditional owned claim records the action as a
+// fresh success; a conflicting replay is rejected explicitly without mutation,
+// and consumption without a recorded publication or with a blank action fails
+// closed. U18: this legacy narrow API check uses fabricated SHA fields; the
+// serial replay assertion is preserved and supplemented by the real published
+// fixture in u18_publication_claim_test.go.
 func TestMT08ConsumePublicationIdentityRejectsReplay(t *testing.T) {
 	root, _ := mt07FixtureRepo(t)
 
+	owner, err := AcquireInvocationOwnership(root)
+	if err != nil {
+		t.Fatalf("acquire invocation ownership: %v", err)
+	}
+	defer owner.Release()
+
 	// No record: consumption fails closed.
-	if _, err := ConsumePublicationIdentity(root, "CP145/MT08-TASK", "next-task:X"); err == nil ||
+	if _, _, err := ConsumePublicationIdentity(owner, root, "CP145/MT08-TASK", "next-task:X"); err == nil ||
 		!strings.Contains(err.Error(), "no publication identity recorded") {
 		t.Fatalf("consumption without a record must fail closed, got %v", err)
 	}
@@ -246,14 +255,17 @@ func TestMT08ConsumePublicationIdentityRejectsReplay(t *testing.T) {
 	}
 
 	// Blank action is not a successor.
-	if _, err := ConsumePublicationIdentity(root, "CP145/MT08-TASK", "  "); err == nil ||
+	if _, _, err := ConsumePublicationIdentity(owner, root, "CP145/MT08-TASK", "  "); err == nil ||
 		!strings.Contains(err.Error(), "blank") {
 		t.Fatalf("blank consumed action must fail closed, got %v", err)
 	}
 
-	consumed, err := ConsumePublicationIdentity(root, "CP145/MT08-TASK", "next-task:MT08-SUCCESSOR")
+	consumed, outcome, err := ConsumePublicationIdentity(owner, root, "CP145/MT08-TASK", "next-task:MT08-SUCCESSOR")
 	if err != nil {
 		t.Fatalf("first consumption: %v", err)
+	}
+	if outcome != PublicationClaimFresh {
+		t.Fatalf("first consumption must be a fresh claim success, got outcome %d", outcome)
 	}
 	if consumed.ConsumedAction != "next-task:MT08-SUCCESSOR" || consumed.ConsumedAt.IsZero() {
 		t.Fatalf("consumption not recorded: %+v", consumed)
@@ -265,10 +277,10 @@ func TestMT08ConsumePublicationIdentityRejectsReplay(t *testing.T) {
 		t.Fatalf("read record: %v", err)
 	}
 
-	// Replay: rejected explicitly without mutation.
-	_, err = ConsumePublicationIdentity(root, "CP145/MT08-TASK", "next-task:OTHER")
+	// Conflicting replay: rejected explicitly without mutation.
+	_, _, err = ConsumePublicationIdentity(owner, root, "CP145/MT08-TASK", "next-task:OTHER")
 	if err == nil || !strings.Contains(err.Error(), "already consumed") {
-		t.Fatalf("replay must be rejected, got %v", err)
+		t.Fatalf("conflicting replay must be rejected, got %v", err)
 	}
 	after, _ := os.ReadFile(path)
 	if string(after) != string(before) {

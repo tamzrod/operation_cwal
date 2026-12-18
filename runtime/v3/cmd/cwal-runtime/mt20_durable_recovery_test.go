@@ -220,7 +220,14 @@ func TestMT20S305RestartConsumesPredecessorExactlyOnce(t *testing.T) {
 		t.Fatalf("re-persist record: %v", err)
 	}
 
-	recs, err := v3.ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	// U17: reconciliation records the published boundary under live invocation
+	// ownership. The lock is released explicitly before the real CLI restart
+	// below, which acquires it anew in its own process.
+	owner, err := v3.AcquireInvocationOwnership(root)
+	if err != nil {
+		t.Fatalf("acquire invocation ownership: %v", err)
+	}
+	recs, err := v3.ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err != nil || len(recs) != 1 {
 		t.Fatalf("outstanding predecessor must reconcile once, got %v (%d records)", err, len(recs))
 	}
@@ -233,9 +240,15 @@ func TestMT20S305RestartConsumesPredecessorExactlyOnce(t *testing.T) {
 	}
 
 	// A repeated reconciliation is an idempotent no-op.
-	recs, err = v3.ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	recs, err = v3.ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err != nil || len(recs) != 0 {
 		t.Fatalf("repeated reconciliation must be a no-op, got %v (%d records)", err, len(recs))
+	}
+
+	// Release ownership before the CLI subprocess: flock denies same-process
+	// re-acquisition, and the restart acquires the lock in its own process.
+	if err := owner.Release(); err != nil {
+		t.Fatalf("release invocation ownership: %v", err)
 	}
 
 	// The real CLI restart hydrates the successor identity with READY.
@@ -339,7 +352,12 @@ func TestMT20PersistenceFailureAfterPushLeavesReconcilableRecord(t *testing.T) {
 	if err := os.Chmod(pubDir, 0o755); err != nil {
 		t.Fatalf("restore publications store: %v", err)
 	}
-	recs, err := v3.ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	owner, err := v3.AcquireInvocationOwnership(root)
+	if err != nil {
+		t.Fatalf("acquire invocation ownership: %v", err)
+	}
+	defer owner.Release()
+	recs, err := v3.ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err != nil || len(recs) != 1 {
 		t.Fatalf("committed record must reconcile once, got %v (%d records)", err, len(recs))
 	}

@@ -290,10 +290,20 @@ func TestMT08ResumePendingPublicationResumesOnlyProvenWork(t *testing.T) {
 	local := mt08CommitAll(t, root, "MT08 successor")
 
 	record := mt08Record("CP145/MT08-TASK", baseline, local, local)
+	// U17: resume reloads the durable record under ownership, so the fixture
+	// persists the record exactly as production does before any resume.
+	if err := PersistPublicationIdentity(root, record); err != nil {
+		t.Fatalf("persist record: %v", err)
+	}
+	owner, err := AcquireInvocationOwnership(root)
+	if err != nil {
+		t.Fatalf("acquire invocation ownership: %v", err)
+	}
+	defer owner.Release()
 	ac := mt07NewCheckpointManager(root)
 
 	// Clean local-ahead: resume pushes the recorded commit and verifies.
-	rec, err := ac.ResumePendingPublication(record)
+	rec, err := ac.ResumePendingPublication(owner, record)
 	if err != nil {
 		t.Fatalf("resume local-ahead: %v", err)
 	}
@@ -308,7 +318,7 @@ func TestMT08ResumePendingPublicationResumesOnlyProvenWork(t *testing.T) {
 	}
 
 	// Idempotent: an already published publication resumes without mutation.
-	rec, err = ac.ResumePendingPublication(record)
+	rec, err = ac.ResumePendingPublication(owner, record)
 	if err != nil || rec.Status != PublicationStatusPublished {
 		t.Fatalf("published resume must be idempotent, got %q, %v", rec.Status, err)
 	}
@@ -323,8 +333,13 @@ func TestMT08ResumePendingPublicationResumesOnlyProvenWork(t *testing.T) {
 	mt08CommitAll(t, movedRoot, "second successor")
 
 	movedRecord := mt08Record("CP145/MT08-TASK", movedBaseline, movedLocal, movedLocal)
+	movedOwner, err := AcquireInvocationOwnership(movedRoot)
+	if err != nil {
+		t.Fatalf("acquire invocation ownership (moved): %v", err)
+	}
+	defer movedOwner.Release()
 	movedAC := mt07NewCheckpointManager(movedRoot)
-	_, err = movedAC.ResumePendingPublication(movedRecord)
+	_, err = movedAC.ResumePendingPublication(movedOwner, movedRecord)
 	if err == nil || !strings.Contains(err.Error(), "differs from recorded publication commit") {
 		t.Fatalf("moved HEAD must block resume, got %v", err)
 	}

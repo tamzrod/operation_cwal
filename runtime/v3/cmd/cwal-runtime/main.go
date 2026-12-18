@@ -1442,9 +1442,12 @@ func (r *Runtime) checkpointAndPublish() error {
 // rejects duplicate dispatch without mutation; a published or clean local-ahead
 // publication resolves the successor exactly once and consumes it, without
 // re-committing or re-publishing. Unknown remotes and divergence block here
-// before any mutation.
+// before any mutation. U17: the unified remote proof records the PUBLISHED
+// boundary durably under ownership before consumption; this path reloads the
+// fresh durable record for the dispatch action instead of rewriting the phase
+// from its stale in-memory copy.
 func (r *Runtime) resumeVerifiedPublication(key, root string, record *v3.PublicationIdentityRecord) error {
-	rec, err := r.checkpoint.ResumePendingPublication(record)
+	rec, err := r.checkpoint.ResumePendingPublication(r.ownership, record)
 	if err != nil {
 		return fmt.Errorf("publication reconciliation failed: %w", err)
 	}
@@ -1465,15 +1468,23 @@ func (r *Runtime) resumeVerifiedPublication(key, root string, record *v3.Publica
 		return fmt.Errorf("publication not dispatched: %s", successor.Decision.Reason)
 	}
 
-	// MT20/S3-05: keep the durable record coherent with the resumed state and
-	// record the dispatch action before consumption, so an interruption in
-	// this window still reconciles exactly once from recorded evidence.
-	if rec.Status == v3.PublicationStatusPublished {
-		record.Phase = v3.PublicationPhasePublished
-		record.RemoteSHA = rec.RemoteSHA
+	// MT20/S3-05 + U17: the durable record already carries the PUBLISHED
+	// boundary and the verified remote SHA, recorded under ownership before
+	// this point. Reload the fresh durable record and record the dispatch
+	// action on it — never rewrite the phase from the stale in-memory copy, so
+	// an interruption in this window still reconciles exactly once from
+	// recorded evidence and a newer transition is never overwritten.
+	fresh, err := v3.LoadPublicationIdentity(root, key)
+	if err != nil {
+		return fmt.Errorf("failed to reload publication identity: %w", err)
 	}
-	record.DispatchAction = publicationConsumedAction(successor)
-	if err := v3.PersistPublicationIdentity(root, record); err != nil {
+	// PUBLISHED or a legacy full record (empty phase ranks as published and is
+	// preserved without migration); anything else is not at the boundary.
+	if fresh == nil || (fresh.Phase != v3.PublicationPhasePublished && strings.TrimSpace(fresh.Phase) != "") {
+		return fmt.Errorf("publication %s durable record is not at the published boundary: %+v", key, fresh)
+	}
+	fresh.DispatchAction = publicationConsumedAction(successor)
+	if err := v3.PersistPublicationIdentity(root, fresh); err != nil {
 		return fmt.Errorf("failed to persist publication dispatch identity: %w", err)
 	}
 

@@ -583,43 +583,186 @@ func (ac *AtomicCheckpoint) ReconcilePublicationIdentity(record *PublicationIden
 }
 
 // ResumePendingPublication resumes only proven pending work for a reconciled
-// publication (MT08). A clean local-ahead publication resumes with the push of
-// the recorded commit and remote SHA verification; a published or consumed
-// publication has nothing left to publish. Unknown remotes and divergence are
-// rejected by reconciliation before any mutation, and a resume never commits:
-// the local HEAD must still be exactly the recorded publication commit.
-func (ac *AtomicCheckpoint) ResumePendingPublication(record *PublicationIdentityRecord) (*PublicationReconciliation, error) {
+// publication (MT08). A clean local-ahead publication resumes with the pinned
+// push of the recorded commit and remote SHA verification; a published or
+// consumed publication has nothing left to publish. Unknown remotes and
+// divergence are rejected by reconciliation before any mutation, and a resume
+// never commits: the local HEAD must still be exactly the recorded publication
+// commit. U17: the remote proof is the single unified routine shared with
+// startup reconciliation (remote equality skips the push; unknown or divergent
+// proof blocks); the durable record is reloaded under ownership and advanced
+// to PUBLISHED with the verified remote SHA before any consumption, so a
+// consumed legacy record is preserved unchanged and a stale caller copy can
+// never rewrite a newer transition.
+func (ac *AtomicCheckpoint) ResumePendingPublication(owner *InvocationOwnership, record *PublicationIdentityRecord) (*PublicationReconciliation, error) {
 	rec, err := ac.ReconcilePublicationIdentity(record)
 	if err != nil {
 		return nil, err
 	}
 
-	if rec.Status == PublicationStatusLocalAhead {
-		if rec.LocalHEAD != record.LocalCommitSHA {
-			return nil, fmt.Errorf("local HEAD %s differs from recorded publication commit %s: resume requires reconciliation without mutation",
-				rec.LocalHEAD, record.LocalCommitSHA)
-		}
-		// U16: the resumed push pins the recorded commit object exactly; a
-		// divergent remote rejects instead of overwriting.
-		if err := ac.pushPinnedCommit(record.LocalCommitSHA); err != nil {
-			return nil, fmt.Errorf("failed to resume pending publication push: %w", err)
-		}
-		remoteSHA, err := ac.getRemoteGitSHA()
-		if err != nil {
-			return nil, fmt.Errorf("resumed publication failed remote SHA verification: %w", err)
-		}
-		if remoteSHA != record.LocalCommitSHA {
-			return nil, fmt.Errorf("resumed publication remote SHA %s does not match recorded commit %s", remoteSHA, record.LocalCommitSHA)
-		}
-		rec.RemoteSHA = remoteSHA
-		if strings.TrimSpace(record.ConsumedAction) != "" {
-			rec.Status = PublicationStatusConsumed
-		} else {
-			rec.Status = PublicationStatusPublished
-		}
+	if rec.Status == PublicationStatusConsumed {
+		// Consumed legacy evidence is preserved: no mutation, no replay.
+		return rec, nil
 	}
 
+	// U17: one unified remote proof for both recovery paths, built from this
+	// path's own primitives so the existing Git fault points are preserved.
+	gw := remoteProofGateway{
+		queryRemote: ac.getRemoteGitSHA,
+		pushPinned:  ac.pushPinnedCommit,
+		isAncestor:  ac.runGitAncestorCheck,
+	}
+	verifiedSHA, _, err := completeRemotePublicationProof(gw, record, rec.LocalHEAD)
+	if err != nil {
+		return nil, err
+	}
+	rec.RemoteSHA = verifiedSHA
+
+	// U17: record the PUBLISHED boundary durably under ownership before any
+	// consumption can observe this publication.
+	if err := persistPublishedBoundary(owner, ac.repoRoot, record, verifiedSHA); err != nil {
+		return nil, err
+	}
+
+	if strings.TrimSpace(record.ConsumedAction) != "" {
+		rec.Status = PublicationStatusConsumed
+	} else {
+		rec.Status = PublicationStatusPublished
+	}
 	return rec, nil
+}
+
+// ---------------------------------------------------------------------------
+// U17: one unified remote proof for both recovery paths. Startup predecessor
+// reconciliation and ResumePendingPublication share the same algorithm, so
+// remote equality skips the push, only a clean local-ahead with HEAD exactly
+// at the recorded commit resumes with the pinned push itself, and unknown or
+// divergent proof blocks without mutation or inferred success.
+// ---------------------------------------------------------------------------
+
+// remoteProofGateway supplies the Git facts and the pinned-push primitive to
+// the unified remote proof. Each recovery path constructs it from its own
+// primitives so existing fault-injection wrappers are preserved.
+type remoteProofGateway struct {
+	queryRemote func() (string, error)
+	pushPinned  func(pinnedSHA string) error
+	isAncestor  func(ancestor, descendant string) (bool, error)
+}
+
+// completeRemotePublicationProof is the single remote proof shared by startup
+// reconciliation and ResumePendingPublication. It returns the verified remote
+// SHA and whether a push happened. Remote equality — or a trusted remote that
+// already carries the recorded commit — skips the push; a clean local-ahead
+// with HEAD exactly at the recorded commit resumes with the pinned push of the
+// recorded object and re-queries until the exact ref matches; anything else —
+// unknown remote, divergence or a moved HEAD — blocks without mutation.
+func completeRemotePublicationProof(gw remoteProofGateway, record *PublicationIdentityRecord, headSHA string) (verifiedSHA string, pushed bool, err error) {
+	remoteSHA, err := gw.queryRemote()
+	if err != nil {
+		return "", false, fmt.Errorf("unknown trusted remote for publication %s: %w", record.TransitionKey, err)
+	}
+
+	// Remote equality skips the push.
+	if remoteSHA == record.LocalCommitSHA {
+		return remoteSHA, false, nil
+	}
+
+	remoteHasLocal, err := gw.isAncestor(record.LocalCommitSHA, remoteSHA)
+	if err != nil {
+		return "", false, err
+	}
+	if remoteHasLocal {
+		// The trusted remote already carries the recorded commit: proof
+		// without any push.
+		return remoteSHA, false, nil
+	}
+
+	remoteBehindLocal, err := gw.isAncestor(remoteSHA, record.LocalCommitSHA)
+	if err != nil {
+		return "", false, err
+	}
+	if !remoteBehindLocal {
+		return "", false, fmt.Errorf("trusted remote %s and local publication %s diverged (HEAD %s): reconciliation required without mutation",
+			remoteSHA, record.LocalCommitSHA, headSHA)
+	}
+
+	// Only a clean local-ahead with HEAD exactly at the recorded commit has
+	// proven pending work: the pinned push itself. A moved HEAD blocks.
+	if headSHA != record.LocalCommitSHA {
+		return "", false, fmt.Errorf("local HEAD %s differs from recorded publication commit %s: resume requires reconciliation without mutation",
+			headSHA, record.LocalCommitSHA)
+	}
+
+	if err := gw.pushPinned(record.LocalCommitSHA); err != nil {
+		return "", false, fmt.Errorf("failed to push pinned publication commit %s: %w", record.LocalCommitSHA, err)
+	}
+	verifiedSHA, err = gw.queryRemote()
+	if err != nil {
+		return "", false, fmt.Errorf("resumed publication failed remote SHA verification: %w", err)
+	}
+	if verifiedSHA != record.LocalCommitSHA {
+		return "", false, fmt.Errorf("resumed publication remote SHA %s does not match recorded commit %s", verifiedSHA, record.LocalCommitSHA)
+	}
+	return verifiedSHA, true, nil
+}
+
+// persistPublishedBoundary records the PUBLISHED boundary durably under
+// ownership before any consumption can observe this publication (U17). It
+// reloads the latest durable record from disk — never a caller's in-memory
+// copy — and advances a COMMITTED record along the single forward edge to
+// PUBLISHED with the verified remote SHA through the owned transition. A
+// record already at PUBLISHED is an idempotent no-op; a legacy full record is
+// preserved unchanged (no silent migration); a missing record or a changed
+// immutable identity blocks without mutation, so a stale caller copy can never
+// rewrite a newer transition and consumed evidence is never touched.
+func persistPublishedBoundary(owner *InvocationOwnership, repoRoot string, record *PublicationIdentityRecord, verifiedSHA string) error {
+	durable, err := LoadPublicationIdentity(repoRoot, record.TransitionKey)
+	if err != nil {
+		return err
+	}
+	if durable == nil {
+		return fmt.Errorf("no durable publication identity recorded for %s: the published boundary requires a persisted record", record.TransitionKey)
+	}
+	if err := validatePublicationIdentityRecord(durable); err != nil {
+		return fmt.Errorf("durable publication identity record is invalid: %w", err)
+	}
+	if durable.PackageID != record.PackageID ||
+		durable.CheckpointNumber != record.CheckpointNumber ||
+		durable.TaskID != record.TaskID ||
+		durable.ParentSHA != record.ParentSHA ||
+		durable.LocalCommitSHA != record.LocalCommitSHA ||
+		durable.ManifestFingerprint != record.ManifestFingerprint {
+		return fmt.Errorf("publication %s immutable identity mismatch: durable record does not match the reconciled record — changed record preserved without mutation", record.TransitionKey)
+	}
+
+	switch strings.TrimSpace(durable.Phase) {
+	case PublicationPhaseCommitted:
+		_, err := TransitionPublicationIdentity(owner, repoRoot, record.TransitionKey,
+			PublicationIdentityExpectation{
+				ExpectedPhase:       PublicationPhaseCommitted,
+				PackageID:           durable.PackageID,
+				CheckpointNumber:    durable.CheckpointNumber,
+				TaskID:              durable.TaskID,
+				ParentSHA:           durable.ParentSHA,
+				ManifestFingerprint: durable.ManifestFingerprint,
+			},
+			func(next *PublicationIdentityRecord) error {
+				next.Phase = PublicationPhasePublished
+				next.RemoteSHA = verifiedSHA
+				return nil
+			})
+		if err != nil {
+			return fmt.Errorf("failed to record published boundary for %s: %w", record.TransitionKey, err)
+		}
+		return nil
+	case PublicationPhasePublished, "":
+		// Already at the published boundary (or a legacy full record): the
+		// proof stands on the verified remote facts and the durable evidence
+		// is preserved unchanged.
+		return nil
+	default:
+		return fmt.Errorf("publication %s carries unknown phase %q: explicit reconciliation required", record.TransitionKey, durable.Phase)
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -638,8 +781,10 @@ func (ac *AtomicCheckpoint) ResumePendingPublication(record *PublicationIdentity
 // trusted tracking ref (for example "origin/v3-preparation") used for remote
 // facts and the resumed push. Any outstanding record that cannot be reconciled
 // without mutation or inference blocks the whole reconciliation: no successor
-// is authorized under uncertainty.
-func ReconcileOutstandingPublications(repoRoot, upstream string) ([]*PublicationReconciliation, error) {
+// is authorized under uncertainty. U17: the owner carries the live invocation
+// ownership under which the published boundary is reloaded and recorded before
+// consumption; consumed records are preserved unchanged.
+func ReconcileOutstandingPublications(owner *InvocationOwnership, repoRoot, upstream string) ([]*PublicationReconciliation, error) {
 	records, err := loadAllPublicationIdentities(repoRoot)
 	if err != nil {
 		return nil, err
@@ -647,10 +792,11 @@ func ReconcileOutstandingPublications(repoRoot, upstream string) ([]*Publication
 	var reconciliations []*PublicationReconciliation
 	for _, record := range records {
 		if strings.TrimSpace(record.ConsumedAction) != "" {
-			// Consumed: repeated restarts are idempotent no-ops.
+			// Consumed: repeated restarts are idempotent no-ops and the
+			// consumed legacy evidence is preserved unchanged.
 			continue
 		}
-		rec, err := reconcileOutstandingPublication(repoRoot, upstream, record)
+		rec, err := reconcileOutstandingPublication(owner, repoRoot, upstream, record)
 		if err != nil {
 			return nil, err
 		}
@@ -661,7 +807,7 @@ func ReconcileOutstandingPublications(repoRoot, upstream string) ([]*Publication
 
 // reconcileOutstandingPublication reconciles one unconsumed record against
 // actual Git facts and completes only proven pending work.
-func reconcileOutstandingPublication(repoRoot, upstream string, record *PublicationIdentityRecord) (*PublicationReconciliation, error) {
+func reconcileOutstandingPublication(owner *InvocationOwnership, repoRoot, upstream string, record *PublicationIdentityRecord) (*PublicationReconciliation, error) {
 	if err := validatePublicationIdentityRecord(record); err != nil {
 		return nil, err
 	}
@@ -705,53 +851,42 @@ func reconcileOutstandingPublication(repoRoot, upstream string, record *Publicat
 			record.LocalCommitSHA, headSHA)
 	}
 
-	// Trusted remote facts: a missing or unreachable remote branch is unknown
-	// and never dispatches.
-	remoteSHA, err := publicationRemoteSHA(repoRoot, upstream)
-	if err != nil {
-		return nil, fmt.Errorf("unknown trusted remote for predecessor %s: %w", record.TransitionKey, err)
+	// U17: one unified remote proof shared with ResumePendingPublication,
+	// built from this path's own primitives. Remote equality skips the push;
+	// only a clean local-ahead with HEAD exactly at the recorded commit
+	// resumes with the pinned push of the recorded object itself; unknown or
+	// divergent proof blocks without mutation or inferred success.
+	gw := remoteProofGateway{
+		queryRemote: func() (string, error) { return publicationRemoteSHA(repoRoot, upstream) },
+		pushPinned: func(pinnedSHA string) error {
+			if !validEvidenceHex(pinnedSHA) {
+				return fmt.Errorf("pinned publication commit %q is blank or malformed", pinnedSHA)
+			}
+			return publicationGitRun(repoRoot, "push", upstreamRemote(upstream), pinnedSHA+":refs/heads/"+upstreamBranch(upstream))
+		},
+		isAncestor: func(ancestor, descendant string) (bool, error) {
+			return publicationGitIsAncestor(repoRoot, ancestor, descendant)
+		},
 	}
-
-	rec := &PublicationReconciliation{LocalHEAD: headSHA, RemoteSHA: remoteSHA}
-
-	remoteHasLocal, err := publicationGitIsAncestor(repoRoot, record.LocalCommitSHA, remoteSHA)
+	verifiedSHA, _, err := completeRemotePublicationProof(gw, record, headSHA)
 	if err != nil {
 		return nil, err
 	}
 
-	switch {
-	case remoteHasLocal:
-		// The trusted remote carries the recorded publication commit: consume
-		// the recorded dispatch action exactly once.
-		if err := consumeOutstandingPublication(repoRoot, record); err != nil {
-			return nil, err
-		}
-		rec.Status = PublicationStatusConsumed
-	case headSHA == record.LocalCommitSHA:
-		// Clean local-ahead with HEAD exactly at the recorded commit: the only
-		// proven pending work is the push itself. Resume it, verify the remote
-		// SHA and consume exactly once.
-		if err := publicationGitRun(repoRoot, "push", upstreamRemote(upstream), upstreamBranch(upstream)); err != nil {
-			return nil, fmt.Errorf("failed to resume predecessor %s push: %w", record.TransitionKey, err)
-		}
-		verifiedSHA, err := publicationRemoteSHA(repoRoot, upstream)
-		if err != nil {
-			return nil, fmt.Errorf("resumed predecessor failed remote SHA verification: %w", err)
-		}
-		if verifiedSHA != record.LocalCommitSHA {
-			return nil, fmt.Errorf("resumed predecessor remote SHA %s does not match recorded commit %s", verifiedSHA, record.LocalCommitSHA)
-		}
-		rec.RemoteSHA = verifiedSHA
-		if err := consumeOutstandingPublication(repoRoot, record); err != nil {
-			return nil, err
-		}
-		rec.Status = PublicationStatusConsumed
-	default:
-		// Anything else is divergence or an uncertain remote: block without
-		// mutation and without inferred success.
-		return nil, fmt.Errorf("trusted remote %s and local publication %s diverged (HEAD %s): predecessor %s reconciliation required without mutation",
-			remoteSHA, record.LocalCommitSHA, headSHA, record.TransitionKey)
+	rec := &PublicationReconciliation{LocalHEAD: headSHA, RemoteSHA: verifiedSHA}
+
+	// U17: record the PUBLISHED boundary durably under ownership before the
+	// existing consumption, so a durable published proof precedes any claim.
+	if err := persistPublishedBoundary(owner, repoRoot, record, verifiedSHA); err != nil {
+		return nil, err
 	}
+
+	// The trusted remote carries the recorded publication commit: consume the
+	// recorded dispatch action exactly once.
+	if err := consumeOutstandingPublication(repoRoot, record); err != nil {
+		return nil, err
+	}
+	rec.Status = PublicationStatusConsumed
 
 	return rec, nil
 }
@@ -870,22 +1005,39 @@ func publicationGitIsAncestor(repoRoot, ancestorSHA, descendantSHA string) (bool
 	return false, fmt.Errorf("failed to compare %s and %s: %w", ancestorSHA, descendantSHA, err)
 }
 
-// publicationRemoteSHA returns the trusted remote branch SHA for the upstream
-// tracking ref. An unreachable remote is an error, never an empty success.
+// publicationRemoteSHA returns the exact trusted remote branch SHA for the
+// upstream tracking ref (U17: unified with the pinned-push proof). ls-remote
+// output is parsed strictly: exactly one refs/heads/<branch> line with a
+// well-formed SHA is required. A missing, ambiguous or malformed ref is an
+// error, never a positional guess over unrelated matching refs. An unreachable
+// remote is an error, never an empty success.
 func publicationRemoteSHA(repoRoot, upstream string) (string, error) {
 	output, err := publicationGitOutput(repoRoot, "ls-remote", upstreamRemote(upstream), upstreamBranch(upstream))
 	if err != nil {
 		return "", err
 	}
-	lines := strings.Split(strings.TrimSpace(output), "\n")
-	if len(lines) == 0 || lines[0] == "" {
+	trustedRef := "refs/heads/" + upstreamBranch(upstream)
+	var found string
+	matches := 0
+	for _, line := range strings.Split(string(output), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 || fields[1] != trustedRef {
+			continue
+		}
+		matches++
+		found = fields[0]
+	}
+	switch matches {
+	case 0:
 		return "", fmt.Errorf("no remote SHA found for %s", upstream)
+	case 1:
+		if !validEvidenceHex(found) {
+			return "", fmt.Errorf("invalid remote SHA format for %s: %q", upstream, found)
+		}
+		return found, nil
+	default:
+		return "", fmt.Errorf("ambiguous remote refs for %s: %d matches", upstream, matches)
 	}
-	fields := strings.Fields(lines[0])
-	if len(fields) < 1 {
-		return "", fmt.Errorf("invalid remote SHA format for %s", upstream)
-	}
-	return fields[0], nil
 }
 
 // upstreamRemote splits a tracking ref into its remote name.

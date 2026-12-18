@@ -169,9 +169,12 @@ func Initialize(config *BootstrapConfig, runner bootstrapCommandRunner) (*Initia
 	// successor authorization and before the dirty/ahead gates. An interrupted
 	// publisher leaves a durable record at each boundary; startup completes
 	// only proven pending work (the push of a recorded commit) or blocks with
-	// an explicit diagnostic. With no outstanding records this is a directory
-	// scan without any Git operation, so every existing gate is unchanged.
-	if _, err := ReconcileOutstandingPublications(root, upstream); err != nil {
+	// an explicit diagnostic. U17: the live invocation ownership is carried
+	// through so the published boundary is reloaded and recorded under
+	// ownership before consumption. With no outstanding records this is a
+	// directory scan without any Git operation, so every existing gate is
+	// unchanged.
+	if _, err := ReconcileOutstandingPublications(ownership, root, upstream); err != nil {
 		return nil, fmt.Errorf("predecessor reconciliation failed: %w", err)
 	}
 

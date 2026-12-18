@@ -30,6 +30,20 @@ func mt20Commit(t *testing.T, root, rel, content, message string) string {
 	return strings.TrimSpace(mt10RunGit(t, root, "rev-parse", "HEAD"))
 }
 
+// mt20AcquireOwner acquires the invocation ownership for root once per test
+// (U17: startup reconciliation reloads and records the published boundary
+// under ownership). Release happens at test cleanup; a second acquisition in
+// the same process would be denied by the nonblocking lock.
+func mt20AcquireOwner(t *testing.T, root string) *InvocationOwnership {
+	t.Helper()
+	owner, err := AcquireInvocationOwnership(root)
+	if err != nil {
+		t.Fatalf("acquire invocation ownership: %v", err)
+	}
+	t.Cleanup(func() { _ = owner.Release() })
+	return owner
+}
+
 func mt20Record(phase, parent, local, remote, taskID, dispatch string) *PublicationIdentityRecord {
 	return &PublicationIdentityRecord{
 		TransitionKey:       "CP148/" + taskID,
@@ -95,8 +109,9 @@ func TestMT20PhaseAwareValidationRejectsOverclaimedDurability(t *testing.T) {
 // records) startup reconciliation is a directory scan without any Git operation.
 func TestMT20ReconcileNoOutstandingRecordsIsNoOp(t *testing.T) {
 	root, _ := mt10FixtureRepo(t)
+	owner := mt20AcquireOwner(t, root)
 
-	recs, err := ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	recs, err := ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err != nil || len(recs) != 0 {
 		t.Fatalf("empty store must reconcile to nothing, got %v (%d records)", err, len(recs))
 	}
@@ -109,7 +124,7 @@ func TestMT20ReconcileNoOutstandingRecordsIsNoOp(t *testing.T) {
 		t.Fatalf("persist consumed record: %v", err)
 	}
 
-	recs, err = ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	recs, err = ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err != nil || len(recs) != 0 {
 		t.Fatalf("consumed records must be idempotent no-ops, got %v (%d records)", err, len(recs))
 	}
@@ -120,6 +135,7 @@ func TestMT20ReconcileNoOutstandingRecordsIsNoOp(t *testing.T) {
 // silently ignored. A moved HEAD is a history mismatch, also explicit.
 func TestMT20ReconcilePendingRecordBlocksExplicitly(t *testing.T) {
 	root, _ := mt10FixtureRepo(t)
+	owner := mt20AcquireOwner(t, root)
 	head := strings.TrimSpace(mt10RunGit(t, root, "rev-parse", "HEAD"))
 
 	// HEAD == recorded parent: interrupted before commit.
@@ -127,7 +143,7 @@ func TestMT20ReconcilePendingRecordBlocksExplicitly(t *testing.T) {
 	if err := PersistPublicationIdentity(root, pending); err != nil {
 		t.Fatalf("persist pending record: %v", err)
 	}
-	_, err := ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	_, err := ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err == nil || !strings.Contains(err.Error(), "interrupted publication") || !strings.Contains(err.Error(), "before commit") {
 		t.Fatalf("pending record at parent must block before commit, got %v", err)
 	}
@@ -140,7 +156,7 @@ func TestMT20ReconcilePendingRecordBlocksExplicitly(t *testing.T) {
 	if err := PersistPublicationIdentity(root, pending); err != nil {
 		t.Fatalf("re-persist pending record: %v", err)
 	}
-	_, err = ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	_, err = ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err == nil || !strings.Contains(err.Error(), "does not match repository history") {
 		t.Fatalf("pending record with moved HEAD must block on history mismatch, got %v", err)
 	}
@@ -151,6 +167,7 @@ func TestMT20ReconcilePendingRecordBlocksExplicitly(t *testing.T) {
 // consumes the recorded dispatch action; a repeated restart is a no-op.
 func TestMT20ReconcileCommittedRecordResumesPushAndConsumesOnce(t *testing.T) {
 	root, _ := mt10FixtureRepo(t)
+	owner := mt20AcquireOwner(t, root)
 	baseline := strings.TrimSpace(mt10RunGit(t, root, "rev-parse", "HEAD"))
 
 	// Local commit carrying an advanced CURRENT state, never pushed.
@@ -162,7 +179,7 @@ func TestMT20ReconcileCommittedRecordResumesPushAndConsumesOnce(t *testing.T) {
 		t.Fatalf("persist committed record: %v", err)
 	}
 
-	recs, err := ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	recs, err := ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err != nil || len(recs) != 1 {
 		t.Fatalf("committed record must reconcile once, got %v (%d records)", err, len(recs))
 	}
@@ -179,11 +196,16 @@ func TestMT20ReconcileCommittedRecordResumesPushAndConsumesOnce(t *testing.T) {
 	if err != nil || stored == nil {
 		t.Fatalf("reload record: %v", err)
 	}
+	// U17: the durable PUBLISHED boundary with the verified remote SHA was
+	// recorded under ownership before the consumption claim.
+	if stored.Phase != PublicationPhasePublished || stored.RemoteSHA != local {
+		t.Fatalf("published boundary not recorded before consumption: %+v", stored)
+	}
 	if stored.ConsumedAction != "next-task:MT20-SUCCESSOR" || stored.ConsumedAt.IsZero() {
 		t.Fatalf("recorded dispatch action not consumed exactly once: %+v", stored)
 	}
 
-	recs, err = ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	recs, err = ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err != nil || len(recs) != 0 {
 		t.Fatalf("repeated restart must be a no-op, got %v (%d records)", err, len(recs))
 	}
@@ -194,6 +216,7 @@ func TestMT20ReconcileCommittedRecordResumesPushAndConsumesOnce(t *testing.T) {
 // derives it only from the published state's advanced CURRENT task.
 func TestMT20ReconcileDerivesMissingActionFromPublishedState(t *testing.T) {
 	root, _ := mt10FixtureRepo(t)
+	owner := mt20AcquireOwner(t, root)
 	baseline := strings.TrimSpace(mt10RunGit(t, root, "rev-parse", "HEAD"))
 
 	mt10WriteFile(t, root, "workflow/v3/state.md", mt20AdvancedState())
@@ -205,7 +228,7 @@ func TestMT20ReconcileDerivesMissingActionFromPublishedState(t *testing.T) {
 		t.Fatalf("persist committed record: %v", err)
 	}
 
-	recs, err := ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	recs, err := ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err != nil || len(recs) != 1 {
 		t.Fatalf("published record must reconcile once, got %v (%d records)", err, len(recs))
 	}
@@ -220,6 +243,7 @@ func TestMT20ReconcileDerivesMissingActionFromPublishedState(t *testing.T) {
 // else requires explicit reconciliation and never consumes.
 func TestMT20ReconcileMissingActionWithoutAdvancedStateBlocks(t *testing.T) {
 	root, _ := mt10FixtureRepo(t)
+	owner := mt20AcquireOwner(t, root)
 	baseline := strings.TrimSpace(mt10RunGit(t, root, "rev-parse", "HEAD"))
 
 	// Commit without advancing CURRENT; push it.
@@ -231,7 +255,7 @@ func TestMT20ReconcileMissingActionWithoutAdvancedStateBlocks(t *testing.T) {
 		t.Fatalf("persist committed record: %v", err)
 	}
 
-	_, err := ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	_, err := ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err == nil || !strings.Contains(err.Error(), "lacks a recorded dispatch action") {
 		t.Fatalf("missing action without advanced state must block, got %v", err)
 	}
@@ -271,7 +295,8 @@ func TestMT20ReconcileDivergentRemoteBlocksWithoutMutation(t *testing.T) {
 		t.Fatalf("persist committed record: %v", err)
 	}
 
-	_, err := ReconcileOutstandingPublications(root, "origin/v3-preparation")
+	owner := mt20AcquireOwner(t, root)
+	_, err := ReconcileOutstandingPublications(owner, root, "origin/v3-preparation")
 	if err == nil || !strings.Contains(err.Error(), "diverged") {
 		t.Fatalf("divergent remote must block, got %v", err)
 	}
@@ -302,7 +327,8 @@ func TestMT20ReconcileUnknownRemoteBlocks(t *testing.T) {
 		t.Fatalf("persist committed record: %v", err)
 	}
 
-	_, err := ReconcileOutstandingPublications(root, "origin/missing-branch")
+	owner := mt20AcquireOwner(t, root)
+	_, err := ReconcileOutstandingPublications(owner, root, "origin/missing-branch")
 	if err == nil || !strings.Contains(err.Error(), "unknown trusted remote") {
 		t.Fatalf("unknown remote must block, got %v", err)
 	}

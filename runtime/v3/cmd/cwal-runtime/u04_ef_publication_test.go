@@ -15,6 +15,12 @@ package main
 // equal to HEAD; separately a single consumer against a PENDING record with
 // blank local/remote is accepted (exit 0 equivalent) instead of rejected — an
 // API-only check; ordinary pending startup did block.
+//
+// U17 (CP184): the kill-recovery red baselines are inverted into green
+// controls — the unified remote proof now records the PUBLISHED boundary with
+// the verified remote SHA under ownership before consumption, so restart after
+// a push/ls-remote kill reconciles exactly once and remote equality skips any
+// further push. The original red-baseline evidence is archived at CP168.
 
 import (
 	"context"
@@ -234,26 +240,31 @@ func asExitError(err error, target **exec.ExitError) bool {
 	return ok
 }
 
-// TestU04FPushKillBlankRemoteAfterRecoveryRedBaseline captures finding F on
+// TestU04FPushKillRecoveryRecordsPublishedBoundary is the U17 green control on
 // the real push kill: repeat the MT21 push kill, log mt14ReadRecord immediately
-// after mt20AssertRestartReady. The killed process returns -1 and the fresh
-// bootstrap 0, yet the record retains phase COMMITTED, empty remote_sha and
-// consumed_action next-task:MT14-SUCCESSOR across restarts despite remote
-// equal to HEAD.
-func TestU04FPushKillBlankRemoteAfterRecoveryRedBaseline(t *testing.T) {
-	u04RunKillRecoveryRedBaseline(t, "push")
+// after mt20AssertRestartReady. The red baseline (CP168) retained phase
+// COMMITTED, empty remote_sha and consumed_action next-task:MT14-SUCCESSOR
+// across restarts despite remote equal to HEAD; U17's unified remote proof now
+// records the PUBLISHED boundary with the verified remote SHA under ownership
+// before consumption, so the fresh bootstrap reconciles the record exactly once
+// and remote equality skips any further push.
+func TestU04FPushKillRecoveryRecordsPublishedBoundary(t *testing.T) {
+	u04RunKillRecoveryGreenControl(t, "push")
 }
 
-// TestU04FLsRemoteKillBlankRemoteAfterRecoveryRedBaseline captures finding F on
-// the real ls-remote kill with the same observation point.
-func TestU04FLsRemoteKillBlankRemoteAfterRecoveryRedBaseline(t *testing.T) {
-	u04RunKillRecoveryRedBaseline(t, "ls-remote")
+// TestU04FLsRemoteKillRecoveryRecordsPublishedBoundary is the U17 green control
+// on the real ls-remote kill with the same observation point.
+func TestU04FLsRemoteKillRecoveryRecordsPublishedBoundary(t *testing.T) {
+	u04RunKillRecoveryGreenControl(t, "ls-remote")
 }
 
-// u04RunKillRecoveryRedBaseline drives the real CLI under the MT21 kill wrapper
+// u04RunKillRecoveryGreenControl drives the real CLI under the MT21 kill wrapper
 // for the given POINT (push or ls-remote), then inspects the fresh persisted
-// record immediately after restart-ready and across another restart.
-func u04RunKillRecoveryRedBaseline(t *testing.T, mode string) {
+// record immediately after restart-ready and across another restart: the
+// published boundary is durable with the verified remote SHA, the dispatch
+// action is consumed exactly once, the durable bytes are stable across reads
+// and restarts, and remote equality skips any further push.
+func u04RunKillRecoveryGreenControl(t *testing.T, mode string) {
 	t.Helper()
 	bin := mt11BuildCLI(t)
 	forbidden := mt13InstallCountingFakes(t)
@@ -319,14 +330,14 @@ if [ "$U04_MODE" = "$1" ] && [ -f "%s/worker-$PPID" ]; then kill -KILL "$PPID"; 
 
 	// The killed publisher returns -1; the fresh bootstrap must reach READY.
 	if exit != -1 {
-		t.Fatalf("RED BASELINE F-%s: killed process must return -1, got %d\noutput:\n%s", mode, exit, out)
+		t.Fatalf("U17 F-%s: killed process must return -1, got %d\noutput:\n%s", mode, exit, out)
 	}
 	rec, loadErr := v3.LoadPublicationIdentity(root, mt14TransitionKey)
 	if loadErr != nil || rec == nil {
-		t.Fatalf("RED BASELINE F-%s: durable record missing after kill: %v", mode, loadErr)
+		t.Fatalf("U17 F-%s: durable record missing after kill: %v", mode, loadErr)
 	}
 	if rec.Phase != v3.PublicationPhaseCommitted || rec.ConsumedAction != "" {
-		t.Fatalf("RED BASELINE F-%s: pre-restart record = phase %q consumed %q, want COMMITTED/unconsumed", mode, rec.Phase, rec.ConsumedAction)
+		t.Fatalf("U17 F-%s: pre-restart record = phase %q consumed %q, want COMMITTED/unconsumed", mode, rec.Phase, rec.ConsumedAction)
 	}
 
 	// Restore normal Git for independent inspection and recovery.
@@ -337,44 +348,46 @@ if [ "$U04_MODE" = "$1" ] && [ -f "%s/worker-$PPID" ]; then kill -KILL "$PPID"; 
 
 	mt20AssertRestartReady(t, bin, root)
 
-	// The finding's exact observation point: log mt14ReadRecord immediately
-	// after restart-ready.
+	// The U17 observation point: log mt14ReadRecord immediately after
+	// restart-ready. The unified remote proof must have recorded the PUBLISHED
+	// boundary with the verified remote SHA before consumption.
 	raw := mt14ReadRecord(t, root)
-	t.Logf("U04F-%s record immediately after restart-ready:\n%s", mode, raw)
+	t.Logf("U17 F-%s record immediately after restart-ready:\n%s", mode, raw)
 	after, loadErr := v3.LoadPublicationIdentity(root, mt14TransitionKey)
 	if loadErr != nil || after == nil {
 		t.Fatalf("reload publication identity: %v", loadErr)
 	}
-	if after.Phase != v3.PublicationPhaseCommitted {
-		t.Fatalf("RED BASELINE F-%s: phase = %q, want COMMITTED retained across restart", mode, after.Phase)
-	}
-	if strings.TrimSpace(after.RemoteSHA) != "" {
-		t.Fatalf("RED BASELINE F-%s: remote_sha = %q, want empty despite verified remote", mode, after.RemoteSHA)
+	head := strings.TrimSpace(mt11RunGit(t, root, "rev-parse", "HEAD"))
+	if after.Phase != v3.PublicationPhasePublished || after.RemoteSHA != head {
+		t.Fatalf("U17 F-%s: phase = %q remote_sha = %q, want PUBLISHED/%s across restart", mode, after.Phase, after.RemoteSHA, head)
 	}
 	if after.ConsumedAction != mt14SuccessorAction || after.ConsumedAt.IsZero() {
-		t.Fatalf("RED BASELINE F-%s: consumed = %q at %v, want %q exactly once", mode, after.ConsumedAction, after.ConsumedAt, mt14SuccessorAction)
+		t.Fatalf("U17 F-%s: consumed = %q at %v, want %q exactly once", mode, after.ConsumedAction, after.ConsumedAt, mt14SuccessorAction)
 	}
 
-	// Remote equals HEAD despite the blank recorded remote identity.
-	head := strings.TrimSpace(mt11RunGit(t, root, "rev-parse", "HEAD"))
+	// Remote equals HEAD and the durable bytes are stable across two reads.
 	if mt14RemoteSHA(t, root) != head {
-		t.Fatalf("RED BASELINE F-%s: remote %s != HEAD %s", mode, mt14RemoteSHA(t, root), head)
+		t.Fatalf("U17 F-%s: remote %s != HEAD %s", mode, mt14RemoteSHA(t, root), head)
 	}
 	if head == parent {
-		t.Fatalf("RED BASELINE F-%s: HEAD did not advance past %s", mode, parent)
+		t.Fatalf("U17 F-%s: HEAD did not advance past %s", mode, parent)
+	}
+	if again := mt14ReadRecord(t, root); again != raw {
+		t.Fatalf("U17 F-%s: durable bytes differ between two reads:\n%s", mode, again)
 	}
 
-	// Across another restart the record is unchanged.
+	// Across another restart the record is unchanged and remote equality skips
+	// any further push: exactly one accepted push in total.
 	mt20AssertRestartReady(t, bin, root)
 	if again := mt14ReadRecord(t, root); again != raw {
-		t.Fatalf("RED BASELINE F-%s: record changed across another restart:\n%s", mode, again)
+		t.Fatalf("U17 F-%s: record changed across another restart:\n%s", mode, again)
 	}
 
 	if mt14PushCount(t, pushes) != 1 {
-		t.Fatalf("RED BASELINE F-%s: expected exactly one accepted push, got %d", mode, mt14PushCount(t, pushes))
+		t.Fatalf("U17 F-%s: remote equality must skip the push, expected exactly one accepted push, got %d", mode, mt14PushCount(t, pushes))
 	}
-	t.Logf("U04F-%s RED BASELINE: exit=-1 bootstrap=0 phase=COMMITTED remote_sha=empty consumed=%s head=remote=%s pushes=1",
-		mode, after.ConsumedAction, head)
+	t.Logf("U17 F-%s GREEN CONTROL: exit=-1 bootstrap=0 phase=PUBLISHED remote_sha=%s consumed=%s head=remote=%s pushes=1",
+		mode, head, after.ConsumedAction, head)
 }
 
 // TestU04FPendingConsumptionAcceptedRedBaseline captures finding F's API-only

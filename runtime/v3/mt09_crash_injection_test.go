@@ -211,6 +211,14 @@ func mt09RunReconcileHelper(t *testing.T, root string) {
 	t.Helper()
 	ac := mt07NewCheckpointManager(root)
 
+	// U17: resume records the published boundary under ownership; this restart
+	// process acquires the invocation lock exactly as production Run does.
+	owner, err := AcquireInvocationOwnership(root)
+	if err != nil {
+		mt09Fail("acquire invocation ownership: %v", err)
+	}
+	defer owner.Release()
+
 	record, err := LoadPublicationIdentity(root, mt09TransitionKey)
 	if err != nil {
 		mt09Fail("load publication identity: %v", err)
@@ -269,7 +277,7 @@ func mt09RunReconcileHelper(t *testing.T, root string) {
 	fmt.Println("MT09-STATUS " + rec.Status)
 
 	if rec.Status == PublicationStatusLocalAhead {
-		rec, err = ac.ResumePendingPublication(record)
+		rec, err = ac.ResumePendingPublication(owner, record)
 		if err != nil {
 			mt09Fail("resume pending publication: %v", err)
 		}

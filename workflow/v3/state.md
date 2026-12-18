@@ -19,10 +19,10 @@ Task: V3-P001-PRODUCTION-PATH-INTEGRATION
 Status: TASK_IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: independent Codex reviewer (owner-managed sequential contexts, one reviewer identity)
-Microtask: U24 completed at CP191 (24/26). Await owner-managed fresh context 2.
-Attempt: V3-ROAD-001-U24-ATTEMPT-1 completed at CP191, registered at 66c9264. No U25 registration.
+Microtask: U25 independent review in owner-opened context 2 after U24 CP191.
+Attempt: V3-ROAD-001-U25-ATTEMPT-1 registered on c2dcfef16ee54e82569f32481da9876b22b604ff before review mutation. U24 completed CP191 (66c9264).
 Adoption: FAIL — production entry withheld. CP162 candidate 5c85ab4e4282f352a33508ce0aa5859f219970ae. S1 PARTIAL, S2 PASS, S3 FAIL, S4 PARTIAL, S5 PARTIAL.
-Next action: STOP here. Same independent Codex reviewer in owner-opened fresh context 2 executes U25 only per frozen PLAN 41937210d284dafb3409e33a8473c137321fdccc on candidate below. U26 reserved for fresh context 3. Preserve unresolved historical R1, production hold and CP191 evidence.
+Next action: Execute PLAN row 25 only on frozen candidate, publish evidence and stop. Preserve CP191, unresolved R1 and S1 PARTIAL.
 HEAD: 8ca8a010e582000b9eadb393889454e4c7a8ece1
 Baseline meaning: Immutable review candidate published at CP190. CP191 records independent U24 evidence only.
 ## Queued objectives

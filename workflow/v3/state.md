@@ -19,11 +19,11 @@ Task: V3-P001-PRODUCTION-PATH-INTEGRATION
 Status: TASK_IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: bounded implementer
-Microtask: U22 — completed at CP189 (V3-ROAD-001-U22-ATTEMPT-1); 22/26 completed.
-Attempt: V3-ROAD-001-U22-ATTEMPT-1 (registered before implementation mutation in this session at registration commit 3c12121; completed successfully at CP189 — focused/full/vet/race EXIT 0; evidence in CP189). Prior: V3-ROAD-001-U21-ATTEMPT-1 completed successfully at CP188.
+Microtask: U23 — registered before implementation mutation in this session; 22/26 completed.
+Attempt: V3-ROAD-001-U23-ATTEMPT-1 (registered before implementation mutation in this session at the registration commit below; no outcome yet). Prior: V3-ROAD-001-U22-ATTEMPT-1 completed successfully at CP189.
 Adoption: FAIL — production entry withheld. CP162 candidate 5c85ab4e4282f352a33508ce0aa5859f219970ae. S1 PARTIAL, S2 PASS, S3 FAIL, S4 PARTIAL, S5 PARTIAL.
-Next action: On fresh owner-managed session via operation cwal, verify local repository, branch, trusted upstream, single writer and clean checkout; fetch once and fast-forward only clean strictly behind. Preserve dirty work and stop for reconciliation if needed. Execute registered U23 (evidence and existing scoped checkpoint only; index prior results, publish then independently observe SHA, run frozen suite on pinned commit; no candidate self-reference) using exact current task record and bounded PLAN work-order row and source catalogue 11 22 / D 13 / C 20 at approved revision 41937210d284dafb3409e33a8473c137321fdccc. Controls: one clean candidate; match remote and parent; record actual focused/full/vet/race exits, every row and historical evidence status. After verified U23 completion, stop development and hold for the independent U24–U26 reviewer gate; no automatic next corrective cycle. No live trial or router change.
-HEAD: 3c12121d7bd31a748cda6545d09f5b76c86cda9d
+Next action: Executing registered U23 in this session (evidence and existing scoped checkpoint only; index prior results, publish then independently observe SHA, run frozen suite on pinned commit; no candidate self-reference) under the exact current task record, bounded PLAN work-order row 23 and source catalogue 11 22 / D 13 / C 20 held — no conditional trigger fired at approved revision 41937210d284dafb3409e33a8473c137321fdccc. Controls: one clean candidate; match remote and parent; record actual focused/full/vet/race exits, every row and historical evidence status. After verified U23 completion, stop development and hold for the independent U24–U26 reviewer gate; no automatic next corrective cycle. No live trial or router change.
+HEAD: 5aa6a5761b99cb0e5af4a8f6f14d3d394adedcb8
 Baseline meaning: CP189 records U22 integrated red/green witness run (V3-ROAD-001-U22-ATTEMPT-1) on parent 3c12121; 22/26 complete. CP188 remains the U21 restart-paired recovery record.
 ## Queued objectives
 - PRIORITY INSERT: LD01; then restore the exact original U14 successor only on verified diagnostic completion.

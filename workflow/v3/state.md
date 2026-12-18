@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P001
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 191
+Checkpoint: 192
 Target repository: tamzrod/operation_cwal
 Branch: v3-preparation
 Trusted upstream: origin/v3-preparation
@@ -19,12 +19,12 @@ Task: V3-P001-PRODUCTION-PATH-INTEGRATION
 Status: TASK_IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
 Role: independent Codex reviewer (owner-managed sequential contexts, one reviewer identity)
-Microtask: U25 independent review in owner-opened context 2 after U24 CP191.
-Attempt: V3-ROAD-001-U25-ATTEMPT-1 registered on c2dcfef16ee54e82569f32481da9876b22b604ff before review mutation. U24 completed CP191 (66c9264).
+Microtask: U25 evidence completed at CP192 (25/26). Await owner-managed fresh context 3.
+Attempt: V3-ROAD-001-U25-ATTEMPT-1 registered at 450a516 and completed at CP192. U24 completed CP191 (66c9264). No U26 registration.
 Adoption: FAIL — production entry withheld. CP162 candidate 5c85ab4e4282f352a33508ce0aa5859f219970ae. S1 PARTIAL, S2 PASS, S3 FAIL, S4 PARTIAL, S5 PARTIAL.
-Next action: Execute PLAN row 25 only on frozen candidate, publish evidence and stop. Preserve CP191, unresolved R1 and S1 PARTIAL.
+Next action: STOP. Same independent Codex reviewer in owner-opened fresh context 3 executes U26 only per PLAN 41937210d284dafb3409e33a8473c137321fdccc on unchanged candidate below. Use CP191 and CP192. Preserve historical R1 UNRESOLVED, S1 PARTIAL and production hold. No automatic correction.
 HEAD: 8ca8a010e582000b9eadb393889454e4c7a8ece1
-Baseline meaning: Immutable review candidate published at CP190. CP191 records independent U24 evidence only.
+Baseline meaning: Immutable CP190 review candidate. CP191 and CP192 independent evidence only.
 ## Queued objectives
 - PRIORITY INSERT: LD01; then restore the exact original U14 successor only on verified diagnostic completion.
 - PRIORITY: execute V3-ROAD-001 U01–U23 then hold for independent U24–U26, one durable verdict and stop. CP163 adoption FAIL and A–F remain open until independent evidence.
@@ -48,7 +48,7 @@ V3-ROAD-001 attempt ledger: U01-ATTEMPT-1 registered at CP164 and completed succ
 Recovered attempt: V3-ROAD-001-U14-ATTEMPT-1 registered at 3916fbf, local implementation at 85cb881 on recovery/u14-85cb881. Resumed per CP179 after the owner LD01 resolution (2026-12-18) and completed successfully at CP181 via byte-identical reuse of the recovery tip after diff review against the current baseline; see CURRENT and CP181.
 Threshold: 3; maximum split depth: 3.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP191.md
+Checkpoint record: workflow/v3/checkpoints/CP192.md
 ## Evidence references (on demand)
 Immutable pre-rearm evidence: 789e80091b1213f855101c31e198da6f4697976a (workflow/v2/state.md and workflow/v2/handoff.md at that revision; retrieve targeted sections only).
 CP121 V2 control snapshot preserved at f57aaf5836c06d9e4d8a461c658cc2b4423030f8; owner authorizes V3 governance migration at CP122. Owner reports CP123 looping execution stopped; local quiescence and overlay unverified. Reconcile before edits. Prior corrective attempt outcome unknown; no failure inferred. CP123 interruption is not a completed failed attempt; preserve counters. Migration attempt registration was not demonstrated (state remained 0). CP115 reported implementation complete; independent integration and existing R4/R6/R7 acceptance obligations remain open. No acceptance status upgraded by CP116.

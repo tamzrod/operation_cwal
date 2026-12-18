@@ -832,12 +832,15 @@ func (ac *AtomicCheckpoint) PublishAtomicCheckpoint(checkpointData *CheckpointDa
 		}
 	}
 
-	// Push to remote (no force)
-	if err := ac.pushToRemote(); err != nil {
-		return fmt.Errorf("failed to push to remote: %w", err)
+	// U16: push the pinned, validated commit object to the trusted branch (no
+	// force). The refspec names localSHA exactly, so a moved HEAD or divergent
+	// remote can never publish an unverified object; rejection blocks
+	// publication before any PUBLISHED record.
+	if err := ac.pushPinnedCommit(localSHA); err != nil {
+		return fmt.Errorf("failed to push pinned publication commit: %w", err)
 	}
 
-	// Verify remote SHA
+	// Verify the exact remote ref carries the pinned commit (U16)
 	remoteSHA, err := ac.getRemoteGitSHA()
 	if err != nil {
 		return fmt.Errorf("failed to get remote git SHA: %w", err)
@@ -1009,15 +1012,27 @@ func (ac *AtomicCheckpoint) getCurrentGitSHA() (string, error) {
 	return strings.TrimSpace(string(output)), nil
 }
 
-func (ac *AtomicCheckpoint) pushToRemote() error {
-	cmd := ac.gitCommand("git", "push", "origin", "v3-preparation")
+// pushPinnedCommit pushes exactly the pinned commit object to the trusted
+// branch without force (U16). The refspec names the verified commit SHA, so
+// publication can never transfer a moved or different object: a divergent
+// remote rejects the push instead of overwriting it, and rejection blocks
+// publication before any PUBLISHED record.
+func (ac *AtomicCheckpoint) pushPinnedCommit(pinnedSHA string) error {
+	if !validEvidenceHex(pinnedSHA) {
+		return fmt.Errorf("pinned publication commit %q is blank or malformed", pinnedSHA)
+	}
+	cmd := ac.gitCommand("git", "push", "origin", pinnedSHA+":refs/heads/v3-preparation")
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to push to remote: %w", err)
+		return fmt.Errorf("failed to push pinned commit %s: %w", pinnedSHA, err)
 	}
 
 	return nil
 }
 
+// getRemoteGitSHA returns the exact trusted branch ref SHA (U16). ls-remote
+// output is parsed strictly: exactly one refs/heads/v3-preparation line with a
+// well-formed SHA is required. A missing, ambiguous or malformed ref is an
+// error, never a positional guess over unrelated matching refs.
 func (ac *AtomicCheckpoint) getRemoteGitSHA() (string, error) {
 	cmd := ac.gitCommand("git", "ls-remote", "origin", "v3-preparation")
 	output, err := cmd.Output()
@@ -1025,17 +1040,28 @@ func (ac *AtomicCheckpoint) getRemoteGitSHA() (string, error) {
 		return "", fmt.Errorf("failed to get remote git SHA: %w", err)
 	}
 
-	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
-	if len(lines) == 0 || lines[0] == "" {
-		return "", fmt.Errorf("no remote SHA found")
+	const trustedRef = "refs/heads/v3-preparation"
+	var found string
+	matches := 0
+	for _, line := range strings.Split(string(output), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 || fields[1] != trustedRef {
+			continue
+		}
+		matches++
+		found = fields[0]
 	}
-
-	fields := strings.Fields(lines[0])
-	if len(fields) < 1 {
-		return "", fmt.Errorf("invalid remote SHA format")
+	switch matches {
+	case 0:
+		return "", fmt.Errorf("no remote SHA found for %s", trustedRef)
+	case 1:
+		if !validEvidenceHex(found) {
+			return "", fmt.Errorf("invalid remote SHA format for %s: %q", trustedRef, found)
+		}
+		return found, nil
+	default:
+		return "", fmt.Errorf("ambiguous remote refs for %s: %d matches", trustedRef, matches)
 	}
-
-	return fields[0], nil
 }
 
 func (ac *AtomicCheckpoint) attemptGitRecovery() error {

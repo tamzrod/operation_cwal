@@ -599,7 +599,9 @@ func (ac *AtomicCheckpoint) ResumePendingPublication(record *PublicationIdentity
 			return nil, fmt.Errorf("local HEAD %s differs from recorded publication commit %s: resume requires reconciliation without mutation",
 				rec.LocalHEAD, record.LocalCommitSHA)
 		}
-		if err := ac.pushToRemote(); err != nil {
+		// U16: the resumed push pins the recorded commit object exactly; a
+		// divergent remote rejects instead of overwriting.
+		if err := ac.pushPinnedCommit(record.LocalCommitSHA); err != nil {
 			return nil, fmt.Errorf("failed to resume pending publication push: %w", err)
 		}
 		remoteSHA, err := ac.getRemoteGitSHA()

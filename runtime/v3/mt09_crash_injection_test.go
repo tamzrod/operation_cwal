@@ -137,8 +137,8 @@ func mt09RunPublishHelper(t *testing.T, root, crashAt string) {
 		mt09Crash(mt09AfterCommit)
 	}
 
-	// Step 4: push the recorded commit (no force).
-	if err := ac.pushToRemote(); err != nil {
+	// Step 4: push the recorded commit pinned by SHA (no force).
+	if err := ac.pushPinnedCommit(local); err != nil {
 		mt09Fail("push successor: %v", err)
 	}
 	if crashAt == mt09AfterPush {
@@ -242,7 +242,7 @@ func mt09RunReconcileHelper(t *testing.T, root string) {
 		if err := PersistPublicationIdentity(root, rec); err != nil {
 			mt09Fail("persist publication identity: %v", err)
 		}
-		if err := ac.pushToRemote(); err != nil {
+		if err := ac.pushPinnedCommit(local); err != nil {
 			mt09Fail("push successor: %v", err)
 		}
 		remoteSHA, err := ac.getRemoteGitSHA()

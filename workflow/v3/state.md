@@ -18,11 +18,11 @@ Scope: LD01 is the temporary owner-authorized priority insertion before U14. V3-
 Task: V3-P001-PRODUCTION-PATH-INTEGRATION
 Status: TASK_IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P001-PRODUCTION-PATH-INTEGRATION.md
-Role: bounded implementer
-Microtask: U23 — completed at CP190 (V3-ROAD-001-U23-ATTEMPT-1); 23/26 completed.
-Attempt: V3-ROAD-001-U23-ATTEMPT-1 (registered before implementation mutation in this session at registration commit 43804e0; completed successfully at CP190 — focused/full/vet/race EXIT 0 on pinned candidate 8ca8a01; evidence in CP190 and the U23 evidence index). Prior: V3-ROAD-001-U22-ATTEMPT-1 completed successfully at CP189.
+Role: independent Codex reviewer (owner-managed sequential contexts, one reviewer identity)
+Microtask: U24 — independent entry, selection and ownership review (context 1 of 3).
+Attempt: V3-ROAD-001-U24-ATTEMPT-1 registered before review execution. Prior U23-ATTEMPT-1 completed at CP190.
 Adoption: FAIL — production entry withheld. CP162 candidate 5c85ab4e4282f352a33508ce0aa5859f219970ae. S1 PARTIAL, S2 PASS, S3 FAIL, S4 PARTIAL, S5 PARTIAL.
-Next action: Development stops. Hold for the independent U24–U26 reviewer gate: three fresh contexts, one independent reviewer, one durable decision on pinned candidate 8ca8a010e582000b9eadb393889454e4c7a8ece1 (branch v3-preparation; parent 43804e0; remote equality and clean checkout observed at CP190). Evidence: workflow/v3/evidence/V3-ROAD-001-U23-EVIDENCE-INDEX.md and CP190. No automatic next corrective cycle; no implementation worker can certify adoption. Production entry remains withheld. No live trial or router change.
+Next action: Execute only frozen PLAN row 24 on HEAD baseline below. Owner authorized this preflight-only session as context 1 and will start fresh contexts for U25 and U26. No interim decision or corrective development.
 HEAD: 8ca8a010e582000b9eadb393889454e4c7a8ece1
 Baseline meaning: CP190 records the U23 evidence index and candidate publication (V3-ROAD-001-U23-ATTEMPT-1) on parent 43804e0 with post-publication observation and frozen-suite exits; 23/26 complete. CP189 remains the U22 integrated red/green witness record.
 ## Queued objectives

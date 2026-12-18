@@ -1,0 +1,2315 @@
+=== RUN   TestBootstrap_AttemptRegistration
+--- PASS: TestBootstrap_AttemptRegistration (0.00s)
+=== RUN   TestBootstrapConfig_AttemptFields
+--- PASS: TestBootstrapConfig_AttemptFields (0.00s)
+=== RUN   TestBootstrapConfig_OptionalAttemptFields
+--- PASS: TestBootstrapConfig_OptionalAttemptFields (0.00s)
+=== RUN   TestBootstrap_MandatoryAttemptRegistration
+=== RUN   TestBootstrap_MandatoryAttemptRegistration/armed_with_valid_identities
+=== RUN   TestBootstrap_MandatoryAttemptRegistration/armed_missing_attempt_ID
+=== RUN   TestBootstrap_MandatoryAttemptRegistration/armed_missing_writer_ID
+=== RUN   TestBootstrap_MandatoryAttemptRegistration/armed_missing_both_identities
+=== RUN   TestBootstrap_MandatoryAttemptRegistration/owner_authorized_without_identities
+--- PASS: TestBootstrap_MandatoryAttemptRegistration (0.00s)
+    --- PASS: TestBootstrap_MandatoryAttemptRegistration/armed_with_valid_identities (0.00s)
+    --- PASS: TestBootstrap_MandatoryAttemptRegistration/armed_missing_attempt_ID (0.00s)
+    --- PASS: TestBootstrap_MandatoryAttemptRegistration/armed_missing_writer_ID (0.00s)
+    --- PASS: TestBootstrap_MandatoryAttemptRegistration/armed_missing_both_identities (0.00s)
+    --- PASS: TestBootstrap_MandatoryAttemptRegistration/owner_authorized_without_identities (0.00s)
+=== RUN   TestBootstrap_BaselineSHALookupFailure
+--- PASS: TestBootstrap_BaselineSHALookupFailure (0.00s)
+=== RUN   TestBootstrap_AttemptReplayIdempotency
+--- PASS: TestBootstrap_AttemptReplayIdempotency (0.00s)
+=== RUN   TestBootstrapNilConfigDoesNotPanic
+--- PASS: TestBootstrapNilConfigDoesNotPanic (0.00s)
+=== RUN   TestBootstrapInvalidConfigDoesNotTouchGit
+--- PASS: TestBootstrapInvalidConfigDoesNotTouchGit (0.00s)
+=== RUN   TestBootstrapFixtureLargeConfiguredBudgetUnknownCapacity
+--- PASS: TestBootstrapFixtureLargeConfiguredBudgetUnknownCapacity (0.00s)
+=== RUN   TestAssembleBootstrapContextPayload_AllPresent
+--- PASS: TestAssembleBootstrapContextPayload_AllPresent (0.00s)
+=== RUN   TestAssembleBootstrapContextPayload_WithoutHandoff
+--- PASS: TestAssembleBootstrapContextPayload_WithoutHandoff (0.00s)
+=== RUN   TestAssembleBootstrapContextPayload_MissingReference
+--- PASS: TestAssembleBootstrapContextPayload_MissingReference (0.00s)
+=== RUN   TestAssembleBootstrapContextPayload_EmptyReference
+--- PASS: TestAssembleBootstrapContextPayload_EmptyReference (0.00s)
+=== RUN   TestAssembleBootstrapContextPayload_DirectoryReference
+--- PASS: TestAssembleBootstrapContextPayload_DirectoryReference (0.00s)
+=== RUN   TestAssembleBootstrapContextPayload_RejectsUnsafeTaskID
+--- PASS: TestAssembleBootstrapContextPayload_RejectsUnsafeTaskID (0.00s)
+=== RUN   TestBootstrapUsesEligibleTaskSelector
+--- PASS: TestBootstrapUsesEligibleTaskSelector (0.00s)
+=== RUN   TestBootstrapEligibleSelectorRejectsCompletedTasks
+--- PASS: TestBootstrapEligibleSelectorRejectsCompletedTasks (0.00s)
+=== RUN   TestBootstrapFixtureCleanSynchronizedState
+--- PASS: TestBootstrapFixtureCleanSynchronizedState (0.00s)
+=== RUN   TestBootstrapFixtureDirtyWorkingTree
+--- PASS: TestBootstrapFixtureDirtyWorkingTree (0.00s)
+=== RUN   TestBootstrapFixtureDivergedState
+--- PASS: TestBootstrapFixtureDivergedState (0.00s)
+=== RUN   TestBootstrapFixtureBehindUpstream
+--- PASS: TestBootstrapFixtureBehindUpstream (0.00s)
+=== RUN   TestBootstrapFixtureAheadUpstream
+--- PASS: TestBootstrapFixtureAheadUpstream (0.00s)
+=== RUN   TestBootstrapFixtureNoUpstream
+--- PASS: TestBootstrapFixtureNoUpstream (0.00s)
+=== RUN   TestBootstrapFixtureMissingRepository
+--- PASS: TestBootstrapFixtureMissingRepository (0.00s)
+=== RUN   TestBootstrapFixtureAuthorityValidation
+=== RUN   TestBootstrapFixtureAuthorityValidation/armed_autonomous
+=== RUN   TestBootstrapFixtureAuthorityValidation/owner_authorized
+=== RUN   TestBootstrapFixtureAuthorityValidation/read_only
+=== RUN   TestBootstrapFixtureAuthorityValidation/none
+=== RUN   TestBootstrapFixtureAuthorityValidation/unknown
+=== RUN   TestBootstrapFixtureAuthorityValidation/invalid
+--- PASS: TestBootstrapFixtureAuthorityValidation (0.00s)
+    --- PASS: TestBootstrapFixtureAuthorityValidation/armed_autonomous (0.00s)
+    --- PASS: TestBootstrapFixtureAuthorityValidation/owner_authorized (0.00s)
+    --- PASS: TestBootstrapFixtureAuthorityValidation/read_only (0.00s)
+    --- PASS: TestBootstrapFixtureAuthorityValidation/none (0.00s)
+    --- PASS: TestBootstrapFixtureAuthorityValidation/unknown (0.00s)
+    --- PASS: TestBootstrapFixtureAuthorityValidation/invalid (0.00s)
+=== RUN   TestBootstrapFixtureMissingStateFile
+--- PASS: TestBootstrapFixtureMissingStateFile (0.00s)
+=== RUN   TestBootstrapFixtureMissingCurrentTask
+--- PASS: TestBootstrapFixtureMissingCurrentTask (0.00s)
+=== RUN   TestBootstrapFixtureInvalidStateContent
+=== RUN   TestBootstrapFixtureInvalidStateContent/empty_content
+=== RUN   TestBootstrapFixtureInvalidStateContent/malformed_CURRENT_section
+=== RUN   TestBootstrapFixtureInvalidStateContent/CURRENT_without_Task_field
+--- PASS: TestBootstrapFixtureInvalidStateContent (0.00s)
+    --- PASS: TestBootstrapFixtureInvalidStateContent/empty_content (0.00s)
+    --- PASS: TestBootstrapFixtureInvalidStateContent/malformed_CURRENT_section (0.00s)
+    --- PASS: TestBootstrapFixtureInvalidStateContent/CURRENT_without_Task_field (0.00s)
+=== RUN   TestBootstrapFixtureBudgetScenarios
+=== RUN   TestBootstrapFixtureBudgetScenarios/within_budget
+=== RUN   TestBootstrapFixtureBudgetScenarios/at_warning_threshold
+=== RUN   TestBootstrapFixtureBudgetScenarios/above_warning_below_target
+=== RUN   TestBootstrapFixtureBudgetScenarios/at_target_threshold
+=== RUN   TestBootstrapFixtureBudgetScenarios/above_target
+--- PASS: TestBootstrapFixtureBudgetScenarios (0.00s)
+    --- PASS: TestBootstrapFixtureBudgetScenarios/within_budget (0.00s)
+    --- PASS: TestBootstrapFixtureBudgetScenarios/at_warning_threshold (0.00s)
+    --- PASS: TestBootstrapFixtureBudgetScenarios/above_warning_below_target (0.00s)
+    --- PASS: TestBootstrapFixtureBudgetScenarios/at_target_threshold (0.00s)
+    --- PASS: TestBootstrapFixtureBudgetScenarios/above_target (0.00s)
+=== RUN   TestBootstrapFixtureMissingTelemetry
+--- PASS: TestBootstrapFixtureMissingTelemetry (0.00s)
+=== RUN   TestBootstrapFixtureStaleTelemetry
+--- PASS: TestBootstrapFixtureStaleTelemetry (0.00s)
+=== RUN   TestMT01BootstrapHelperProcess
+--- PASS: TestMT01BootstrapHelperProcess (0.00s)
+=== RUN   TestMT01RepositoryRootProvenanceIntegrity
+=== RUN   TestMT01RepositoryRootProvenanceIntegrity/root_then_nested_same_identity_no_nested_writes
+=== RUN   TestMT01RepositoryRootProvenanceIntegrity/reverse_nested_then_root_same_identity
+=== RUN   TestMT01RepositoryRootProvenanceIntegrity/writer_mismatch_rejected_without_mutation
+=== RUN   TestMT01RepositoryRootProvenanceIntegrity/missing_root_references_no_fallback
+=== RUN   TestMT01RepositoryRootProvenanceIntegrity/outside_git_fails_without_fallback
+--- PASS: TestMT01RepositoryRootProvenanceIntegrity (0.32s)
+    --- PASS: TestMT01RepositoryRootProvenanceIntegrity/root_then_nested_same_identity_no_nested_writes (0.09s)
+    --- PASS: TestMT01RepositoryRootProvenanceIntegrity/reverse_nested_then_root_same_identity (0.09s)
+    --- PASS: TestMT01RepositoryRootProvenanceIntegrity/writer_mismatch_rejected_without_mutation (0.09s)
+    --- PASS: TestMT01RepositoryRootProvenanceIntegrity/missing_root_references_no_fallback (0.05s)
+    --- PASS: TestMT01RepositoryRootProvenanceIntegrity/outside_git_fails_without_fallback (0.01s)
+=== RUN   TestValidateBootstrapTrustedTarget
+=== RUN   TestValidateBootstrapTrustedTarget/matching_trusted_target
+=== RUN   TestValidateBootstrapTrustedTarget/missing_trusted_target_blocks_(S1-01)
+=== RUN   TestValidateBootstrapTrustedTarget/substituted_owner
+=== RUN   TestValidateBootstrapTrustedTarget/substituted_repository
+=== RUN   TestValidateBootstrapTrustedTarget/missing_resolved_identity
+=== RUN   TestValidateBootstrapTrustedTarget/resolved_identity_without_owner
+=== RUN   TestValidateBootstrapTrustedTarget/resolved_identity_with_nested_segments
+=== RUN   TestValidateBootstrapTrustedTarget/malformed_configured_trusted_target
+=== RUN   TestValidateBootstrapTrustedTarget/configured_trusted_target_with_nested_segments
+--- PASS: TestValidateBootstrapTrustedTarget (0.00s)
+    --- PASS: TestValidateBootstrapTrustedTarget/matching_trusted_target (0.00s)
+    --- PASS: TestValidateBootstrapTrustedTarget/missing_trusted_target_blocks_(S1-01) (0.00s)
+    --- PASS: TestValidateBootstrapTrustedTarget/substituted_owner (0.00s)
+    --- PASS: TestValidateBootstrapTrustedTarget/substituted_repository (0.00s)
+    --- PASS: TestValidateBootstrapTrustedTarget/missing_resolved_identity (0.00s)
+    --- PASS: TestValidateBootstrapTrustedTarget/resolved_identity_without_owner (0.00s)
+    --- PASS: TestValidateBootstrapTrustedTarget/resolved_identity_with_nested_segments (0.00s)
+    --- PASS: TestValidateBootstrapTrustedTarget/malformed_configured_trusted_target (0.00s)
+    --- PASS: TestValidateBootstrapTrustedTarget/configured_trusted_target_with_nested_segments (0.00s)
+=== RUN   TestMT02BootstrapHelperProcess
+--- PASS: TestMT02BootstrapHelperProcess (0.00s)
+=== RUN   TestMT02TrustedTargetValidationBeforeRegistration
+=== RUN   TestMT02TrustedTargetValidationBeforeRegistration/configured_trusted_target_registers_after_validation
+=== RUN   TestMT02TrustedTargetValidationBeforeRegistration/substituted_owner_blocked_no_attempt_write
+=== RUN   TestMT02TrustedTargetValidationBeforeRegistration/substituted_repo_blocked_no_attempt_write
+=== RUN   TestMT02TrustedTargetValidationBeforeRegistration/malformed_trusted_target_blocked_no_attempt_write
+=== RUN   TestMT02TrustedTargetValidationBeforeRegistration/missing_identity_blocked_no_attempt_write
+=== RUN   TestMT02TrustedTargetValidationBeforeRegistration/ambiguous_identity_blocked_no_attempt_write
+--- PASS: TestMT02TrustedTargetValidationBeforeRegistration (0.33s)
+    --- PASS: TestMT02TrustedTargetValidationBeforeRegistration/configured_trusted_target_registers_after_validation (0.07s)
+    --- PASS: TestMT02TrustedTargetValidationBeforeRegistration/substituted_owner_blocked_no_attempt_write (0.05s)
+    --- PASS: TestMT02TrustedTargetValidationBeforeRegistration/substituted_repo_blocked_no_attempt_write (0.05s)
+    --- PASS: TestMT02TrustedTargetValidationBeforeRegistration/malformed_trusted_target_blocked_no_attempt_write (0.06s)
+    --- PASS: TestMT02TrustedTargetValidationBeforeRegistration/missing_identity_blocked_no_attempt_write (0.05s)
+    --- PASS: TestMT02TrustedTargetValidationBeforeRegistration/ambiguous_identity_blocked_no_attempt_write (0.06s)
+=== RUN   TestBootstrap_NextTaskInPacket
+    bootstrap_next_task_packet_test.go:72: Packet Status: READY
+    bootstrap_next_task_packet_test.go:73: Packet Reason:
+    bootstrap_next_task_packet_test.go:74: Packet CurrentTask: R1
+    bootstrap_next_task_packet_test.go:75: Packet NextTask: R2
+--- PASS: TestBootstrap_NextTaskInPacket (0.00s)
+=== RUN   TestBootstrap_NextTaskEmptyWhenNoQueue
+--- PASS: TestBootstrap_NextTaskEmptyWhenNoQueue (0.00s)
+=== RUN   TestBootstrap_NextTaskCurrentExcluded
+--- PASS: TestBootstrap_NextTaskCurrentExcluded (0.00s)
+=== RUN   TestBootstrap_NextTaskSelection_NoQueuedObjectives
+--- PASS: TestBootstrap_NextTaskSelection_NoQueuedObjectives (0.00s)
+=== RUN   TestBootstrap_NextTaskSelection_CurrentTaskExcluded
+--- PASS: TestBootstrap_NextTaskSelection_CurrentTaskExcluded (0.00s)
+=== RUN   TestBootstrap_NextTaskSelection_InvalidIdentifiersRejected
+--- PASS: TestBootstrap_NextTaskSelection_InvalidIdentifiersRejected (0.00s)
+=== RUN   TestBootstrap_NextTaskSelection_InsufficientAuthorityBlocks
+--- PASS: TestBootstrap_NextTaskSelection_InsufficientAuthorityBlocks (0.00s)
+=== RUN   TestBootstrap_NextTaskSelection_PriorityMarkersSkipped
+--- PASS: TestBootstrap_NextTaskSelection_PriorityMarkersSkipped (0.00s)
+=== RUN   TestBootstrap_NextTaskSelection_DeterministicOrder
+--- PASS: TestBootstrap_NextTaskSelection_DeterministicOrder (0.00s)
+=== RUN   TestBootstrap_NextTaskSelection_AllTasksCurrentOrInvalid
+--- PASS: TestBootstrap_NextTaskSelection_AllTasksCurrentOrInvalid (0.00s)
+=== RUN   TestBootstrapFixtureProductionReady
+--- PASS: TestBootstrapFixtureProductionReady (0.00s)
+=== RUN   TestBootstrapFixtureProductionBlocked
+=== RUN   TestBootstrapFixtureProductionBlocked/dirty_working_tree
+=== RUN   TestBootstrapFixtureProductionBlocked/diverged_upstream
+=== RUN   TestBootstrapFixtureProductionBlocked/reconciliation_unavailable
+=== RUN   TestBootstrapFixtureProductionBlocked/missing_repository
+=== RUN   TestBootstrapFixtureProductionBlocked/unresolvable_configured_upstream
+=== RUN   TestBootstrapFixtureProductionBlocked/branch_mismatch
+=== RUN   TestBootstrapFixtureProductionBlocked/missing_state_file
+=== RUN   TestBootstrapFixtureProductionBlocked/package_mismatch
+=== RUN   TestBootstrapFixtureProductionBlocked/missing_current_task
+=== RUN   TestBootstrapFixtureProductionBlocked/unknown_authority
+=== RUN   TestBootstrapFixtureProductionBlocked/insufficient_authority
+=== RUN   TestBootstrapFixtureProductionBlocked/missing_context_reference
+--- PASS: TestBootstrapFixtureProductionBlocked (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/dirty_working_tree (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/diverged_upstream (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/reconciliation_unavailable (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/missing_repository (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/unresolvable_configured_upstream (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/branch_mismatch (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/missing_state_file (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/package_mismatch (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/missing_current_task (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/unknown_authority (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/insufficient_authority (0.00s)
+    --- PASS: TestBootstrapFixtureProductionBlocked/missing_context_reference (0.00s)
+=== RUN   TestBootstrap_RepositoryRootResolution
+--- PASS: TestBootstrap_RepositoryRootResolution (0.00s)
+=== RUN   TestBootstrap_RepositoryRootFromNestedCwd
+--- PASS: TestBootstrap_RepositoryRootFromNestedCwd (0.00s)
+=== RUN   TestBootstrap_MissingStateFileFromNestedCwd
+--- PASS: TestBootstrap_MissingStateFileFromNestedCwd (0.00s)
+=== RUN   TestBootstrapSelectorIntegration
+--- PASS: TestBootstrapSelectorIntegration (0.00s)
+=== RUN   TestBootstrapDoesNotReplayCurrentTask
+--- PASS: TestBootstrapDoesNotReplayCurrentTask (0.00s)
+=== RUN   TestBootstrapSkipsCompletedTaskSelectsNextEligible
+--- PASS: TestBootstrapSkipsCompletedTaskSelectsNextEligible (0.00s)
+=== RUN   TestBootstrapCleanSynchronizedState
+    bootstrap_test.go:61: Bootstrap packet BLOCKED: failed to resolve configured upstream "origin/v3-preparation": exit status 128
+--- PASS: TestBootstrapCleanSynchronizedState (0.01s)
+=== RUN   TestBootstrapPacketStructure
+--- PASS: TestBootstrapPacketStructure (0.00s)
+=== RUN   TestBootstrapAuthorityParsing
+--- PASS: TestBootstrapAuthorityParsing (0.00s)
+=== RUN   TestBootstrapCurrentTaskExtraction
+--- PASS: TestBootstrapCurrentTaskExtraction (0.00s)
+=== RUN   TestBootstrapAuthorityExtraction
+--- PASS: TestBootstrapAuthorityExtraction (0.00s)
+=== RUN   TestBootstrapCheckpointExtraction
+--- PASS: TestBootstrapCheckpointExtraction (0.00s)
+=== RUN   TestBootstrapBudgetInfoStructure
+=== RUN   TestBootstrapBudgetInfoStructure/valid_within_budget
+=== RUN   TestBootstrapBudgetInfoStructure/valid_warning_threshold
+=== RUN   TestBootstrapBudgetInfoStructure/valid_tripped
+=== RUN   TestBootstrapBudgetInfoStructure/valid_unknown
+--- PASS: TestBootstrapBudgetInfoStructure (0.00s)
+    --- PASS: TestBootstrapBudgetInfoStructure/valid_within_budget (0.00s)
+    --- PASS: TestBootstrapBudgetInfoStructure/valid_warning_threshold (0.00s)
+    --- PASS: TestBootstrapBudgetInfoStructure/valid_tripped (0.00s)
+    --- PASS: TestBootstrapBudgetInfoStructure/valid_unknown (0.00s)
+=== RUN   TestBootstrapCapacityInfoStructure
+=== RUN   TestBootstrapCapacityInfoStructure/valid_capacity
+=== RUN   TestBootstrapCapacityInfoStructure/valid_zero_capacity_(unverified)
+--- PASS: TestBootstrapCapacityInfoStructure (0.00s)
+    --- PASS: TestBootstrapCapacityInfoStructure/valid_capacity (0.00s)
+    --- PASS: TestBootstrapCapacityInfoStructure/valid_zero_capacity_(unverified) (0.00s)
+=== RUN   TestBootstrapContextPayload
+--- PASS: TestBootstrapContextPayload (0.00s)
+=== RUN   TestAuthorityValidation
+=== RUN   TestAuthorityValidation/unknown_authority_fails_closed
+=== RUN   TestAuthorityValidation/none_authority_blocks_execution
+=== RUN   TestAuthorityValidation/read-only_authority_allows_read_operations
+=== RUN   TestAuthorityValidation/armed_autonomous_allows_execution
+--- PASS: TestAuthorityValidation (0.00s)
+    --- PASS: TestAuthorityValidation/unknown_authority_fails_closed (0.00s)
+    --- PASS: TestAuthorityValidation/none_authority_blocks_execution (0.00s)
+    --- PASS: TestAuthorityValidation/read-only_authority_allows_read_operations (0.00s)
+    --- PASS: TestAuthorityValidation/armed_autonomous_allows_execution (0.00s)
+=== RUN   TestEligibleTaskSelector_NoTaskRecord
+--- PASS: TestEligibleTaskSelector_NoTaskRecord (0.00s)
+=== RUN   TestEligibleTaskSelector_WithTaskRecord
+--- PASS: TestEligibleTaskSelector_WithTaskRecord (0.00s)
+=== RUN   TestEligibleTaskSelector_CompletedTaskExcluded
+--- PASS: TestEligibleTaskSelector_CompletedTaskExcluded (0.00s)
+=== RUN   TestEligibleTaskSelector_CurrentTaskExcluded
+--- PASS: TestEligibleTaskSelector_CurrentTaskExcluded (0.00s)
+=== RUN   TestEligibleTaskSelector_InsufficientAuthority
+--- PASS: TestEligibleTaskSelector_InsufficientAuthority (0.00s)
+=== RUN   TestEligibleTaskSelector_DependenciesNotMet
+--- PASS: TestEligibleTaskSelector_DependenciesNotMet (0.00s)
+=== RUN   TestEligibleTaskSelector_DependenciesMet
+--- PASS: TestEligibleTaskSelector_DependenciesMet (0.00s)
+=== RUN   TestEligibleTaskSelector_CheckEligibility
+--- PASS: TestEligibleTaskSelector_CheckEligibility (0.00s)
+=== RUN   TestEligibleTaskSelector_PrioritySelectionReorderInvariant
+--- PASS: TestEligibleTaskSelector_PrioritySelectionReorderInvariant (0.00s)
+=== RUN   TestEligibleTaskSelector_StableTieHandling
+--- PASS: TestEligibleTaskSelector_StableTieHandling (0.00s)
+=== RUN   TestEligibleTaskSelector_UnpromotedExcluded
+--- PASS: TestEligibleTaskSelector_UnpromotedExcluded (0.00s)
+=== RUN   TestEligibleTaskSelector_BlockedAndDeferredExcluded
+--- PASS: TestEligibleTaskSelector_BlockedAndDeferredExcluded (0.00s)
+=== RUN   TestEligibleTaskSelector_GatedExcluded
+--- PASS: TestEligibleTaskSelector_GatedExcluded (0.00s)
+=== RUN   TestEligibleTaskSelector_UnauthorizedPackageExcluded
+--- PASS: TestEligibleTaskSelector_UnauthorizedPackageExcluded (0.00s)
+=== RUN   TestEligibleTaskSelector_MissingDependencyRejectedDespiteCheckedBox
+--- PASS: TestEligibleTaskSelector_MissingDependencyRejectedDespiteCheckedBox (0.00s)
+=== RUN   TestEligibleTaskSelector_StaleDependencyClaimRejected
+--- PASS: TestEligibleTaskSelector_StaleDependencyClaimRejected (0.00s)
+=== RUN   TestEligibleTaskSelector_CrossPackageDependencyRejected
+--- PASS: TestEligibleTaskSelector_CrossPackageDependencyRejected (0.00s)
+=== RUN   TestEligibleTaskSelector_CyclicDependenciesRejected
+--- PASS: TestEligibleTaskSelector_CyclicDependenciesRejected (0.00s)
+=== RUN   TestEligibleTaskSelector_MalformedPriorityExcluded
+--- PASS: TestEligibleTaskSelector_MalformedPriorityExcluded (0.00s)
+=== RUN   TestEligibleTaskSelector_ConflictingStatusExcluded
+--- PASS: TestEligibleTaskSelector_ConflictingStatusExcluded (0.00s)
+=== RUN   TestMT04FreshProcessesAgreeOnNextIdentity
+--- PASS: TestMT04FreshProcessesAgreeOnNextIdentity (0.00s)
+=== RUN   TestMT04CompletedCurrentBlockedR1NeverDispatches
+--- PASS: TestMT04CompletedCurrentBlockedR1NeverDispatches (0.00s)
+=== RUN   TestMT04ExhaustionReloadUnchanged
+--- PASS: TestMT04ExhaustionReloadUnchanged (0.00s)
+=== RUN   TestMT04EmptyQueuePersistsPlanningAction
+--- PASS: TestMT04EmptyQueuePersistsPlanningAction (0.00s)
+=== RUN   TestMT04SelectionFailureBlocksPacket
+--- PASS: TestMT04SelectionFailureBlocksPacket (0.00s)
+=== RUN   TestMT04ControllerUsesEligibleSelector
+--- PASS: TestMT04ControllerUsesEligibleSelector (0.00s)
+=== RUN   TestMT04ControllerResolveNextActionExhaustion
+--- PASS: TestMT04ControllerResolveNextActionExhaustion (0.00s)
+=== RUN   TestMT06HydrationCarriesAuthoritativeIdentity
+--- PASS: TestMT06HydrationCarriesAuthoritativeIdentity (0.00s)
+=== RUN   TestMT06HydrationRejectsDefaultCheckpointSubstitution
+--- PASS: TestMT06HydrationRejectsDefaultCheckpointSubstitution (0.00s)
+=== RUN   TestMT06HydrationRejectsStaleState
+--- PASS: TestMT06HydrationRejectsStaleState (0.00s)
+=== RUN   TestMT10SingleCallReadyAndControllerConsumption
+--- PASS: TestMT10SingleCallReadyAndControllerConsumption (0.11s)
+=== RUN   TestMT10CleanStrictlyBehindFastForwards
+--- PASS: TestMT10CleanStrictlyBehindFastForwards (0.12s)
+=== RUN   TestMT10NegativeControlsBlockWithoutDiscard
+=== RUN   TestMT10NegativeControlsBlockWithoutDiscard/dirty_checkout_blocks_before_fetch_without_discard
+=== RUN   TestMT10NegativeControlsBlockWithoutDiscard/wrong_trusted_repository_blocks_before_registration
+=== RUN   TestMT10NegativeControlsBlockWithoutDiscard/wrong_trusted_ref_blocks_before_registration
+=== RUN   TestMT10NegativeControlsBlockWithoutDiscard/failed_fetch_blocks_with_recorded_nonzero_exit
+=== RUN   TestMT10NegativeControlsBlockWithoutDiscard/ahead_checkout_blocks_without_merge
+=== RUN   TestMT10NegativeControlsBlockWithoutDiscard/diverged_checkout_blocks_without_merge
+=== RUN   TestMT10NegativeControlsBlockWithoutDiscard/unknown_authority_blocks_before_registration
+--- PASS: TestMT10NegativeControlsBlockWithoutDiscard (0.61s)
+    --- PASS: TestMT10NegativeControlsBlockWithoutDiscard/dirty_checkout_blocks_before_fetch_without_discard (0.07s)
+    --- PASS: TestMT10NegativeControlsBlockWithoutDiscard/wrong_trusted_repository_blocks_before_registration (0.06s)
+    --- PASS: TestMT10NegativeControlsBlockWithoutDiscard/wrong_trusted_ref_blocks_before_registration (0.08s)
+    --- PASS: TestMT10NegativeControlsBlockWithoutDiscard/failed_fetch_blocks_with_recorded_nonzero_exit (0.08s)
+    --- PASS: TestMT10NegativeControlsBlockWithoutDiscard/ahead_checkout_blocks_without_merge (0.09s)
+    --- PASS: TestMT10NegativeControlsBlockWithoutDiscard/diverged_checkout_blocks_without_merge (0.14s)
+    --- PASS: TestMT10NegativeControlsBlockWithoutDiscard/unknown_authority_blocks_before_registration (0.11s)
+=== RUN   TestMT10SecondWriterConflictIsIdempotentAndPreservesRecord
+--- PASS: TestMT10SecondWriterConflictIsIdempotentAndPreservesRecord (0.10s)
+=== RUN   TestMT15_S1_01_MissingTrustedTargetBlocksBeforeFetch
+--- PASS: TestMT15_S1_01_MissingTrustedTargetBlocksBeforeFetch (0.08s)
+=== RUN   TestMT15_S2_01_MissingOrForeignOwnershipBlocked
+--- PASS: TestMT15_S2_01_MissingOrForeignOwnershipBlocked (0.00s)
+=== RUN   TestMT16_S1_02_DistinctAttemptBlockedWhileActiveAttemptExists
+--- PASS: TestMT16_S1_02_DistinctAttemptBlockedWhileActiveAttemptExists (0.18s)
+=== RUN   TestMT16_S1_03_StaleBaselineCannotRegisterOrReuseAsReady
+--- PASS: TestMT16_S1_03_StaleBaselineCannotRegisterOrReuseAsReady (0.17s)
+=== RUN   TestMT16_ReconcileAttemptRequiresExplicitInputs
+--- PASS: TestMT16_ReconcileAttemptRequiresExplicitInputs (0.00s)
+=== RUN   TestMT16_WriterExclusionDurableAcrossStoreInstances
+--- PASS: TestMT16_WriterExclusionDurableAcrossStoreInstances (0.00s)
+=== RUN   TestMT16_RegistrationRequiresBaseline
+--- PASS: TestMT16_RegistrationRequiresBaseline (0.00s)
+=== RUN   TestMT16BootstrapHelperProcess
+--- PASS: TestMT16BootstrapHelperProcess (0.00s)
+=== RUN   TestMT17QueueParity
+=== RUN   TestMT17QueueParity/next=R1
+=== RUN   TestMT17QueueParity/next=
+--- PASS: TestMT17QueueParity (0.22s)
+    --- PASS: TestMT17QueueParity/next=R1 (0.11s)
+    --- PASS: TestMT17QueueParity/next= (0.12s)
+=== RUN   TestBootstrapIntegration
+=== RUN   TestBootstrapIntegration/QueryEngineForBootstrap
+--- PASS: TestBootstrapIntegration (0.00s)
+    --- PASS: TestBootstrapIntegration/QueryEngineForBootstrap (0.00s)
+=== RUN   TestU07_FreshMatchingResumeStaleHeadChangedWriter
+--- PASS: TestU07_FreshMatchingResumeStaleHeadChangedWriter (0.00s)
+=== RUN   TestU07_ParallelDirectAdmission
+--- PASS: TestU07_ParallelDirectAdmission (0.00s)
+=== RUN   TestU07_BusyStoreLockBlocksExplicitly
+--- PASS: TestU07_BusyStoreLockBlocksExplicitly (0.00s)
+=== RUN   TestU07_OwnedRegistrationValidatesOwnerBeforeWriting
+--- PASS: TestU07_OwnedRegistrationValidatesOwnerBeforeWriting (0.00s)
+=== RUN   TestU07_ContinuationCarriesOwner
+--- PASS: TestU07_ContinuationCarriesOwner (0.00s)
+=== RUN   TestU08_ExecutionClaimStoreSemantics
+--- PASS: TestU08_ExecutionClaimStoreSemantics (0.00s)
+=== RUN   TestU08_ParallelClaimsSingleWinner
+--- PASS: TestU08_ParallelClaimsSingleWinner (0.00s)
+=== RUN   TestU12BoundSuccessorStableEligibleID
+--- PASS: TestU12BoundSuccessorStableEligibleID (0.00s)
+=== RUN   TestU12BoundSuccessorMismatchedRevalidationCannotAdvance
+--- PASS: TestU12BoundSuccessorMismatchedRevalidationCannotAdvance (0.00s)
+=== RUN   TestU12BoundSuccessorExhaustionPreservesPlanningAction
+--- PASS: TestU12BoundSuccessorExhaustionPreservesPlanningAction (0.00s)
+=== RUN   TestU12BoundSuccessorSelectionFailureKeepsKeyUsable
+--- PASS: TestU12BoundSuccessorSelectionFailureKeepsKeyUsable (0.00s)
+PASS
+ok  	github.com/tamzrod/operation_cwal/runtime/v3	2.293s
+=== RUN   TestBootstrapIntegrationReady
+    bootstrap_integration_test.go:205: cwd=/tmp/TestBootstrapIntegrationReady661051506/001/repo exit=0 {
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 150,
+          "current_task": "MT12-TASK",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT12-TASK",
+            "reason": "no eligible next task: 1 queued objective(s) excluded",
+            "excluded": [
+              {
+                "task_id": "R1",
+                "blockers": [
+                  "no concrete task record"
+                ]
+              }
+            ],
+            "created_at": "2026-12-18T22:55:13.03209163Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestBootstrapIntegrationReady661051506/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestBootstrapIntegrationReady661051506/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 460,
+            "task_record": "/tmp/TestBootstrapIntegrationReady661051506/001/repo/workflow/v3/tasks/MT12-TASK.md",
+            "task_record_bytes": 36
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T06:55:13.009620699+08:00"
+        }
+
+    u02_ab_contention_test.go:457: attempt /tmp/TestBootstrapIntegrationReady661051506/001/repo/.cwal/attempts/MT12-ATTEMPT-1.json {
+          "attempt_id": "MT12-ATTEMPT-1",
+          "task_id": "MT12-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 150,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "609b929bc2ddfedb6b0f2172a22010e0f160e0f5",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "mt12-writer",
+          "session_id": "mt12-session",
+          "file_fingerprints": {},
+          "evidence_hash": "80c3486d738c9450521d657302d907358373a77e9954d0466b83295618bb3837",
+          "started_at": "2026-12-18T22:55:13.031942382Z",
+          "last_updated_at": "2026-12-18T22:55:13.031942382Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "0001-01-01T00:00:00Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+--- PASS: TestBootstrapIntegrationReady (0.33s)
+=== RUN   TestBootstrapIntegrationDirtyReachesDirtyCheck
+    bootstrap_integration_test.go:275: cwd=/tmp/TestBootstrapIntegrationDirtyReachesDirtyCheck1462695347/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "working tree is dirty: ?? dirty.txt",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:13.25938388+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: working tree is dirty: ?? dirty.txt
+--- PASS: TestBootstrapIntegrationDirtyReachesDirtyCheck (0.24s)
+=== RUN   TestBootstrapIntegrationUpstreamBroken
+    bootstrap_integration_test.go:326: cwd=/tmp/TestBootstrapIntegrationUpstreamBroken834392944/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "failed to fetch trusted upstream \"origin\": exit status 128",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:13.538802791+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: failed to fetch trusted upstream "origin": exit status 128
+--- PASS: TestBootstrapIntegrationUpstreamBroken (0.29s)
+=== RUN   TestBootstrapIntegrationNoModelAnalysis
+    bootstrap_integration_test.go:367: cwd=/tmp/TestBootstrapIntegrationNoModelAnalysis3470318058/001/repo exit=0 {
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 150,
+          "current_task": "MT12-TASK",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT12-TASK",
+            "reason": "no eligible next task: 1 queued objective(s) excluded",
+            "excluded": [
+              {
+                "task_id": "R1",
+                "blockers": [
+                  "no concrete task record"
+                ]
+              }
+            ],
+            "created_at": "2026-12-18T22:55:13.793837606Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestBootstrapIntegrationNoModelAnalysis3470318058/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestBootstrapIntegrationNoModelAnalysis3470318058/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 460,
+            "task_record": "/tmp/TestBootstrapIntegrationNoModelAnalysis3470318058/001/repo/workflow/v3/tasks/MT12-TASK.md",
+            "task_record_bytes": 36
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T06:55:13.759037332+08:00"
+        }
+
+    u02_ab_contention_test.go:457: attempt /tmp/TestBootstrapIntegrationNoModelAnalysis3470318058/001/repo/.cwal/attempts/MT12-ATTEMPT-1.json {
+          "attempt_id": "MT12-ATTEMPT-1",
+          "task_id": "MT12-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 150,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "3a135c86b561a9e4eec7404da11464938a6d8e76",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "mt12-writer",
+          "session_id": "mt12-session",
+          "file_fingerprints": {},
+          "evidence_hash": "00a3a8901a12284e13550e47dbf6efb5d13a958c8e13b43e0cfe1d837754f973",
+          "started_at": "2026-12-18T22:55:13.793568592Z",
+          "last_updated_at": "2026-12-18T22:55:13.793568592Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "0001-01-01T00:00:00Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+--- PASS: TestBootstrapIntegrationNoModelAnalysis (0.24s)
+=== RUN   TestMT13NegativeControlDetectsDeliberateFakeInvocation
+--- PASS: TestMT13NegativeControlDetectsDeliberateFakeInvocation (0.00s)
+=== RUN   TestBootstrapIntegrationToolCallCount
+    bootstrap_integration_test.go:441: Tool call counting requires command runner injection; deferred to future slice
+--- SKIP: TestBootstrapIntegrationToolCallCount (0.00s)
+=== RUN   TestBootstrapIntegrationComparisonWithV2
+    bootstrap_integration_test.go:468: V2 comparison requires live sessions or deterministic simulation; deferred to integration validation gate
+--- SKIP: TestBootstrapIntegrationComparisonWithV2 (0.00s)
+=== RUN   TestRunBootstrapModeReady
+--- PASS: TestRunBootstrapModeReady (0.00s)
+=== RUN   TestRunBootstrapModeBlocked
+--- PASS: TestRunBootstrapModeBlocked (0.00s)
+=== RUN   TestRunBootstrapModeCallError
+--- PASS: TestRunBootstrapModeCallError (0.00s)
+=== RUN   TestRunBootstrapModeNilPacket
+--- PASS: TestRunBootstrapModeNilPacket (0.00s)
+=== RUN   TestRunBootstrapModeWriteError
+--- PASS: TestRunBootstrapModeWriteError (0.00s)
+=== RUN   TestMT10RuntimeReconcileConsumesOneInitialization
+2026/12/19 06:55:13 Phase 1: Reconciliation
+2026/12/19 06:55:13 Initialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0
+2026/12/19 06:55:13 Phase 1: Reconciliation
+2026/12/19 06:55:13 Initialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0
+--- PASS: TestMT10RuntimeReconcileConsumesOneInitialization (0.00s)
+=== RUN   TestMT10RuntimeReconcileBlocksOnInitializationError
+2026/12/19 06:55:13 Phase 1: Reconciliation
+--- PASS: TestMT10RuntimeReconcileBlocksOnInitializationError (0.00s)
+=== RUN   TestMT11BareCommandReadyFromRootAndNestedCwd
+    mt11_bare_command_test.go:258: cwd=/tmp/TestMT11BareCommandReadyFromRootAndNestedCwd384414342/001/repo exit=0 {
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 149,
+          "current_task": "MT11-TASK",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT11-TASK",
+            "reason": "no eligible next task: 1 queued objective(s) excluded",
+            "excluded": [
+              {
+                "task_id": "R1",
+                "blockers": [
+                  "no concrete task record"
+                ]
+              }
+            ],
+            "created_at": "2026-12-18T22:55:14.065328482Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestMT11BareCommandReadyFromRootAndNestedCwd384414342/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestMT11BareCommandReadyFromRootAndNestedCwd384414342/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 460,
+            "task_record": "/tmp/TestMT11BareCommandReadyFromRootAndNestedCwd384414342/001/repo/workflow/v3/tasks/MT11-TASK.md",
+            "task_record_bytes": 36
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T06:55:14.035559722+08:00"
+        }
+
+    u02_ab_contention_test.go:457: attempt /tmp/TestMT11BareCommandReadyFromRootAndNestedCwd384414342/001/repo/.cwal/attempts/MT11-ATTEMPT-1.json {
+          "attempt_id": "MT11-ATTEMPT-1",
+          "task_id": "MT11-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 149,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "543fa7def383f3d268210c16c9eb6194e46fba7a",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "BigMoe",
+          "session_id": "mt11-session",
+          "file_fingerprints": {},
+          "evidence_hash": "31a229bf4044a746a9c94f1d31fd6422202f02167c108814c8ff28a9aaa76dc4",
+          "started_at": "2026-12-18T22:55:14.064991693Z",
+          "last_updated_at": "2026-12-18T22:55:14.064991693Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "0001-01-01T00:00:00Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+    mt11_bare_command_test.go:308: cwd=/tmp/TestMT11BareCommandReadyFromRootAndNestedCwd384414342/001/repo/runtime/v3 exit=0 {
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 149,
+          "current_task": "MT11-TASK",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT11-TASK",
+            "reason": "no eligible next task: 1 queued objective(s) excluded",
+            "excluded": [
+              {
+                "task_id": "R1",
+                "blockers": [
+                  "no concrete task record"
+                ]
+              }
+            ],
+            "created_at": "2026-12-18T22:55:14.065328482Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestMT11BareCommandReadyFromRootAndNestedCwd384414342/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestMT11BareCommandReadyFromRootAndNestedCwd384414342/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 460,
+            "task_record": "/tmp/TestMT11BareCommandReadyFromRootAndNestedCwd384414342/001/repo/workflow/v3/tasks/MT11-TASK.md",
+            "task_record_bytes": 36
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T06:55:14.068660753+08:00"
+        }
+
+--- PASS: TestMT11BareCommandReadyFromRootAndNestedCwd (0.31s)
+=== RUN   TestMT11MissingContextBlocksSpecifically
+    mt11_bare_command_test.go:334: cwd=/tmp/TestMT11MissingContextBlocksSpecifically3300098155/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "context payload unavailable: missing required context reference task_record: /tmp/TestMT11MissingContextBlocksSpecifically3300098155/001/repo/workflow/v3/tasks/MT11-TASK.md",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:14.298521772+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: context payload unavailable: missing required context reference task_record: /tmp/TestMT11MissingContextBlocksSpecifically3300098155/001/repo/workflow/v3/tasks/MT11-TASK.md
+--- PASS: TestMT11MissingContextBlocksSpecifically (0.23s)
+=== RUN   TestMT11UnauthorizedFixtureBlocksSpecifically
+    mt11_bare_command_test.go:363: cwd=/tmp/TestMT11UnauthorizedFixtureBlocksSpecifically4184414699/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "insufficient authority for execution: READ_ONLY (requires ARMED_AUTONOMOUS)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:14.612849057+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: insufficient authority for execution: READ_ONLY (requires ARMED_AUTONOMOUS)
+--- PASS: TestMT11UnauthorizedFixtureBlocksSpecifically (0.30s)
+=== RUN   TestMT11MissingArmedInputsBlockSpecifically
+    mt11_bare_command_test.go:395: cwd=/tmp/TestMT11MissingArmedInputsBlockSpecifically3946047200/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "attempt registration validation failed: ARMED_AUTONOMOUS authority requires non-empty AttemptID",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:14.856678405+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: attempt registration validation failed: ARMED_AUTONOMOUS authority requires non-empty AttemptID
+--- PASS: TestMT11MissingArmedInputsBlockSpecifically (0.26s)
+=== RUN   TestMT17RealEntry
+=== RUN   TestMT17RealEntry/valid
+    mt17_initialization_test.go:35: cwd=/tmp/TestMT17RealEntryvalid1255030608/001/repo exit=0 {
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 149,
+          "current_task": "MT11-TASK",
+          "next_task": "R1",
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestMT17RealEntryvalid1255030608/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestMT17RealEntryvalid1255030608/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 460,
+            "task_record": "/tmp/TestMT17RealEntryvalid1255030608/001/repo/workflow/v3/tasks/MT11-TASK.md",
+            "task_record_bytes": 37
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T06:55:15.145230948+08:00"
+        }
+
+    u02_ab_contention_test.go:457: attempt /tmp/TestMT17RealEntryvalid1255030608/001/repo/.cwal/attempts/MT17.json {
+          "attempt_id": "MT17",
+          "task_id": "MT11-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 149,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "78ef2961cdb6e7cfadfa4d3ab9581ab06599e33a",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "offline",
+          "file_fingerprints": {},
+          "evidence_hash": "e8dbd625b362ff409c23c29d269e5a35b857bb8a17bc308dc5d9983f42ccbb1b",
+          "started_at": "2026-12-18T22:55:15.165702402Z",
+          "last_updated_at": "2026-12-18T22:55:15.165702402Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "0001-01-01T00:00:00Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+=== RUN   TestMT17RealEntry/unknown
+    mt17_initialization_test.go:35: cwd=/tmp/TestMT17RealEntryunknown4052223671/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "authority unknown or invalid: UNKNOWN",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:15.261386751+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: authority unknown or invalid: UNKNOWN
+=== RUN   TestMT17RealEntry/completed
+    mt17_initialization_test.go:35: cwd=/tmp/TestMT17RealEntrycompleted1991238989/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "ineligible CURRENT MT11-TASK: state status [\"COMPLETE\"]",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:15.388792248+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: ineligible CURRENT MT11-TASK: state status ["COMPLETE"]
+=== RUN   TestMT17RealEntry/record_completed
+    mt17_initialization_test.go:35: cwd=/tmp/TestMT17RealEntryrecord_completed3924725699/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "ineligible CURRENT MT11-TASK: task marked as completed",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:15.577532203+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: ineligible CURRENT MT11-TASK: task marked as completed
+    u02_ab_contention_test.go:457: attempt /tmp/TestMT17RealEntryrecord_completed3924725699/001/repo/.cwal/attempts/MT17.json {
+          "attempt_id": "MT17",
+          "task_id": "MT11-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 149,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "e44ac0792278975f2946756ad6f5a65a4addb163",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "offline",
+          "file_fingerprints": {},
+          "evidence_hash": "8d910c242e8f8e963a4d7433e8bf0a2c3004415287e9535cc1d807b8eacec7bb",
+          "started_at": "2026-12-18T22:55:15.60319824Z",
+          "last_updated_at": "2026-12-18T22:55:15.60319824Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "0001-01-01T00:00:00Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+=== RUN   TestMT17RealEntry/missing_roadmap
+    mt17_initialization_test.go:35: cwd=/tmp/TestMT17RealEntrymissing_roadmap3206716861/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "context payload unavailable: missing required context reference roadmap: /tmp/TestMT17RealEntrymissing_roadmap3206716861/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:15.724113405+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: context payload unavailable: missing required context reference roadmap: /tmp/TestMT17RealEntrymissing_roadmap3206716861/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md
+=== RUN   TestMT17RealEntry/blocked
+    mt17_initialization_test.go:35: cwd=/tmp/TestMT17RealEntryblocked3628407439/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "ineligible CURRENT MT11-TASK: task is blocked",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:15.926543831+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: ineligible CURRENT MT11-TASK: task is blocked
+=== RUN   TestMT17RealEntry/foreign
+    mt17_initialization_test.go:35: cwd=/tmp/TestMT17RealEntryforeign2689772003/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "foreign package ownership for task record MT11-TASK: record=\"OTHER\" expected=\"V3-P001\"",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.050527472+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: foreign package ownership for task record MT11-TASK: record="OTHER" expected="V3-P001"
+=== RUN   TestMT17RealEntry/gate
+    mt17_initialization_test.go:35: cwd=/tmp/TestMT17RealEntrygate2991488745/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "ineligible CURRENT MT11-TASK: gated: unmet gate: hold",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.190021635+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: ineligible CURRENT MT11-TASK: gated: unmet gate: hold
+--- PASS: TestMT17RealEntry (1.39s)
+    --- PASS: TestMT17RealEntry/valid (0.11s)
+    --- PASS: TestMT17RealEntry/unknown (0.13s)
+    --- PASS: TestMT17RealEntry/completed (0.14s)
+    --- PASS: TestMT17RealEntry/record_completed (0.16s)
+    --- PASS: TestMT17RealEntry/missing_roadmap (0.18s)
+    --- PASS: TestMT17RealEntry/blocked (0.17s)
+    --- PASS: TestMT17RealEntry/foreign (0.14s)
+    --- PASS: TestMT17RealEntry/gate (0.15s)
+=== RUN   TestU02A_DistinctWriterReleaseBarrierRedBaseline
+    u02_ab_contention_test.go:207: packet a0 exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.569017043+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:222: U02A writer a0 pid=6056 exit=1 ready=false cwd=root
+    u02_ab_contention_test.go:207: packet a1 exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.568186725+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:222: U02A writer a1 pid=6055 exit=1 ready=false cwd=nested
+    u02_ab_contention_test.go:207: packet a2 exit=0 {
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 152,
+          "current_task": "MT14-PREV-TASK",
+          "next_task": "MT14-SUCCESSOR",
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/workflow/v3/state.md",
+            "state_file_bytes": 476,
+            "task_record": "/tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/workflow/v3/tasks/MT14-PREV-TASK.md",
+            "task_record_bytes": 65
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T06:55:16.565965726+08:00"
+        }
+
+    u02_ab_contention_test.go:222: U02A writer a2 pid=6019 exit=0 ready=true cwd=root
+    u02_ab_contention_test.go:207: packet a3 exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.566168531+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:222: U02A writer a3 pid=6021 exit=1 ready=false cwd=nested
+    u02_ab_contention_test.go:207: packet a4 exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.567128011+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:222: U02A writer a4 pid=6032 exit=1 ready=false cwd=root
+    u02_ab_contention_test.go:207: packet a5 exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.567300393+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:222: U02A writer a5 pid=6020 exit=1 ready=false cwd=nested
+    u02_ab_contention_test.go:207: packet a6 exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.566992194+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:222: U02A writer a6 pid=6029 exit=1 ready=false cwd=root
+    u02_ab_contention_test.go:207: packet a7 exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.56813717+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:222: U02A writer a7 pid=6050 exit=1 ready=false cwd=nested
+    u02_ab_contention_test.go:207: packet a8 exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.56543663+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:222: U02A writer a8 pid=6018 exit=1 ready=false cwd=root
+    u02_ab_contention_test.go:207: packet a9 exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.567556762+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:222: U02A writer a9 pid=6035 exit=1 ready=false cwd=nested
+    u02_ab_contention_test.go:207: packet a10 exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.568095893+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:222: U02A writer a10 pid=6051 exit=1 ready=false cwd=root
+    u02_ab_contention_test.go:207: packet a11 exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:16.566715155+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:222: U02A writer a11 pid=6017 exit=1 ready=false cwd=nested
+    u02_ab_contention_test.go:457: attempt /tmp/TestU02A_DistinctWriterReleaseBarrierRedBaseline4156239429/002/repo/.cwal/attempts/a2.json {
+          "attempt_id": "a2",
+          "task_id": "MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 152,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "a69fc758055a2c92a04fb9def5f489eddf647f6f",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "w2",
+          "session_id": "mt14-session",
+          "file_fingerprints": {},
+          "evidence_hash": "4224a883618665efeafb7f86ffdd8c383103f3c9164deb55b6ff3cbdabfd0986",
+          "started_at": "2026-12-18T22:55:16.671925495Z",
+          "last_updated_at": "2026-12-18T22:55:16.671925495Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "0001-01-01T00:00:00Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+    u02_ab_contention_test.go:232: U02A corrected observation: exits=[1,1,0,1,1,1,1,1,1,1,1,1] ready=1 attempt_files=[a2.json] barrier_reached=1
+--- PASS: TestU02A_DistinctWriterReleaseBarrierRedBaseline (0.40s)
+=== RUN   TestU02A_SerialSameAndConflictingIdentityControls
+    u02_ab_contention_test.go:278: serial exit=0 {
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 152,
+          "current_task": "MT14-PREV-TASK",
+          "next_task": "MT14-SUCCESSOR",
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestU02A_SerialSameAndConflictingIdentityControls3823745737/002/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestU02A_SerialSameAndConflictingIdentityControls3823745737/002/repo/workflow/v3/state.md",
+            "state_file_bytes": 476,
+            "task_record": "/tmp/TestU02A_SerialSameAndConflictingIdentityControls3823745737/002/repo/workflow/v3/tasks/MT14-PREV-TASK.md",
+            "task_record_bytes": 65
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T06:55:16.949617817+08:00"
+        }
+    u02_ab_contention_test.go:457: attempt /tmp/TestU02A_SerialSameAndConflictingIdentityControls3823745737/002/repo/.cwal/attempts/aS.json {
+          "attempt_id": "aS",
+          "task_id": "MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 152,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "a69fc758055a2c92a04fb9def5f489eddf647f6f",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "wS",
+          "session_id": "mt14-session",
+          "file_fingerprints": {},
+          "evidence_hash": "ef21ffe5e3acf43dc76b5b79b9771bb5c3a2f64d9f7b45ce52cc59f694f1156b",
+          "started_at": "2026-12-18T22:55:16.989196195Z",
+          "last_updated_at": "2026-12-18T22:55:16.989196195Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "0001-01-01T00:00:00Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+    u02_ab_contention_test.go:287: serial exit=0 {
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 152,
+          "current_task": "MT14-PREV-TASK",
+          "next_task": "MT14-SUCCESSOR",
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestU02A_SerialSameAndConflictingIdentityControls3823745737/002/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestU02A_SerialSameAndConflictingIdentityControls3823745737/002/repo/workflow/v3/state.md",
+            "state_file_bytes": 476,
+            "task_record": "/tmp/TestU02A_SerialSameAndConflictingIdentityControls3823745737/002/repo/workflow/v3/tasks/MT14-PREV-TASK.md",
+            "task_record_bytes": 65
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T06:55:16.9933609+08:00"
+        }
+    u02_ab_contention_test.go:457: attempt /tmp/TestU02A_SerialSameAndConflictingIdentityControls3823745737/002/repo/.cwal/attempts/aS.json {
+          "attempt_id": "aS",
+          "task_id": "MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 152,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "a69fc758055a2c92a04fb9def5f489eddf647f6f",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "wS",
+          "session_id": "mt14-session",
+          "file_fingerprints": {},
+          "evidence_hash": "ef21ffe5e3acf43dc76b5b79b9771bb5c3a2f64d9f7b45ce52cc59f694f1156b",
+          "started_at": "2026-12-18T22:55:16.989196195Z",
+          "last_updated_at": "2026-12-18T22:55:16.989196195Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "0001-01-01T00:00:00Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+    u02_ab_contention_test.go:293: serial exit=1 {
+          "status": "BLOCKED",
+          "reason": "failed to register attempt provenance: conflicting identity for attempt aS: existing task=\"MT14-PREV-TASK\" package=\"V3-P001\" checkpoint=152 writer=\"wS\"",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:17.026505489+08:00"
+        }
+        Bootstrap failed: bootstrap status BLOCKED: failed to register attempt provenance: conflicting identity for attempt aS: existing task="MT14-PREV-TASK" package="V3-P001" checkpoint=152 writer="wS"
+    u02_ab_contention_test.go:457: attempt /tmp/TestU02A_SerialSameAndConflictingIdentityControls3823745737/002/repo/.cwal/attempts/aS.json {
+          "attempt_id": "aS",
+          "task_id": "MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 152,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "a69fc758055a2c92a04fb9def5f489eddf647f6f",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "wS",
+          "session_id": "mt14-session",
+          "file_fingerprints": {},
+          "evidence_hash": "ef21ffe5e3acf43dc76b5b79b9771bb5c3a2f64d9f7b45ce52cc59f694f1156b",
+          "started_at": "2026-12-18T22:55:16.989196195Z",
+          "last_updated_at": "2026-12-18T22:55:16.989196195Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "0001-01-01T00:00:00Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+    u02_ab_contention_test.go:301: U02A serial controls green: same-identity resume exit 0; conflicting writer rejected without mutation
+--- PASS: TestU02A_SerialSameAndConflictingIdentityControls (0.37s)
+=== RUN   TestU02BHeldFirstExportDuplicateExecutionRedBaseline
+    u02_ab_contention_test.go:392: U02B first invocation pid=6350 reached held export; starting identical second invocation
+    u02_ab_contention_test.go:419: first CWAL Runtime v0.1.0 starting
+        Package: V3-P001
+        Branch: v3-preparation
+        Upstream: origin/v3-preparation
+        Context budget: 20000 tokens (warning at 16000)
+        Registering managed session: mt14-session
+        Session mt14-session registered successfully
+        Phase 1: Reconciliation
+        Initialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0
+        Phase 2: Load current task
+        Current task: MT14-PREV-TASK (checkpoint 152)
+        Phase 3: Check authority
+        Authority level: ARMED_AUTONOMOUS
+        Phase 3.5: Validate attempt identity
+        Attempt identity MT14-ATTEMPT-1 matches hydrated authoritative state
+        Phase 3.6: Persist execution claim
+        Execution claim persisted for attempt MT14-ATTEMPT-1 before Phase 4
+        Phase 4: Execute microtask
+        Using managed session: mt14-session
+        Completed-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens
+        Completed-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens
+        Monitoring session mt14-session for loop detection and progress tracking
+        Microtask execution completed with session mt14-session
+        Worker result recorded for attempt MT14-ATTEMPT-1 before Phase 5
+        Phase 5: Verify
+        Verifying quiescence for session: mt14-session
+        Verification completed for session mt14-session with complete captured evidence
+        Phase 6: Checkpoint and publish
+        Verified publication dispatched successor task: MT14-SUCCESSOR
+        Checkpoint and publish completed (SHA: 90dd09d1eb410afa080664e114c957e0dba1b9a9)
+        Runtime completed successfully in 16.755686968s
+         loser CWAL Runtime v0.1.0 starting
+        Package: V3-P001
+        Branch: v3-preparation
+        Upstream: origin/v3-preparation
+        Context budget: 20000 tokens (warning at 16000)
+        Registering managed session: mt14-session
+        Session mt14-session registered successfully
+        Phase 1: Reconciliation
+        Runtime failed: reconciliation failed: consolidated initialization failed: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02BHeldFirstExportDuplicateExecutionRedBaseline3423163835/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:457: attempt /tmp/TestU02BHeldFirstExportDuplicateExecutionRedBaseline3423163835/002/repo/.cwal/attempts/MT14-ATTEMPT-1.json {
+          "attempt_id": "MT14-ATTEMPT-1",
+          "task_id": "MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 152,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "e36210ebb6de43f3d2d220e1970cff31c8762b70",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "mt14-writer",
+          "session_id": "mt14-session",
+          "file_fingerprints": {},
+          "evidence_hash": "55bd3d5c5ba1500d98f7a435330a89918ed8952d9b78b5ad5f8f3d0d4551ac6e",
+          "started_at": "2026-12-18T22:55:17.309875373Z",
+          "last_updated_at": "2026-12-18T22:55:33.841511324Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "2026-12-18T22:55:17.313186133Z",
+          "worker_outcome": "SUCCESS",
+          "worker_completed_at": "2026-12-18T22:55:33.841511324Z"
+        }
+    u02_ab_contention_test.go:421: U02B exits: first(pid=6350)=0 second(pid=6378)=1
+    u02_ab_contention_test.go:433: U02B corrected observation: worker markers=[worker-6350] managed edits=1 phase4 first=true second=false zero_forbidden_calls=true
+    u02_ab_contention_test.go:451: U02B corrected observation recorded: one worker marker and one managed edit; loser blocked before worker
+--- PASS: TestU02BHeldFirstExportDuplicateExecutionRedBaseline (16.98s)
+=== RUN   TestU06BlockedWhileFirstOwnerHeld
+    u06_invocation_ownership_test.go:41: cwd=/tmp/TestU06BlockedWhileFirstOwnerHeld1212616591/001/repo exit=1 {
+          "status": "BLOCKED",
+          "reason": "invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU06BlockedWhileFirstOwnerHeld1212616591/001/repo/.git/cwal-invocation.lock)",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T06:55:34.256481685+08:00"
+        }
+         Bootstrap failed: bootstrap status BLOCKED: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU06BlockedWhileFirstOwnerHeld1212616591/001/repo/.git/cwal-invocation.lock)
+    u06_invocation_ownership_test.go:61: cwd=/tmp/TestU06BlockedWhileFirstOwnerHeld1212616591/001/repo exit=0 {
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 149,
+          "current_task": "MT11-TASK",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT11-TASK",
+            "reason": "no eligible next task: 1 queued objective(s) excluded",
+            "excluded": [
+              {
+                "task_id": "R1",
+                "blockers": [
+                  "no concrete task record"
+                ]
+              }
+            ],
+            "created_at": "2026-12-18T22:55:34.301770066Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestU06BlockedWhileFirstOwnerHeld1212616591/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestU06BlockedWhileFirstOwnerHeld1212616591/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 460,
+            "task_record": "/tmp/TestU06BlockedWhileFirstOwnerHeld1212616591/001/repo/workflow/v3/tasks/MT11-TASK.md",
+            "task_record_bytes": 36
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T06:55:34.263554972+08:00"
+        }
+
+    u02_ab_contention_test.go:457: attempt /tmp/TestU06BlockedWhileFirstOwnerHeld1212616591/001/repo/.cwal/attempts/U06-ATTEMPT-1.json {
+          "attempt_id": "U06-ATTEMPT-1",
+          "task_id": "MT11-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 149,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "5861eb2af89061752731f9cbebee92591e5e368c",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "U06-WRITER",
+          "session_id": "u06-session",
+          "file_fingerprints": {},
+          "evidence_hash": "29bbb86972363324d0a70df3d7fc4d980cb014e07e7322722fa5b70b40ffb443",
+          "started_at": "2026-12-18T22:55:34.301512619Z",
+          "last_updated_at": "2026-12-18T22:55:34.301512619Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "0001-01-01T00:00:00Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+--- PASS: TestU06BlockedWhileFirstOwnerHeld (0.27s)
+=== RUN   TestU06FailedInitializationReleasesLock
+--- PASS: TestU06FailedInitializationReleasesLock (0.11s)
+=== RUN   TestU06NestedCwdSingleInitializationUnderOwnership
+    u06_invocation_ownership_test.go:118: cwd=/tmp/TestU06NestedCwdSingleInitializationUnderOwnership2188777458/001/repo/workflow/v3 exit=0 {
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 149,
+          "current_task": "MT11-TASK",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT11-TASK",
+            "reason": "no eligible next task: 1 queued objective(s) excluded",
+            "excluded": [
+              {
+                "task_id": "R1",
+                "blockers": [
+                  "no concrete task record"
+                ]
+              }
+            ],
+            "created_at": "2026-12-18T22:55:34.708965687Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestU06NestedCwdSingleInitializationUnderOwnership2188777458/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestU06NestedCwdSingleInitializationUnderOwnership2188777458/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 460,
+            "task_record": "/tmp/TestU06NestedCwdSingleInitializationUnderOwnership2188777458/001/repo/workflow/v3/tasks/MT11-TASK.md",
+            "task_record_bytes": 36
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T06:55:34.663328516+08:00"
+        }
+
+    u06_invocation_ownership_test.go:133: cwd=/tmp/TestU06NestedCwdSingleInitializationUnderOwnership2188777458/001/repo exit=0 {
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 149,
+          "current_task": "MT11-TASK",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT11-TASK",
+            "reason": "no eligible next task: 1 queued objective(s) excluded",
+            "excluded": [
+              {
+                "task_id": "R1",
+                "blockers": [
+                  "no concrete task record"
+                ]
+              }
+            ],
+            "created_at": "2026-12-18T22:55:34.708965687Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestU06NestedCwdSingleInitializationUnderOwnership2188777458/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestU06NestedCwdSingleInitializationUnderOwnership2188777458/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 460,
+            "task_record": "/tmp/TestU06NestedCwdSingleInitializationUnderOwnership2188777458/001/repo/workflow/v3/tasks/MT11-TASK.md",
+            "task_record_bytes": 36
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T06:55:34.712762688+08:00"
+        }
+
+    u02_ab_contention_test.go:457: attempt /tmp/TestU06NestedCwdSingleInitializationUnderOwnership2188777458/001/repo/.cwal/attempts/U06-ATTEMPT-1.json {
+          "attempt_id": "U06-ATTEMPT-1",
+          "task_id": "MT11-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 149,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "5861eb2af89061752731f9cbebee92591e5e368c",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "U06-WRITER",
+          "session_id": "u06-session",
+          "file_fingerprints": {},
+          "evidence_hash": "29bbb86972363324d0a70df3d7fc4d980cb014e07e7322722fa5b70b40ffb443",
+          "started_at": "2026-12-18T22:55:34.708665711Z",
+          "last_updated_at": "2026-12-18T22:55:34.708665711Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "0001-01-01T00:00:00Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+--- PASS: TestU06NestedCwdSingleInitializationUnderOwnership (0.35s)
+=== RUN   TestU08ClaimExecutionGuardInProcess
+2026/12/19 06:55:34 Phase 3.6: Persist execution claim
+2026/12/19 06:55:34 Execution claim persisted for attempt U08-GUARD-ATTEMPT before Phase 4
+2026/12/19 06:55:34 Phase 3.6: Persist execution claim
+2026/12/19 06:55:34 Phase 3.6: Persist execution claim
+2026/12/19 06:55:34 Phase 3.6: Persist execution claim
+--- PASS: TestU08ClaimExecutionGuardInProcess (0.00s)
+=== RUN   TestU08SerialUnstartedResumeSucceeds
+    u08_execution_claim_test.go:266: exit=0 CWAL Runtime v0.1.0 starting
+        Package: V3-P001
+        Branch: v3-preparation
+        Upstream: origin/v3-preparation
+        Context budget: 20000 tokens (warning at 16000)
+        Registering managed session: mt14-session
+        Session mt14-session registered successfully
+        Phase 1: Reconciliation
+        Initialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0
+        Phase 2: Load current task
+        Current task: MT14-PREV-TASK (checkpoint 152)
+        Phase 3: Check authority
+        Authority level: ARMED_AUTONOMOUS
+        Phase 3.5: Validate attempt identity
+        Attempt identity U08-RESUME-ATTEMPT matches hydrated authoritative state
+        Phase 3.6: Persist execution claim
+        Execution claim persisted for attempt U08-RESUME-ATTEMPT before Phase 4
+        Phase 4: Execute microtask
+        Using managed session: mt14-session
+        Completed-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens
+        Completed-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens
+        Monitoring session mt14-session for loop detection and progress tracking
+        Microtask execution completed with session mt14-session
+        Worker result recorded for attempt U08-RESUME-ATTEMPT before Phase 5
+        Phase 5: Verify
+        Verifying quiescence for session: mt14-session
+        Verification completed for session mt14-session with complete captured evidence
+        Phase 6: Checkpoint and publish
+        Verified publication dispatched successor task: MT14-SUCCESSOR
+        Checkpoint and publish completed (SHA: 3bf34bf1d4d1ed1918c356a1bc45073e771e35c6)
+        Runtime completed successfully in 180.352323ms
+    u02_ab_contention_test.go:457: attempt /tmp/TestU08SerialUnstartedResumeSucceeds1892021571/002/repo/.cwal/attempts/U08-RESUME-ATTEMPT.json {
+          "attempt_id": "U08-RESUME-ATTEMPT",
+          "task_id": "MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 152,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "0a8f29739f48c7f42d4a68067fa955a4c51b22d6",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "mt14-writer",
+          "session_id": "mt14-session",
+          "file_fingerprints": {},
+          "evidence_hash": "0fb5b4c83c6362358648a493c0b9a73bcc07b15056b2addc5c7def1805781ccd",
+          "started_at": "2026-12-18T22:55:35.008382514Z",
+          "last_updated_at": "2026-12-18T22:55:35.047789122Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "2026-12-18T22:55:35.041941391Z",
+          "worker_outcome": "SUCCESS",
+          "worker_completed_at": "2026-12-18T22:55:35.047789122Z"
+        }
+    u08_execution_claim_test.go:315: winner markers [/tmp/TestU08SerialUnstartedResumeSucceeds1892021571/003/worker-7424]
+    u08_execution_claim_test.go:319: serial replay exit=1 markers=[/tmp/TestU08SerialUnstartedResumeSucceeds1892021571/003/worker-7424] unchanged=true CWAL Runtime v0.1.0 starting
+        Package: V3-P001
+        Branch: v3-preparation
+        Upstream: origin/v3-preparation
+        Context budget: 20000 tokens (warning at 16000)
+        Registering managed session: mt14-session
+        Session mt14-session registered successfully
+        Phase 1: Reconciliation
+        Runtime failed: reconciliation failed: consolidated initialization failed: failed to register attempt provenance: conflicting identity for attempt U08-RESUME-ATTEMPT: existing task="MT14-PREV-TASK" package="V3-P001" checkpoint=152 writer="mt14-writer"
+    u02_ab_contention_test.go:457: attempt /tmp/TestU08SerialUnstartedResumeSucceeds1892021571/002/repo/.cwal/attempts/U08-RESUME-ATTEMPT.json {
+          "attempt_id": "U08-RESUME-ATTEMPT",
+          "task_id": "MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 152,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "0a8f29739f48c7f42d4a68067fa955a4c51b22d6",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "mt14-writer",
+          "session_id": "mt14-session",
+          "file_fingerprints": {},
+          "evidence_hash": "0fb5b4c83c6362358648a493c0b9a73bcc07b15056b2addc5c7def1805781ccd",
+          "started_at": "2026-12-18T22:55:35.008382514Z",
+          "last_updated_at": "2026-12-18T22:55:35.047789122Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "2026-12-18T22:55:35.041941391Z",
+          "worker_outcome": "SUCCESS",
+          "worker_completed_at": "2026-12-18T22:55:35.047789122Z"
+        }
+    u08_execution_claim_test.go:322: U08 serial unstarted resume green: claim=2026-12-18T22:55:35Z worker-result="SUCCESS" one-marker one-edit pushes=1 head==remote=3bf34bf1d4d1ed1918c356a1bc45073e771e35c6
+--- PASS: TestU08SerialUnstartedResumeSucceeds (0.47s)
+=== RUN   TestU08KillBeforeEffectBlocksUnknownOutcome
+    u08_execution_claim_test.go:359: U08 kill-before-effect: pid=7629 killed after claim persistence
+    u08_execution_claim_test.go:379: exit=1 CWAL Runtime v0.1.0 starting
+        Package: V3-P001
+        Branch: v3-preparation
+        Upstream: origin/v3-preparation
+        Context budget: 20000 tokens (warning at 16000)
+        Registering managed session: mt14-session
+        Session mt14-session registered successfully
+        Phase 1: Reconciliation
+        Initialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0
+        Phase 2: Load current task
+        Current task: MT14-PREV-TASK (checkpoint 152)
+        Phase 3: Check authority
+        Authority level: ARMED_AUTONOMOUS
+        Phase 3.5: Validate attempt identity
+        Attempt identity U08-KILL-BEFORE matches hydrated authoritative state
+        Phase 3.6: Persist execution claim
+        Runtime failed: execution claim failed: unknown execution outcome for attempt U08-KILL-BEFORE: execution was claimed at 2026-12-18T22:55:35Z but no worker result was persisted — the outcome is unknown, never inferred as failed; no automatic replay and no failure count; explicit reconciliation required (ReconcileAttempt), evidence preserved
+    u02_ab_contention_test.go:457: attempt /tmp/TestU08KillBeforeEffectBlocksUnknownOutcome161946876/002/repo/.cwal/attempts/U08-KILL-BEFORE.json {
+          "attempt_id": "U08-KILL-BEFORE",
+          "task_id": "MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 152,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "573c88917595113867b85e141474ae68d49287cf",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "mt14-writer",
+          "session_id": "mt14-session",
+          "file_fingerprints": {},
+          "evidence_hash": "7ac4ef87855b23f1f9113b878644e09e00fc3e4f89b15a0801fc0d472f4656c4",
+          "started_at": "2026-12-18T22:55:35.524042127Z",
+          "last_updated_at": "2026-12-18T22:55:35.527001823Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "2026-12-18T22:55:35.527001823Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+    u08_execution_claim_test.go:410: U08 kill-before-effect restart blocked explicitly: unknown outcome, no failure count, evidence preserved
+--- PASS: TestU08KillBeforeEffectBlocksUnknownOutcome (0.34s)
+=== RUN   TestU08KillAfterEditPreservesEvidenceAndBlocks
+    u08_execution_claim_test.go:446: U08 kill-after-edit: pid=7754 killed after worker edit, before result persistence
+    u08_execution_claim_test.go:467: exit=1 CWAL Runtime v0.1.0 starting
+        Package: V3-P001
+        Branch: v3-preparation
+        Upstream: origin/v3-preparation
+        Context budget: 20000 tokens (warning at 16000)
+        Registering managed session: mt14-session
+        Session mt14-session registered successfully
+        Phase 1: Reconciliation
+        Runtime failed: reconciliation failed: consolidated initialization failed: working tree is dirty: M runtime/v3/impl.go
+    u02_ab_contention_test.go:457: attempt /tmp/TestU08KillAfterEditPreservesEvidenceAndBlocks1773965837/002/repo/.cwal/attempts/U08-KILL-AFTER.json {
+          "attempt_id": "U08-KILL-AFTER",
+          "task_id": "MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 152,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "573c88917595113867b85e141474ae68d49287cf",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "mt14-writer",
+          "session_id": "mt14-session",
+          "file_fingerprints": {},
+          "evidence_hash": "f77a576e20f4b97c61ae5b88a1d52fb32ad4b15fd6c22cdf91c4e093f402c7a8",
+          "started_at": "2026-12-18T22:55:35.82048729Z",
+          "last_updated_at": "2026-12-18T22:55:35.823221765Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "2026-12-18T22:55:35.823221765Z",
+          "worker_completed_at": "0001-01-01T00:00:00Z"
+        }
+    u08_execution_claim_test.go:497: U08 kill-after-edit restart blocked explicitly: edit and claim preserved, no replay, no failure count
+--- PASS: TestU08KillAfterEditPreservesEvidenceAndBlocks (0.28s)
+PASS
+ok  	github.com/tamzrod/operation_cwal/runtime/v3/cmd/cwal-runtime	23.155s

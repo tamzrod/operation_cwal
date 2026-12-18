@@ -136,3 +136,7 @@ Execute under existing EXECUTE.md. Register before mutation (state registration 
 ## Historical record
 
 MT01–MT21 implementation evidence and prior task obligations remain immutable at CP163 (link above). CP163 independent adoption FAIL: S1 PARTIAL, S2 PASS, S3 FAIL, S4 PARTIAL, S5 PARTIAL. All A–F remain open. Historical packet evidence unresolved under frozen R1; do not invent or waive it. No change to research, readiness, attempt history or V1/V2.
+
+## Independent evidence (CP191)
+
+[U24 observations and reproducible controls](../checkpoints/CP191.md) cover entry, selection and ownership. Original interrupted R1 inputs and full diagnostic remain unavailable. Owner disposition outstanding. Preserve CP166 failures and CP190 index.

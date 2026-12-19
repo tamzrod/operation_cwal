@@ -18,6 +18,10 @@ R6 — Mutations apply to the reloaded durable record, never a stale caller snap
 
 R7 — Remote verification queries exact ref names and fails closed on ambiguity (L06-F1, CP202). ls-remote patterns match remote ref names; a tracking-style "origin/<branch>" pattern matches no ref. Push results display "origin/<branch>" but verification uses the exact "refs/heads/<branch>" with exact ref-field matching. Enforced by checkpoint_transition.go and TestVerifyRemoteSHA_ExactRefResolvesPushedCommit / TestVerifyRemoteSHA_TrackingStylePatternFailsClosed / TestTransitionCheckpoint_EndToEndLocalBareRemote.
 
+R8 — Fingerprint keys resolve as recorded; absolute keys are used directly (L03-F2, CP204). RecordFileFingerprint stores keys verbatim and bounded_continuation.go may record absolute InputFiles paths; DetectAttributableWork joins workingDir only for relative keys, so an unchanged absolute-keyed file is attributable work, never a deletion. Enforced by attempt_provenance.go and TestProvenanceStore_DetectAttributableWork_AbsolutePathKey with relative-key matched control.
+
+R9 — Active-attempt listing fails closed on corrupted records (L05-F3, CP204). ListActiveAttempts returns a specific error naming the corrupted attempt instead of silently skipping it, consistent with the authoritative writer-exclusion scan activeAttemptForPackageTask; exclusion evidence can never be hidden by a listing API. Enforced by attempt_provenance.go and TestProvenanceStore_ListActiveAttempts_FailsClosedOnCorruptedRecord with clean-store matched control.
+
 ## Methodology rules
 
 M1 — Matched controls are mandatory (L01-F1 lesson, CP197/CP198). Every defect reproduction includes a control pinning the corrected behavior; a fixture that passes on either branch is not evidence.
@@ -35,7 +39,7 @@ M3 — No artificial failure; clean results are valid; unknown stays UNKNOWN. A 
 
 ## Promoted backlog (evidence-driven, not yet corrected)
 
-- L03-F2: DetectAttributableWork filepath.Join misresolves absolute-path fingerprint keys (unchanged files reported deleted; no production callers outside bounded_continuation.go).
-- L05-F3: ListActiveAttempts silently skips corrupted records (no production callers; authoritative exclusion scan fails closed).
+- L05-F4: ValidateCheckpointConsistency/extractCheckpointIdentity expects a numeric Attempt field while governance state carries narrative history; the a04f17b publication-guard unit added learning-ledger parsing but has no Go regression coverage of its own.
+- Publication-guard Go coverage: learning_publication.go and the checkpoint_consistency.go learning-ledger branch are exercised only by test_publication.py (offline, disposable remote); hermetic Go regressions with matched controls are missing.
 
-Both are promoted to slice L08 for reproduction with matched controls and correct-or-reject disposition.
+L03-F2 and L05-F3 were dispositioned at CP204 (both reproduced with matched controls and corrected; see R8/R9). The two items above are promoted to slice L09 for reproduction with matched controls and correct-or-reject disposition.

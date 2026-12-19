@@ -474,8 +474,12 @@ func (ps *ProvenanceStore) ListActiveAttempts() ([]*AttemptProvenance, error) {
 		attemptID := strings.TrimSuffix(entry.Name(), ".json")
 		provenance, err := ps.LoadAttemptProvenance(attemptID)
 		if err != nil {
-			// Skip corrupted records but log the error
-			continue
+			// Fail closed on corrupted records (L05-F3). Silently skipping would
+			// hide evidence of an active attempt and contradict the authoritative
+			// writer-exclusion scan (activeAttemptForPackageTask), which fails
+			// closed with a specific error. Entries come from ReadDir, so any load
+			// error here is genuine corruption, not a missing record.
+			return nil, fmt.Errorf("cannot load attempt record %s for active listing: %w", attemptID, err)
 		}
 		
 		if provenance.Status == "IN_PROGRESS" {
@@ -623,8 +627,17 @@ func (ps *ProvenanceStore) DetectAttributableWork(provenance *AttemptProvenance,
 	
 	// Check each recorded file for changes
 	for filePath, recordedFingerprint := range provenance.FileFingerprints {
-		fullPath := filepath.Join(workingDir, filePath)
-		
+		// Resolve the recorded key against workingDir unless it is already an
+		// absolute path (L03-F2). RecordFileFingerprint stores keys verbatim and
+		// bounded_continuation.go may record absolute InputFiles paths; joining an
+		// absolute key onto workingDir misresolves it, so an unchanged file would
+		// be reported as deleted. Absolute keys are used directly; relative keys
+		// keep the existing workingDir-relative convention.
+		fullPath := filePath
+		if !filepath.IsAbs(filePath) {
+			fullPath = filepath.Join(workingDir, filePath)
+		}
+
 		currentFingerprint, err := computeFileFingerprint(fullPath)
 		if err != nil {
 			// File was deleted or is inaccessible

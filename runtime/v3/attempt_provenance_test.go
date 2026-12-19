@@ -3,6 +3,7 @@ package v3
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -391,5 +392,115 @@ func TestProvenanceStore_RecordFileFingerprint(t *testing.T) {
 	
 	if len(provenance.FileFingerprints) == 0 {
 		t.Error("Expected file fingerprints to be recorded")
+	}
+}
+
+// TestProvenanceStore_DetectAttributableWork_AbsolutePathKey pins the L03-F2
+// correction: a fingerprint key recorded under an absolute path (the shape
+// bounded_continuation.go produces for absolute InputFiles) must resolve to
+// that file, not be joined onto workingDir and misresolved. An unchanged
+// absolute-keyed file is attributable work, never a deletion. The matched
+// control records the same file under a relative key and pins the preserved
+// workingDir-relative convention.
+func TestProvenanceStore_DetectAttributableWork_AbsolutePathKey(t *testing.T) {
+	workDir := t.TempDir()
+	store := NewProvenanceStore(t.TempDir())
+
+	dataFile := filepath.Join(workDir, "data.txt")
+	if err := os.WriteFile(dataFile, []byte("stable content"), 0644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	newAttempt := func(id, taskID string) *AttemptProvenance {
+		p, err := store.RecordAttemptStart(
+			id, taskID, "V3-P001", 203,
+			"tamzrod/operation_cwal", "v3-preparation",
+			"eb737edd0f65825610a351fcbc18cb783958873f",
+			[]string{"runtime/v3/"}, "ARMED_AUTONOMOUS",
+			"writer-001", "session-001", "model-001",
+		)
+		if err != nil {
+			t.Fatalf("RecordAttemptStart(%s): %v", id, err)
+		}
+		return p
+	}
+
+	// Control A (L03-F2 corrected): absolute-path key resolves to the file.
+	abs := newAttempt("attempt-l03f2-abs", "V3-P001-STATE-VALIDATION-A")
+	if err := store.RecordFileFingerprint(abs, dataFile); err != nil {
+		t.Fatalf("RecordFileFingerprint(abs): %v", err)
+	}
+	reportA, err := store.DetectAttributableWork(abs, workDir)
+	if err != nil {
+		t.Fatalf("DetectAttributableWork(abs): %v", err)
+	}
+	if len(reportA.DeletedFiles) != 0 {
+		t.Errorf("L03-F2 regression: unchanged absolute-keyed file reported deleted: %v", reportA.DeletedFiles)
+	}
+	if len(reportA.AttributableFiles) != 1 || reportA.AttributableFiles[0] != dataFile {
+		t.Errorf("expected the absolute key attributable, got %v", reportA.AttributableFiles)
+	}
+
+	// Matched control B: relative-path key keeps the workingDir-relative convention.
+	// The fingerprint is recorded under a relative key directly (the same shape
+	// TestBoundedContinuation_ResumeInterruptedWork_QuiescentApproved persists),
+	// so no process-CWD dependency is introduced. A distinct task ID avoids the
+	// MT16 writer exclusion that blocks a second active attempt for one task.
+	rel := newAttempt("attempt-l03f2-rel", "V3-P001-STATE-VALIDATION-B")
+	relFP, err := computeFileFingerprint(dataFile)
+	if err != nil {
+		t.Fatalf("computeFileFingerprint: %v", err)
+	}
+	rel.FileFingerprints["data.txt"] = relFP
+	reportB, err := store.DetectAttributableWork(rel, workDir)
+	if err != nil {
+		t.Fatalf("DetectAttributableWork(rel): %v", err)
+	}
+	if len(reportB.DeletedFiles) != 0 {
+		t.Errorf("relative-key control: unchanged file reported deleted: %v", reportB.DeletedFiles)
+	}
+	if len(reportB.AttributableFiles) != 1 || reportB.AttributableFiles[0] != "data.txt" {
+		t.Errorf("expected the relative key attributable, got %v", reportB.AttributableFiles)
+	}
+}
+
+// TestProvenanceStore_ListActiveAttempts_FailsClosedOnCorruptedRecord pins the
+// L05-F3 correction: ListActiveAttempts fails closed with a specific error on a
+// corrupted record instead of silently skipping it, matching the authoritative
+// writer-exclusion scan. The matched control lists a clean store without error.
+func TestProvenanceStore_ListActiveAttempts_FailsClosedOnCorruptedRecord(t *testing.T) {
+	base := t.TempDir()
+	store := NewProvenanceStore(base)
+
+	if _, err := store.RecordAttemptStart(
+		"attempt-l05f3-valid", "V3-P001-STATE-VALIDATION", "V3-P001", 203,
+		"tamzrod/operation_cwal", "v3-preparation",
+		"eb737edd0f65825610a351fcbc18cb783958873f",
+		[]string{"runtime/v3/"}, "ARMED_AUTONOMOUS",
+		"writer-001", "session-001", "model-001",
+	); err != nil {
+		t.Fatalf("RecordAttemptStart: %v", err)
+	}
+
+	// Matched control B (clean store): lists the active attempt without error.
+	clean, err := store.ListActiveAttempts()
+	if err != nil {
+		t.Fatalf("clean-store ListActiveAttempts failed: %v", err)
+	}
+	if len(clean) != 1 {
+		t.Errorf("expected 1 active attempt in clean store, got %d", len(clean))
+	}
+
+	// Control A (L05-F3 corrected): a corrupted record fails closed.
+	corruptPath := filepath.Join(base, "attempts", "attempt-l05f3-corrupt.json")
+	if err := os.WriteFile(corruptPath, []byte("{not valid json"), 0644); err != nil {
+		t.Fatalf("write corrupt: %v", err)
+	}
+	active, err := store.ListActiveAttempts()
+	if err == nil {
+		t.Fatalf("L05-F3 regression: corrupted record silently skipped; expected fail-closed error, got %d attempts", len(active))
+	}
+	if !strings.Contains(err.Error(), "attempt-l05f3-corrupt") {
+		t.Errorf("expected error to name the corrupted attempt, got: %v", err)
 	}
 }

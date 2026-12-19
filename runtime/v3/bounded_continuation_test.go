@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -102,19 +103,23 @@ func TestBoundedContinuation_StartContinuation_Validation(t *testing.T) {
 	}
 }
 
+// TestBoundedContinuation_ResumeInterruptedWork pins the blocked path with a
+// fresh persisted record (L03-F1 matched control A). ResumeInterruptedWork
+// reloads provenance from the store, so aging only the in-memory struct has no
+// effect; recovery must be BLOCKED on prior-writer quiescence.
 func TestBoundedContinuation_ResumeInterruptedWork(t *testing.T) {
 	tempDir := t.TempDir()
 	store := NewProvenanceStore(tempDir)
 	validator := NewRecoveryValidator(store, nil)
 	bc := NewBoundedContinuation(store, validator)
-	
+
 	// Create test files in working directory
 	workDir := filepath.Join(tempDir, "workdir")
 	os.MkdirAll(filepath.Join(workDir, "runtime/v3"), 0755)
-	
+
 	testFile := filepath.Join(workDir, "runtime/v3/test.go")
 	os.WriteFile(testFile, []byte("package v3\n"), 0644)
-	
+
 	// Create state file for authority validation
 	stateDir := filepath.Join(workDir, "workflow/v3")
 	os.MkdirAll(stateDir, 0755)
@@ -125,7 +130,7 @@ Package ID: V3-P001
 Task: TEST-TASK
 `
 	os.WriteFile(filepath.Join(stateDir, "state.md"), []byte(stateContent), 0644)
-	
+
 	// Record an attempt with file fingerprints
 	provenance, err := store.RecordAttemptStart(
 		"RESUME-1",
@@ -144,29 +149,109 @@ Task: TEST-TASK
 	if err != nil {
 		t.Fatalf("RecordAttemptStart failed: %v", err)
 	}
-	
+
 	// Record file fingerprint
 	store.RecordFileFingerprint(provenance, testFile)
-	
-	// Make the attempt old enough to be quiescent
+
+	// Age only the in-memory struct; the persisted record stays fresh.
 	oldTime := time.Now().Add(-2 * time.Hour)
 	provenance.LastUpdatedAt = oldTime
-	
+
 	ctx := context.Background()
 	result, err := bc.ResumeInterruptedWork(ctx, "RESUME-1", workDir, 1*time.Hour)
 	if err != nil {
 		t.Fatalf("ResumeInterruptedWork failed: %v", err)
 	}
-	
-	// Note: The result depends on git availability and actual file state
-	// In a real scenario, this would detect attributable work
+
 	if result == nil {
 		t.Fatal("Result should not be nil")
 	}
-	
-	// Verify the result has expected fields
-	if result.Outcome == "" {
-		t.Error("Result should have an outcome")
+	if result.Success {
+		t.Error("recovery of a non-quiescent attempt must not succeed")
+	}
+	if result.Outcome != "BLOCKED" {
+		t.Errorf("expected outcome BLOCKED, got %q", result.Outcome)
+	}
+	if !strings.Contains(result.Reason, "not quiescent") {
+		t.Errorf("expected quiescence blocker in reason, got %q", result.Reason)
+	}
+}
+
+// TestBoundedContinuation_ResumeInterruptedWork_QuiescentApproved pins the
+// approved path with a persisted record aged beyond the quiescence threshold
+// (L03-F1 matched control B). The unchanged in-scope file must be reported as
+// attributable work.
+func TestBoundedContinuation_ResumeInterruptedWork_QuiescentApproved(t *testing.T) {
+	tempDir := t.TempDir()
+	store := NewProvenanceStore(tempDir)
+	validator := NewRecoveryValidator(store, nil)
+	bc := NewBoundedContinuation(store, validator)
+
+	// Create test files in working directory
+	workDir := filepath.Join(tempDir, "workdir")
+	os.MkdirAll(filepath.Join(workDir, "runtime/v3"), 0755)
+
+	testFile := filepath.Join(workDir, "runtime/v3/test.go")
+	os.WriteFile(testFile, []byte("package v3\n"), 0644)
+
+	// Create state file for authority validation
+	stateDir := filepath.Join(workDir, "workflow/v3")
+	os.MkdirAll(stateDir, 0755)
+	stateContent := `# CWAL V3 State
+Package ID: V3-P001
+
+## CURRENT
+Task: TEST-TASK
+`
+	os.WriteFile(filepath.Join(stateDir, "state.md"), []byte(stateContent), 0644)
+
+	provenance, err := store.RecordAttemptStart(
+		"RESUME-1",
+		"TEST-TASK",
+		"V3-P001",
+		100,
+		"test/repo",
+		"main",
+		"baseline",
+		[]string{"runtime/v3/"},
+		"authority",
+		"writer",
+		"",
+		"",
+	)
+	if err != nil {
+		t.Fatalf("RecordAttemptStart failed: %v", err)
+	}
+
+	// Record the fingerprint under a workingDir-relative key (the convention
+	// DetectAttributableWork resolves against), then persist an aged record.
+	fingerprint, err := computeFileFingerprint(testFile)
+	if err != nil {
+		t.Fatalf("computeFileFingerprint failed: %v", err)
+	}
+	provenance.FileFingerprints["runtime/v3/test.go"] = fingerprint
+	provenance.LastUpdatedAt = time.Now().Add(-2 * time.Hour).UTC()
+	if err := store.persistProvenance(provenance); err != nil {
+		t.Fatalf("persistProvenance failed: %v", err)
+	}
+
+	ctx := context.Background()
+	result, err := bc.ResumeInterruptedWork(ctx, "RESUME-1", workDir, 1*time.Hour)
+	if err != nil {
+		t.Fatalf("ResumeInterruptedWork failed: %v", err)
+	}
+
+	if !result.Success {
+		t.Errorf("expected successful recovery for quiescent record, got outcome %q reason %q", result.Outcome, result.Reason)
+	}
+	if result.Outcome != "IN_PROGRESS" {
+		t.Errorf("expected outcome IN_PROGRESS, got %q", result.Outcome)
+	}
+	if result.Completed {
+		t.Error("recovery approval must not claim completion")
+	}
+	if len(result.Artifacts) != 1 || result.Artifacts[0] != "runtime/v3/test.go" {
+		t.Errorf("expected exactly the attributable file, got %v", result.Artifacts)
 	}
 }
 

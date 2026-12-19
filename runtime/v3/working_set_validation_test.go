@@ -456,3 +456,83 @@ func TestValidateEntry_UpdatesTimestamp(t *testing.T) {
 		t.Error("Expected UpdatedAt to be updated after validation")
 	}
 }
+// TestValidateEntry_ShortFingerprint_FailsClosed verifies that a stored
+// fingerprint shorter than the 16-character error-message prefix does not
+// panic the mismatch path. Validation must fail closed with a clean error and
+// mark the entry stale, for every entry type. Matched control: a full-length
+// fingerprint mismatch produces the same clean error shape. L04-F2 regression
+// coverage.
+func TestValidateEntry_ShortFingerprint_FailsClosed(t *testing.T) {
+	tmpDir := t.TempDir()
+	nodePath := filepath.Join(tmpDir, "short-node.md")
+	if err := os.WriteFile(nodePath, []byte("stable content\n"), 0644); err != nil {
+		t.Fatalf("Failed to create test node file: %v", err)
+	}
+
+	types := []struct {
+		name     string
+		entryTyp WorkingSetEntryType
+	}{
+		{"ICCNode", EntryTypeICCNode},
+		{"SourceBlock", EntryTypeSourceBlock},
+		{"Document", EntryTypeDocument},
+		{"Workflow", EntryTypeWorkflow},
+	}
+
+	for _, tc := range types {
+		t.Run(tc.name, func(t *testing.T) {
+			ws := NewWorkingSet()
+			entry := &WorkingSetEntry{
+				ID:          "short-" + tc.name,
+				Type:        tc.entryTyp,
+				Fingerprint: "abc", // passes AddEntry's non-empty check; shorter than the 16-char prefix
+				SourcePath:  nodePath,
+				Valid:       ValidityUnknown,
+			}
+			if err := ws.AddEntry(entry); err != nil {
+				t.Fatalf("Failed to add entry: %v", err)
+			}
+
+			var err error
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						t.Fatalf("short fingerprint panicked instead of failing closed: %v", r)
+					}
+				}()
+				err = ws.ValidateEntry(entry)
+			}()
+
+			if err == nil {
+				t.Fatal("expected mismatch error for short fingerprint, got nil")
+			}
+			if !strings.Contains(err.Error(), "fingerprint mismatch") {
+				t.Errorf("expected fingerprint mismatch error, got: %v", err)
+			}
+			if entry.Valid != ValidityStale {
+				t.Errorf("expected ValidityStale after mismatch, got %v", entry.Valid)
+			}
+
+			// Matched control: full-length fingerprint mismatch yields the same
+			// clean error shape (no panic, stale marking).
+			wsCtrl := NewWorkingSet()
+			ctrl := &WorkingSetEntry{
+				ID:          "ctrl-" + tc.name,
+				Type:        tc.entryTyp,
+				Fingerprint: ComputeFingerprint("different-content"),
+				SourcePath:  nodePath,
+				Valid:       ValidityUnknown,
+			}
+			if err := wsCtrl.AddEntry(ctrl); err != nil {
+				t.Fatalf("Failed to add control entry: %v", err)
+			}
+			ctrlErr := wsCtrl.ValidateEntry(ctrl)
+			if ctrlErr == nil || !strings.Contains(ctrlErr.Error(), "fingerprint mismatch") {
+				t.Errorf("control: expected fingerprint mismatch error, got: %v", ctrlErr)
+			}
+			if ctrl.Valid != ValidityStale {
+				t.Errorf("control: expected ValidityStale after mismatch, got %v", ctrl.Valid)
+			}
+		})
+	}
+}

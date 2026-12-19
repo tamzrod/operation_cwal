@@ -252,7 +252,7 @@ func (ws *WorkingSet) validateICCNodeEntry(entry *WorkingSetEntry) error {
 	if actualFingerprint != entry.Fingerprint {
 		entry.Valid = ValidityStale
 		return fmt.Errorf("ICC node %s fingerprint mismatch: stored=%s, actual=%s", 
-			entry.ID, entry.Fingerprint[:16], actualFingerprint[:16])
+			entry.ID, fingerprintPrefix(entry.Fingerprint), fingerprintPrefix(actualFingerprint))
 	}
 	
 	// Validation successful
@@ -284,7 +284,7 @@ func (ws *WorkingSet) validateSourceBlockEntry(entry *WorkingSetEntry) error {
 	if actualFingerprint != entry.Fingerprint {
 		entry.Valid = ValidityStale
 		return fmt.Errorf("source block %s fingerprint mismatch: stored=%s, actual=%s", 
-			entry.ID, entry.Fingerprint[:16], actualFingerprint[:16])
+			entry.ID, fingerprintPrefix(entry.Fingerprint), fingerprintPrefix(actualFingerprint))
 	}
 	
 	// Validation successful
@@ -316,7 +316,7 @@ func (ws *WorkingSet) validateDocumentEntry(entry *WorkingSetEntry) error {
 	if actualFingerprint != entry.Fingerprint {
 		entry.Valid = ValidityStale
 		return fmt.Errorf("document %s fingerprint mismatch: stored=%s, actual=%s", 
-			entry.ID, entry.Fingerprint[:16], actualFingerprint[:16])
+			entry.ID, fingerprintPrefix(entry.Fingerprint), fingerprintPrefix(actualFingerprint))
 	}
 	
 	// Validation successful
@@ -348,7 +348,7 @@ func (ws *WorkingSet) validateWorkflowEntry(entry *WorkingSetEntry) error {
 	if actualFingerprint != entry.Fingerprint {
 		entry.Valid = ValidityStale
 		return fmt.Errorf("workflow %s fingerprint mismatch: stored=%s, actual=%s", 
-			entry.ID, entry.Fingerprint[:16], actualFingerprint[:16])
+			entry.ID, fingerprintPrefix(entry.Fingerprint), fingerprintPrefix(actualFingerprint))
 	}
 	
 	// Validation successful
@@ -358,6 +358,17 @@ func (ws *WorkingSet) validateWorkflowEntry(entry *WorkingSetEntry) error {
 	}
 	
 	return nil
+}
+
+// fingerprintPrefix returns at most 16 characters of a fingerprint for error
+// messages. Stored fingerprints are not length-validated at admission, so a
+// short value must not panic the mismatch path; validation fails closed with
+// a clean error instead.
+func fingerprintPrefix(fp string) string {
+	if len(fp) > 16 {
+		return fp[:16]
+	}
+	return fp
 }
 
 // readFileContent reads the entire content of a file as a string.

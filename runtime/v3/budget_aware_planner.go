@@ -154,6 +154,21 @@ func PlanBudgetAwareExecution(
 		// Update projected usage based on the action.
 		switch action.Operation {
 		case OpLoad:
+			// A REPLACE loads the new version in place of the prior entry:
+			// free the prior cost from its category before charging the new
+			// cost, so projected usage reflects net membership instead of
+			// double-counting the replaced entry. Callers are expected to
+			// include loaded prior entries in Current*Usage; an inconsistent
+			// baseline can drive a projection negative, which is reported as
+			// computed rather than silently clamped.
+			if deltaEntry.Action == DeltaReplace && deltaEntry.PriorEntry != nil {
+				switch deltaEntry.PriorEntry.Category {
+				case CategoryOperational:
+					projectedOperational -= deltaEntry.PriorEntry.TokenCost
+				case CategoryProject:
+					projectedProject -= deltaEntry.PriorEntry.TokenCost
+				}
+			}
 			switch action.Category {
 			case CategoryOperational:
 				projectedOperational += action.TokenCost
@@ -295,13 +310,15 @@ func planReplace(
 	
 	// If category changed, need to unload old and load new.
 	if priorEntry.Category != desiredEntry.Category {
-		// Check if we can afford the new entry in its category.
+		// Check if we can afford the new entry in its category. The prior
+		// entry's cost is freed from its own category (handled by the caller
+		// when projecting usage), so it does not offset the new category.
 		if err := checkBudgetForLoad(desiredEntry.Category, desiredEntry.TokenCost, projectedOperational, projectedProject, accountingConfig); err != nil {
 			return nil // Blocked
 		}
 		
-		// For now, treat as a load of the new entry.
-		// In a full implementation, this would be unload + load.
+		// The plan loads the new version; the caller frees the prior cost
+		// from the prior category so projected usage reflects net membership.
 		return &PlannedAction{
 			EntryID:   desiredEntry.ID,
 			Operation: OpLoad,
@@ -312,8 +329,10 @@ func planReplace(
 		}
 	}
 	
-	// Same category; check if new version fits in budget.
-	if err := checkBudgetForLoad(desiredEntry.Category, desiredEntry.TokenCost, projectedOperational, projectedProject, accountingConfig); err != nil {
+	// Same category; check if new version fits in budget under net accounting:
+	// the replaced entry leaves context as its new version loads, so the prior
+	// cost is freed before the new cost is charged (no double-count).
+	if err := checkBudgetForReplace(desiredEntry.Category, priorEntry.TokenCost, desiredEntry.TokenCost, projectedOperational, projectedProject, accountingConfig); err != nil {
 		return nil // Blocked
 	}
 	
@@ -369,6 +388,44 @@ func checkBudgetForLoad(
 		if newUsage > accountingConfig.ProjectTargetTokens {
 			return fmt.Errorf("project budget exceeded: %d + %d > %d",
 				projectedProject, tokenCost, accountingConfig.ProjectTargetTokens)
+		}
+		
+	case CategoryOverhead, CategoryUnknown:
+		// Overhead and unknown categories are not enforced in this slice.
+		// They are tracked but do not block planning.
+	}
+	
+	return nil
+}
+
+// checkBudgetForReplace verifies that replacing an entry within the same
+// category fits under net accounting: the prior version's cost is freed as the
+// new version loads, so only the net change is charged against the budget.
+// Charging the full new cost on top of usage that still includes the prior
+// entry would double-count the replaced entry and block plans that fit.
+func checkBudgetForReplace(
+	category ContextCategory,
+	priorTokenCost, tokenCost int,
+	projectedOperational, projectedProject int,
+	accountingConfig *ContextAccountingConfig,
+) error {
+	if tokenCost < 0 {
+		return fmt.Errorf("token cost cannot be negative")
+	}
+	
+	switch category {
+	case CategoryOperational:
+		netUsage := projectedOperational - priorTokenCost + tokenCost
+		if netUsage > accountingConfig.OperationalTargetTokens {
+			return fmt.Errorf("operational budget exceeded after replace: %d - %d + %d > %d",
+				projectedOperational, priorTokenCost, tokenCost, accountingConfig.OperationalTargetTokens)
+		}
+		
+	case CategoryProject:
+		netUsage := projectedProject - priorTokenCost + tokenCost
+		if netUsage > accountingConfig.ProjectTargetTokens {
+			return fmt.Errorf("project budget exceeded after replace: %d - %d + %d > %d",
+				projectedProject, priorTokenCost, tokenCost, accountingConfig.ProjectTargetTokens)
 		}
 		
 	case CategoryOverhead, CategoryUnknown:

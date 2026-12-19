@@ -1,6 +1,6 @@
 # Food for Thought — roadmap management
 
-Status: proposal on separate development branch; not active or implemented.
+Status: owner-approved design, implementation armed on food-for-thought only. Command not yet implemented. See [implementation roadmap](../roadmap/FFT-ROAD-001.md).
 Base: main at d9c3e489bbe67e3b8aede287a530185d29bd1721.
 
 ## Intent

@@ -1,0 +1,17 @@
+# FFT-ROAD-001 — Food for Thought implementation
+ARMED_AUTONOMOUS — package V3-P002, branch food-for-thought. Owner authorized implementation on this separate branch; design: [FOOD-FOR-THOUGHT](../planning/FOOD-FOR-THOUGHT.md). Base main d9c3e489bbe67e3b8aede287a530185d29bd1721; design a18cf70b534628b6fe2a88010249d934b843c849. Do not touch main, v3-preparation, live learning or supervisor. No deployment or merge.
+
+## Ordered work
+| Unit | Objective and testable acceptance | Project context estimate |
+|---|---|---|
+| F01 | Baseline and minimal design fit: inspect existing V3 router, PLAN references, state/parser, selection and checkpoint mechanisms. Run a targeted baseline; identify the smallest compatible roadmap record/progress representation and command dispatch. Record concrete paths and bounded F02 work. No new controller or duplicate CURRENT. | 8K |
+| F02 | Bare `food for thought` dispatch and interactive menu: exactly Select Existing Roadmap and Create New Roadmap. Select lists saved roadmap IDs, statuses, progress; View is read-only. Add minimal directive/routing and fixture coverage; ordinary `operation cwal` route unchanged. | 12K |
+| F03 | Create and Edit: collaborative objective/constraints/design/task decomposition, scope, dependencies, acceptance and sizing; owner confirmation before coherent save, unique ID and version history, inactive unless explicitly activated. Edit preserves completed history and unknown effects. Test refusal, no incidental activation, and successful save. | 13K |
+| F04 | Activate / Switch: owner explicitly chooses roadmap, reuse repository-scoped writer ownership, state/attempt reconciliation and publication. Preserve previous roadmap's exact safe continuation and restore selected roadmap progress; one active CURRENT only; block competing writer, dirty/divergent identity, unknown effect and invalid authority; no automatic switch or worker start. Test with disposable repositories, never switch implementation checkout away from F04. | 14K |
+| F05 | End-to-end fixtures: create → view → edit → activate → switch → resume with bare `operation cwal`; verify no planning/execution cross-over, no unapproved effects, history preserved. Run focused/full Go tests and vet if runtime changed; record actual scope and exits. | 14K |
+| F06 | Consolidate minimal portable documentation and implementation evidence; check command conflict, test coverage, scoped final diff and no changes to frozen learning evidence. Publish completion, stop without adoption, PR or merge. | 10K |
+
+One CURRENT at a time. Register attempt before work; publish coherent checkpoint and promote next eligible unit automatically. Split only if necessary within 20K project target/16K warning, separate operational and physical bounds, threshold/depth 3/3. Implementer does not ask routine approval to build/test; the resulting planner must ask owner for plan save/edit/activation as defined by approved design. Simulate approval in disposable test fixtures rather than asking live owner during implementation. Preserve original independent gates and production hold. No new watchdog, daemon, CLI launcher, scheduler, automatic roadmap switch, or broad framework rewrite.
+
+## Acceptance
+All six design acceptance requirements demonstrated at actual applicable command/fixture boundaries, read-only view verified, no mutation outside authorized scope, no duplicate active pointer, no automatic invocation by planner. Do not claim live user-interface execution from mocked tests alone. No production adoption.

@@ -22,6 +22,8 @@ R8 — Fingerprint keys resolve as recorded; absolute keys are used directly (L0
 
 R9 — Active-attempt listing fails closed on corrupted records (L05-F3, CP204). ListActiveAttempts returns a specific error naming the corrupted attempt instead of silently skipping it, consistent with the authoritative writer-exclusion scan activeAttemptForPackageTask; exclusion evidence can never be hidden by a listing API. Enforced by attempt_provenance.go and TestProvenanceStore_ListActiveAttempts_FailsClosedOnCorruptedRecord with clean-store matched control.
 
+R10 — Narrative learning ledgers resolve to the final attempt ID's ordinal (L05-F4, CP205). extractCheckpointIdentity parses a governance narrative Attempt ledger only under the learning CURRENT task, taking the ordinal from the final well-formed V3-ROAD-002 attempt ID and never from free-text numbers; malformed ledgers and non-learning narratives fail closed. Enforced by checkpoint_consistency.go (learning-ledger branch) and pinned by learning_publication_test.go (TestExtractCheckpointIdentity_LearningLedger* matched controls) plus the real-state probe at CP205.
+
 ## Methodology rules
 
 M1 — Matched controls are mandatory (L01-F1 lesson, CP197/CP198). Every defect reproduction includes a control pinning the corrected behavior; a fixture that passes on either branch is not evidence.
@@ -37,9 +39,9 @@ M3 — No artificial failure; clean results are valid; unknown stays UNKNOWN. A 
 - L04-F4 LoadEntry provisional simple check: planner enforces both categories against config; no demonstrated defect. Rejected.
 - L06 PrepareCheckpointTransition dead branch (git status computed, unused): cosmetic only, no behavioral defect. Rejected as unsupported change.
 
-## Promoted backlog (evidence-driven, not yet corrected)
+## Promoted backlog (dispositioned)
 
-- L05-F4: ValidateCheckpointConsistency/extractCheckpointIdentity expects a numeric Attempt field while governance state carries narrative history; the a04f17b publication-guard unit added learning-ledger parsing but has no Go regression coverage of its own.
-- Publication-guard Go coverage: learning_publication.go and the checkpoint_consistency.go learning-ledger branch are exercised only by test_publication.py (offline, disposable remote); hermetic Go regressions with matched controls are missing.
+- L05-F4: dispositioned at CP205 (L09) — reconciled against the a04f17b learning-ledger parsing and retained as correct; see R10.
+- Publication-guard Go coverage: delivered at CP205 (L09) — eight LearningPublication tests plus four learning-ledger parser tests with matched controls in runtime/v3/learning_publication_test.go.
 
-L03-F2 and L05-F3 were dispositioned at CP204 (both reproduced with matched controls and corrected; see R8/R9). The two items above are promoted to slice L09 for reproduction with matched controls and correct-or-reject disposition.
+L03-F2 and L05-F3 were dispositioned at CP204 (both reproduced with matched controls and corrected; see R8/R9). The eligible backlog is exhausted; successor L10 closure assessment.

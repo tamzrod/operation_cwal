@@ -46,7 +46,25 @@ def records(tree):
             if (m := re.fullmatch(CP + r'CP([1-9][0-9]*)\.md', name))}
 
 
+def registration_for(base):
+    """A sealed interruption commit is work evidence, never the registration."""
+    trailer = git('show', '-s', '--format=%(trailers:key=Interrupted-registration,valueonly)', base).strip()
+    if not trailer:
+        return base
+    require(len(git('rev-list', '--parents', '-1', base).split()) == 2,
+            'ambiguous interruption ancestry')
+    registration = rev(base + '^')
+    require(trailer == registration.encode(), 'incorrect registration pointer')
+    changed = git('diff', '--no-renames', '--name-only', registration, base).decode().splitlines()
+    require(changed and all(re.fullmatch(r'runtime/v3/(?:[a-z0-9_]+_test[.]go|(?:test_)?publication[.]py)', path)
+                            for path in changed), 'unexpected interruption scope')
+    require(git('merge-base', '--is-ancestor', base, 'refs/remotes/origin/v3-preparation') == b'',
+            'unpublished interruption')
+    return registration
+
+
 def validate(tree, registration, number):
+    registration = registration_for(registration)
     parent = rev(registration + '^')
     require(len(git('rev-list','--parents','-1',registration).split()) == 2,
             'ambiguous registration parent')

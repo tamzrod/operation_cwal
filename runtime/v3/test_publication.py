@@ -55,6 +55,25 @@ class Publication(unittest.TestCase):
         self.assertEqual(self.git('status','--porcelain'),'')
         self.git('push','origin',BRANCH)
 
+    def test_interrupted_registration(self):
+        self.git('read-tree','--reset','-u','HEAD')
+        registration=self.git('rev-parse','HEAD')
+        f=self.repo/'runtime/v3/recovered_test.go'
+        f.write_text('package v3\n')
+        self.git('add',str(f))
+        self.git('commit','-qm','Preserve interrupted tests','-m','Interrupted-registration: '+registration)
+        def stage():
+            self.git('checkout',BAD,'--','workflow/v3')
+        stage()
+        self.git('commit','-qm','unpublished interruption',fail=True)
+        self.git('read-tree','--reset','-u','HEAD')
+        self.git('push','origin',BRANCH)
+        stage()
+        self.git('commit','-qm','resume')
+        self.git('push','origin',BRANCH)
+        self.assertIn('Checkpoint: 203\n',(self.repo/STATE).read_text())
+        self.assertEqual(f.read_text(),'package v3\n')
+
     def test_push_committed_omission(self):
         self.git('push','origin',BAD+':refs/heads/'+BRANCH,fail=True)
 

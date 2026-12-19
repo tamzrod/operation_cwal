@@ -144,3 +144,7 @@ MT01–MT21 implementation evidence and prior task obligations remain immutable 
 ## Independent evidence (CP192)
 
 [U25 C–F observations](../checkpoints/CP192.md) cover R4–R7. Preserve the missed second status injection separately from the observed pre-staging rejection, the distinction between ownership refusal and API replay, and CP191's historical R1 limitation.
+
+## Independent decision (CP193)
+
+[U26 review and suite](../checkpoints/CP193.md) reconciles CP191 and CP192. Historical interrupted packet evidence remains unavailable. Production entry remains withheld.

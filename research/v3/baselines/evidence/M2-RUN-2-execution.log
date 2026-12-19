@@ -1,0 +1,72 @@
+=== M2 Baseline Run: M2-RUN-2 ===
+Timestamp: 2026-12-12T17:07:25+08:00
+Fixture: /home/sysadmin/apps/operation_cwal_v3/research/v3/fixtures/job-queue
+Evidence: /home/sysadmin/apps/operation_cwal_v3/research/v3/baselines/evidence/M2-RUN-2
+Recording starting state...
+Resetting fixture to clean state...
+Recording fixture state...
+Building fixture...
+Running tests with measurement...
+=== RUN   TestJobSubmission
+--- PASS: TestJobSubmission (0.00s)
+=== RUN   TestJobValidation
+=== RUN   TestJobValidation/valid_echo_job
+=== RUN   TestJobValidation/missing_ID
+=== RUN   TestJobValidation/missing_type
+=== RUN   TestJobValidation/invalid_type
+=== RUN   TestJobValidation/compute_without_payload
+=== RUN   TestJobValidation/suspicious_content
+--- PASS: TestJobValidation (0.00s)
+    --- PASS: TestJobValidation/valid_echo_job (0.00s)
+    --- PASS: TestJobValidation/missing_ID (0.00s)
+    --- PASS: TestJobValidation/missing_type (0.00s)
+    --- PASS: TestJobValidation/invalid_type (0.00s)
+    --- PASS: TestJobValidation/compute_without_payload (0.00s)
+    --- PASS: TestJobValidation/suspicious_content (0.00s)
+=== RUN   TestJobProcessing
+--- PASS: TestJobProcessing (0.00s)
+=== RUN   TestQueueStatus
+--- PASS: TestQueueStatus (0.00s)
+=== RUN   TestPersistenceAndRecovery
+--- PASS: TestPersistenceAndRecovery (0.00s)
+=== RUN   TestReset
+--- PASS: TestReset (0.00s)
+=== RUN   TestDeterministicBehavior
+--- PASS: TestDeterministicBehavior (0.00s)
+=== RUN   TestJobFromFile
+--- PASS: TestJobFromFile (0.00s)
+=== RUN   TestTimestamps
+--- PASS: TestTimestamps (0.00s)
+=== RUN   TestJSONSerialization
+--- PASS: TestJSONSerialization (0.00s)
+PASS
+coverage: 60.7% of statements
+ok  	github.com/tamzrod/operation_cwal/research/v3/fixtures/job-queue	0.005s
+Recording metrics...
+Run completed at: 2026-12-12T17:07:25+08:00
+Evidence saved to: /home/sysadmin/apps/operation_cwal_v3/research/v3/baselines/evidence/M2-RUN-2
+
+=== Run Summary ===
+run_id: M2-RUN-2
+timestamp: 2026-12-12T17:07:25+08:00
+starting_sha: 1705cd68f14f218128c37ac49e9ba3f1d1983207
+build_exit: 0
+test_exit: 0
+elapsed_seconds: .146017136
+
+Test Results:
+--- PASS: TestJobSubmission (0.00s)
+--- PASS: TestJobValidation (0.00s)
+--- PASS: TestJobProcessing (0.00s)
+--- PASS: TestQueueStatus (0.00s)
+--- PASS: TestPersistenceAndRecovery (0.00s)
+--- PASS: TestReset (0.00s)
+--- PASS: TestDeterministicBehavior (0.00s)
+--- PASS: TestJobFromFile (0.00s)
+--- PASS: TestTimestamps (0.00s)
+--- PASS: TestJSONSerialization (0.00s)
+PASS
+ok  	github.com/tamzrod/operation_cwal/research/v3/fixtures/job-queue	0.005s
+
+Coverage:
+total:											(statements)			60.7%

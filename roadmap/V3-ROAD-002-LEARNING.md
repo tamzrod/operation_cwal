@@ -1,0 +1,33 @@
+# V3-ROAD-002 — Recursive learning (experimental)
+ACTIVE — CP196, 2026-12-19. Owner-authorized autonomous methodology development. Entry: `operation cwal`. The repository state selects CURRENT. This road contains only CWAL engineering work; execution infrastructure is not a learning prerequisite or curriculum.
+
+## Goal
+Learn by doing bounded engineering work, measure the result, retain reproducible improvements, and continue. Optimize correctness, task decomposition, context use, ICC, publication and continuation rather than training model weights. The original [P0–P7 research curriculum](../planning/V3-RECURSIVE-LEARNING-ROADMAP.md) and its frozen trial eligibility remain unchanged. CP193 PARTIAL, historical R1 UNRESOLVED, production adoption withheld, candidate 8ca8a010e582000b9eadb393889454e4c7a8ece1 immutable, V3-ROAD-001 closed. No new adoption audit.
+
+## Ordered learning slices
+| ID | Work and measurable exit | Project context estimate |
+|---|---|---|
+| L01 | Establish the baseline by executing one real bounded CWAL exercise: resolve CURRENT, register attempt, choose an existing repository-native bootstrap/continuation fixture, execute its targeted regression, capture result, tool calls and exact successor. Identify an actual error or measurable inefficiency; if none, retain a clean baseline. | 8K |
+| L02 | Task selection and autonomy: reproduce an observed incorrect selection, confirmation or redundant stop, or measure their absence with matched controls. Correct only demonstrated defects; verify correct CURRENT and next-task transition. | 12K |
+| L03 | Bounded execution discipline: test repeated tool requests, progress detection and safe continuation in repository-native fixtures; preserve current attempt and unknown outcomes. Retain minimal proven methodology improvements. | 13K |
+| L04 | Context and ICC: compare targeted retrieval, redundant reads, project context, task sizing and resume cost with matched baseline. Optimize only with correctness maintained; preserve 20K/16K. | 14K |
+| L05 | Evidence and publication: exercise interrupted work, counters, scoped commits, remote proof and successor selection. Preserve failure history and prohibit replay or weakened verification. | 14K |
+| L06 | Generalize retained findings to different isolated tasks and unseen fixtures; compare correctness, tools, time, context and human interventions where measured. | 14K |
+| L07 | Consolidate proven reusable rules in the smallest applicable CWAL artifact; reject unsupported changes; promote next evidence-driven learning slice. | 12K |
+
+These are seven initial bounded slices, not seven separate approvals. Read only CURRENT, named task and needed source/test ranges. If a unit requires splitting, assign a stable child ID and bounded acceptance; preserve the same road and lineage. No U01–U26 IDs from the closed road or alternate local curriculum.
+
+## Repeatable inner loop
+1. Execute the smallest real engineering task that can yield useful evidence. Record attributable baseline and expected/actual results, not narrative-only analysis.
+2. If a defect or measurable inefficiency is observed, reproduce it and register a bounded corrective attempt before mutation. If absent or not reproduced, record the result and proceed; never manufacture a defect.
+3. Implement the smallest correction in authorized in-repository governance, ICC, tests or experimental runtime. Preserve frozen tests; do not self-certify independent acceptance.
+4. Verify the candidate against the baseline and relevant adverse/regression controls. Retain or reject with evidence. Unknown measurement stays UNKNOWN.
+5. Publish the scoped result and exact successor in one coherent checkpoint, verify remote SHA, then continue immediately. At a genuine context/run boundary yield with the successor recorded; on the next ordinary invocation, resolve CURRENT again.
+6. Repeat with the next eligible slice or a concrete, deduplicated finding from completed work. Correctness and reliability first, efficiency second. No repeated audit of the same unchanged evidence, no routine approval request, no intentional idle pause.
+7. Close only when the curriculum and eligible evidence backlog are exhausted. If an experiment is unavailable, mark its exact scope NOT_RUN and continue independent safe tasks. Do not block all learning on optional measurement.
+
+## Safety and authority
+One repository-scoped writer; verify real lock/attempt ownership, trusted branch, checkout identity and coherent Git state. Preserve local unpublished work; never force reset, force push, overwrite divergent work or replay unknown effects. No production adoption/deployment, unrelated control, permission escalation, main/PR/merge/force, autonomous child launches. External execution origin is opaque and is not an input to any CWAL decision. No external prerequisite or host inspection. Original research gates remain independent, project 20K target/16K warning, physical/operational bounds, attempts/split depth 3/3; preserve original training run bound (20 sessions or 2 hours per run). Record real blockers and exact next action, not arbitrary stop conditions.
+
+## Evidence
+For each unique finding: stable ID/signature, unit/attempt, immutable baseline, actual commands/exits, evidence hash/ref, expected and observed behavior, metrics or UNKNOWN, retained/rejected/deferred disposition, successor. Do not publish private transcripts. Distinguish practical learning observations from frozen research acceptance.

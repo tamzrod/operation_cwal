@@ -1,0 +1,589 @@
+=== RUN   TestMT13NegativeControlDetectsDeliberateFakeInvocation
+--- PASS: TestMT13NegativeControlDetectsDeliberateFakeInvocation (0.00s)
+=== RUN   TestMT21Process
+=== RUN   TestMT21Process/success
+    mt21_process_test.go:73: armed pid=1122082 result=exit status 0 out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nInitialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0\nPhase 2: Load current task\nCurrent task: MT14-PREV-TASK (checkpoint 152)\nPhase 3: Check authority\nAuthority level: ARMED_AUTONOMOUS\nPhase 3.5: Validate attempt identity\nAttempt identity MT14-ATTEMPT-1 matches hydrated authoritative state\nPhase 3.6: Persist execution claim\nExecution claim persisted for attempt MT14-ATTEMPT-1 before Phase 4\nPhase 4: Execute microtask\nUsing managed session: mt14-session\nCompleted-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens\nCompleted-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens\nMonitoring session mt14-session for loop detection and progress tracking\nMicrotask execution completed with session mt14-session\nWorker result recorded for attempt MT14-ATTEMPT-1 before Phase 5\nPhase 5: Verify\nVerifying quiescence for session: mt14-session\nVerification completed for session mt14-session with complete captured evidence\nPhase 6: Checkpoint and publish\nVerified publication dispatched successor task: MT14-SUCCESSOR\nCheckpoint and publish completed (SHA: f237dbd172d261f8d7d839afe40ea9a0d59d21a9)\nRuntime completed successfully in 248.317072ms\n"
+    mt21_process_test.go:115: success exit=0 exports=3
+    mt21_process_test.go:116: parent=03e7fbcd3a16d49e842424e5fdaf52cadb3bafe9 head=f237dbd172d261f8d7d839afe40ea9a0d59d21a9 remote=f237dbd172d261f8d7d839afe40ea9a0d59d21a9 identity=&{TransitionKey:CP152/MT14-PREV-TASK PackageID:V3-P001 CheckpointNumber:153 TaskID:MT14-PREV-TASK ParentSHA:03e7fbcd3a16d49e842424e5fdaf52cadb3bafe9 LocalCommitSHA:f237dbd172d261f8d7d839afe40ea9a0d59d21a9 RemoteSHA:f237dbd172d261f8d7d839afe40ea9a0d59d21a9 ManifestFingerprint:4c37576a169177efe2a7bb4867ab0ff22d50ebaa097448b55b4bd352b1b2da08 Phase:PUBLISHED DispatchAction:next-task:MT14-SUCCESSOR ConsumedAction:next-task:MT14-SUCCESSOR ConsumedAt:2026-12-19 06:01:46.480660195 +0000 UTC PublishedAt:2026-12-19 06:01:46.353684083 +0000 UTC}
+    mt21_process_test.go:176: restart pid=1122487 exit=0 packet={
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 153,
+          "current_task": "MT14-SUCCESSOR",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT14-SUCCESSOR",
+            "reason": "no queued objective beyond CURRENT is an executable candidate; promote or unblock a concrete task record",
+            "created_at": "2026-12-19T06:01:46.555487543Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestMT21Processsuccess2130825728/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestMT21Processsuccess2130825728/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 504,
+            "task_record": "/tmp/TestMT21Processsuccess2130825728/001/repo/workflow/v3/tasks/MT14-SUCCESSOR.md",
+            "task_record_bytes": 75
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T14:01:46.507321082+08:00"
+        }
+         stderr=""
+    mt21_process_test.go:178: proof={
+          "transition_key": "CP152/MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint_number": 153,
+          "task_id": "MT14-PREV-TASK",
+          "parent_sha": "03e7fbcd3a16d49e842424e5fdaf52cadb3bafe9",
+          "local_commit_sha": "f237dbd172d261f8d7d839afe40ea9a0d59d21a9",
+          "remote_sha": "f237dbd172d261f8d7d839afe40ea9a0d59d21a9",
+          "manifest_fingerprint": "4c37576a169177efe2a7bb4867ab0ff22d50ebaa097448b55b4bd352b1b2da08",
+          "phase": "PUBLISHED",
+          "dispatch_action": "next-task:MT14-SUCCESSOR",
+          "consumed_action": "next-task:MT14-SUCCESSOR",
+          "consumed_at": "2026-12-19T06:01:46.480660195Z",
+          "published_at": "2026-12-19T06:01:46.353684083Z"
+        }
+         paths=M	runtime/v3/impl.go
+        A	workflow/v3/checkpoints/CP153.md
+        M	workflow/v3/state.md
+        M	workflow/v3/tasks/MT14-PREV-TASK.md
+    mt21_process_test.go:179: restart pid=1122564 exit=0 packet={
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 153,
+          "current_task": "MT14-SUCCESSOR",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT14-SUCCESSOR",
+            "reason": "no queued objective beyond CURRENT is an executable candidate; promote or unblock a concrete task record",
+            "created_at": "2026-12-19T06:01:46.555487543Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestMT21Processsuccess2130825728/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestMT21Processsuccess2130825728/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 504,
+            "task_record": "/tmp/TestMT21Processsuccess2130825728/001/repo/workflow/v3/tasks/MT14-SUCCESSOR.md",
+            "task_record_bytes": 75
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T14:01:46.563991354+08:00"
+        }
+         stderr=""
+    mt21_process_test.go:73: armed pid=1122652 result=exit status 1 out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nRuntime failed: reconciliation failed: consolidated initialization failed: failed to register attempt provenance: conflicting identity for attempt MT14-ATTEMPT-1: existing task=\"MT14-PREV-TASK\" package=\"V3-P001\" checkpoint=152 writer=\"mt14-writer\"\n"
+    mt21_process_test.go:190: local=remote=f237dbd172d261f8d7d839afe40ea9a0d59d21a9 pushes=1 consumed=next-task:MT14-SUCCESSOR
+=== RUN   TestMT21Process/active
+    mt21_process_test.go:73: armed pid=1122745 result=exit status 1 out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nInitialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0\nPhase 2: Load current task\nCurrent task: MT14-PREV-TASK (checkpoint 152)\nPhase 3: Check authority\nAuthority level: ARMED_AUTONOMOUS\nPhase 3.5: Validate attempt identity\nAttempt identity MT14-ATTEMPT-1 matches hydrated authoritative state\nPhase 3.6: Persist execution claim\nExecution claim persisted for attempt MT14-ATTEMPT-1 before Phase 4\nPhase 4: Execute microtask\nUsing managed session: mt14-session\nCompleted-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens\nCompleted-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens\nMonitoring session mt14-session for loop detection and progress tracking\nMicrotask execution completed with session mt14-session\nWorker result recorded for attempt MT14-ATTEMPT-1 before Phase 5\nPhase 5: Verify\nVerifying quiescence for session: mt14-session\nRuntime failed: verification failed: session mt14-session not quiescent: session mt14-session is not quiescent\n"
+    mt21_process_test.go:115: active exit=1 exports=2
+    mt21_process_test.go:116: parent=03e7fbcd3a16d49e842424e5fdaf52cadb3bafe9 head=03e7fbcd3a16d49e842424e5fdaf52cadb3bafe9 remote=03e7fbcd3a16d49e842424e5fdaf52cadb3bafe9 identity=<nil>
+    mt21_process_test.go:126: restart pid=1122814 exit=1 packet={
+          "status": "BLOCKED",
+          "reason": "working tree is dirty: M runtime/v3/impl.go",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T14:01:46.76769662+08:00"
+        }
+         stderr="Bootstrap failed: bootstrap status BLOCKED: working tree is dirty: M runtime/v3/impl.go\n"
+=== RUN   TestMT21Process/verification
+    mt21_process_test.go:73: armed pid=1122910 result=exit status 1 out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nInitialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0\nPhase 2: Load current task\nCurrent task: MT14-PREV-TASK (checkpoint 152)\nPhase 3: Check authority\nAuthority level: ARMED_AUTONOMOUS\nPhase 3.5: Validate attempt identity\nAttempt identity MT14-ATTEMPT-1 matches hydrated authoritative state\nPhase 3.6: Persist execution claim\nExecution claim persisted for attempt MT14-ATTEMPT-1 before Phase 4\nPhase 4: Execute microtask\nUsing managed session: mt14-session\nCompleted-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens\nCompleted-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens\nMonitoring session mt14-session for loop detection and progress tracking\nMicrotask execution completed with session mt14-session\nWorker result recorded for attempt MT14-ATTEMPT-1 before Phase 5\nPhase 5: Verify\nVerifying quiescence for session: mt14-session\nRuntime failed: verification failed: verification failed with exit status 42 (git rev-parse HEAD; git status --porcelain)\n"
+    mt21_process_test.go:115: verification exit=1 exports=3
+    mt21_process_test.go:116: parent=03e7fbcd3a16d49e842424e5fdaf52cadb3bafe9 head=03e7fbcd3a16d49e842424e5fdaf52cadb3bafe9 remote=03e7fbcd3a16d49e842424e5fdaf52cadb3bafe9 identity=<nil>
+    mt21_process_test.go:126: restart pid=1123109 exit=1 packet={
+          "status": "BLOCKED",
+          "reason": "working tree is dirty: M runtime/v3/impl.go",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T14:01:46.992662299+08:00"
+        }
+         stderr="Bootstrap failed: bootstrap status BLOCKED: working tree is dirty: M runtime/v3/impl.go\n"
+=== RUN   TestMT21Process/reject
+    mt21_process_test.go:73: armed pid=1123180 result=exit status 1 out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nInitialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0\nPhase 2: Load current task\nCurrent task: MT14-PREV-TASK (checkpoint 152)\nPhase 3: Check authority\nAuthority level: ARMED_AUTONOMOUS\nPhase 3.5: Validate attempt identity\nAttempt identity MT14-ATTEMPT-1 matches hydrated authoritative state\nPhase 3.6: Persist execution claim\nExecution claim persisted for attempt MT14-ATTEMPT-1 before Phase 4\nPhase 4: Execute microtask\nUsing managed session: mt14-session\nCompleted-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens\nCompleted-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens\nMonitoring session mt14-session for loop detection and progress tracking\nMicrotask execution completed with session mt14-session\nWorker result recorded for attempt MT14-ATTEMPT-1 before Phase 5\nPhase 5: Verify\nVerifying quiescence for session: mt14-session\nVerification completed for session mt14-session with complete captured evidence\nPhase 6: Checkpoint and publish\nRuntime failed: checkpoint/publish failed: failed to publish checkpoint: failed to push pinned publication commit: failed to push pinned commit 6bd4d1d99afbb530d14b4d1ee5709c979142e086: exit status 1\n"
+    mt21_process_test.go:115: reject exit=1 exports=3
+    mt21_process_test.go:116: parent=78196f64a057f22611566932dd4f61cdb4eb4d1f head=6bd4d1d99afbb530d14b4d1ee5709c979142e086 remote=78196f64a057f22611566932dd4f61cdb4eb4d1f identity=&{TransitionKey:CP152/MT14-PREV-TASK PackageID:V3-P001 CheckpointNumber:153 TaskID:MT14-PREV-TASK ParentSHA:78196f64a057f22611566932dd4f61cdb4eb4d1f LocalCommitSHA:6bd4d1d99afbb530d14b4d1ee5709c979142e086 RemoteSHA: ManifestFingerprint:436e341c9e20570a7574d974c88d0463632de99e2aaeaf2651b73094794b8367 Phase:COMMITTED DispatchAction: ConsumedAction: ConsumedAt:0001-01-01 00:00:00 +0000 UTC PublishedAt:2026-12-19 06:01:47.187270621 +0000 UTC}
+    mt21_process_test.go:139: restart pid=1123597 exit=1 packet={
+          "status": "BLOCKED",
+          "reason": "predecessor reconciliation failed: failed to push pinned publication commit 6bd4d1d99afbb530d14b4d1ee5709c979142e086: exit status 1",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T14:01:47.284260014+08:00"
+        }
+         stderr="Bootstrap failed: bootstrap status BLOCKED: predecessor reconciliation failed: failed to push pinned publication commit 6bd4d1d99afbb530d14b4d1ee5709c979142e086: exit status 1\n"
+=== RUN   TestMT21Process/mismatch
+    mt21_process_test.go:73: armed pid=1123721 result=exit status 1 out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nInitialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0\nPhase 2: Load current task\nCurrent task: MT14-PREV-TASK (checkpoint 152)\nPhase 3: Check authority\nAuthority level: ARMED_AUTONOMOUS\nPhase 3.5: Validate attempt identity\nAttempt identity MT14-ATTEMPT-1 matches hydrated authoritative state\nPhase 3.6: Persist execution claim\nExecution claim persisted for attempt MT14-ATTEMPT-1 before Phase 4\nPhase 4: Execute microtask\nUsing managed session: mt14-session\nCompleted-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens\nCompleted-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens\nMonitoring session mt14-session for loop detection and progress tracking\nMicrotask execution completed with session mt14-session\nWorker result recorded for attempt MT14-ATTEMPT-1 before Phase 5\nPhase 5: Verify\nVerifying quiescence for session: mt14-session\nVerification completed for session mt14-session with complete captured evidence\nPhase 6: Checkpoint and publish\nRuntime failed: checkpoint/publish failed: failed to publish checkpoint: local SHA ed80a04f173f0fd07a23bff2932d8065e51186d8 does not match remote SHA 1111111111111111111111111111111111111111\n"
+    mt21_process_test.go:115: mismatch exit=1 exports=3
+    mt21_process_test.go:116: parent=78196f64a057f22611566932dd4f61cdb4eb4d1f head=ed80a04f173f0fd07a23bff2932d8065e51186d8 remote=ed80a04f173f0fd07a23bff2932d8065e51186d8 identity=&{TransitionKey:CP152/MT14-PREV-TASK PackageID:V3-P001 CheckpointNumber:153 TaskID:MT14-PREV-TASK ParentSHA:78196f64a057f22611566932dd4f61cdb4eb4d1f LocalCommitSHA:ed80a04f173f0fd07a23bff2932d8065e51186d8 RemoteSHA: ManifestFingerprint:08ebca6cf48822d2d27bc58dc999b6eda4ce21754e467519a7f009ef02f8d28b Phase:COMMITTED DispatchAction: ConsumedAction: ConsumedAt:0001-01-01 00:00:00 +0000 UTC PublishedAt:2026-12-19 06:01:47.592085484 +0000 UTC}
+    mt21_process_test.go:141: restart pid=1124182 exit=0 packet={
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 153,
+          "current_task": "MT14-SUCCESSOR",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT14-SUCCESSOR",
+            "reason": "no queued objective beyond CURRENT is an executable candidate; promote or unblock a concrete task record",
+            "created_at": "2026-12-19T06:01:47.731030169Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestMT21Processmismatch2321264332/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestMT21Processmismatch2321264332/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 504,
+            "task_record": "/tmp/TestMT21Processmismatch2321264332/001/repo/workflow/v3/tasks/MT14-SUCCESSOR.md",
+            "task_record_bytes": 75
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T14:01:47.692586167+08:00"
+        }
+         stderr=""
+=== RUN   TestMT21Process/add
+    mt21_process_test.go:73: armed pid=1124326 result=signal: killed out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nInitialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0\nPhase 2: Load current task\nCurrent task: MT14-PREV-TASK (checkpoint 152)\nPhase 3: Check authority\nAuthority level: ARMED_AUTONOMOUS\nPhase 3.5: Validate attempt identity\nAttempt identity MT14-ATTEMPT-1 matches hydrated authoritative state\nPhase 3.6: Persist execution claim\nExecution claim persisted for attempt MT14-ATTEMPT-1 before Phase 4\nPhase 4: Execute microtask\nUsing managed session: mt14-session\nCompleted-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens\nCompleted-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens\nMonitoring session mt14-session for loop detection and progress tracking\nMicrotask execution completed with session mt14-session\nWorker result recorded for attempt MT14-ATTEMPT-1 before Phase 5\nPhase 5: Verify\nVerifying quiescence for session: mt14-session\nVerification completed for session mt14-session with complete captured evidence\nPhase 6: Checkpoint and publish\n"
+    mt21_process_test.go:115: add exit=-1 exports=3
+    mt21_process_test.go:116: parent=78196f64a057f22611566932dd4f61cdb4eb4d1f head=78196f64a057f22611566932dd4f61cdb4eb4d1f remote=78196f64a057f22611566932dd4f61cdb4eb4d1f identity=&{TransitionKey:CP152/MT14-PREV-TASK PackageID:V3-P001 CheckpointNumber:153 TaskID:MT14-PREV-TASK ParentSHA:78196f64a057f22611566932dd4f61cdb4eb4d1f LocalCommitSHA: RemoteSHA: ManifestFingerprint:91c723cc55f0136d584e1121210daea79e6194fe9490dd95966949773d4ccf03 Phase:PENDING DispatchAction: ConsumedAction: ConsumedAt:0001-01-01 00:00:00 +0000 UTC PublishedAt:2026-12-19 06:01:47.923965964 +0000 UTC}
+    mt21_process_test.go:151: restart pid=1124573 exit=1 packet={
+          "status": "BLOCKED",
+          "reason": "predecessor reconciliation failed: interrupted publication CP152/MT14-PREV-TASK before commit (parent 78196f64a057f22611566932dd4f61cdb4eb4d1f, manifest fingerprint 91c723cc55f0136d584e1121210daea79e6194fe9490dd95966949773d4ccf03): staged and working changes preserved; resume never commits — explicit reconciliation required",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T14:01:47.971944954+08:00"
+        }
+         stderr="Bootstrap failed: bootstrap status BLOCKED: predecessor reconciliation failed: interrupted publication CP152/MT14-PREV-TASK before commit (parent 78196f64a057f22611566932dd4f61cdb4eb4d1f, manifest fingerprint 91c723cc55f0136d584e1121210daea79e6194fe9490dd95966949773d4ccf03): staged and working changes preserved; resume never commits — explicit reconciliation required\n"
+=== RUN   TestMT21Process/commit
+    mt21_process_test.go:73: armed pid=1124668 result=signal: killed out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nInitialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0\nPhase 2: Load current task\nCurrent task: MT14-PREV-TASK (checkpoint 152)\nPhase 3: Check authority\nAuthority level: ARMED_AUTONOMOUS\nPhase 3.5: Validate attempt identity\nAttempt identity MT14-ATTEMPT-1 matches hydrated authoritative state\nPhase 3.6: Persist execution claim\nExecution claim persisted for attempt MT14-ATTEMPT-1 before Phase 4\nPhase 4: Execute microtask\nUsing managed session: mt14-session\nCompleted-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens\nCompleted-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens\nMonitoring session mt14-session for loop detection and progress tracking\nMicrotask execution completed with session mt14-session\nWorker result recorded for attempt MT14-ATTEMPT-1 before Phase 5\nPhase 5: Verify\nVerifying quiescence for session: mt14-session\nVerification completed for session mt14-session with complete captured evidence\nPhase 6: Checkpoint and publish\n"
+    mt21_process_test.go:115: commit exit=-1 exports=3
+    mt21_process_test.go:116: parent=0bd8447cede8464c5f6a7d3cf2792cc7e025ea2b head=6c9e3489020585369eac4a21568d96017e654149 remote=0bd8447cede8464c5f6a7d3cf2792cc7e025ea2b identity=&{TransitionKey:CP152/MT14-PREV-TASK PackageID:V3-P001 CheckpointNumber:153 TaskID:MT14-PREV-TASK ParentSHA:0bd8447cede8464c5f6a7d3cf2792cc7e025ea2b LocalCommitSHA: RemoteSHA: ManifestFingerprint:3955ffa4df3b4690c76c350afeed5f20822de43a5e806805c74cb32a6ee27299 Phase:PENDING DispatchAction: ConsumedAction: ConsumedAt:0001-01-01 00:00:00 +0000 UTC PublishedAt:2026-12-19 06:01:48.159734509 +0000 UTC}
+    mt21_process_test.go:151: restart pid=1125027 exit=1 packet={
+          "status": "BLOCKED",
+          "reason": "predecessor reconciliation failed: interrupted publication CP152/MT14-PREV-TASK record does not match repository history: HEAD 6c9e3489020585369eac4a21568d96017e654149, recorded parent 0bd8447cede8464c5f6a7d3cf2792cc7e025ea2b — explicit reconciliation required",
+          "repository": "",
+          "branch": "",
+          "upstream": "",
+          "checkpoint": 0,
+          "current_task": "",
+          "authority": "",
+          "context_payload": {},
+          "operational_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "project_budget": {
+            "target_tokens": 0,
+            "warning_tokens": 0,
+            "current_usage": 0,
+            "status": ""
+          },
+          "physical_capacity": {
+            "model_limit": 0,
+            "generation_reserve": 0,
+            "available_for_use": 0,
+            "verified": false,
+            "status": ""
+          },
+          "freshness": "2026-12-19T14:01:48.211225143+08:00"
+        }
+         stderr="Bootstrap failed: bootstrap status BLOCKED: predecessor reconciliation failed: interrupted publication CP152/MT14-PREV-TASK record does not match repository history: HEAD 6c9e3489020585369eac4a21568d96017e654149, recorded parent 0bd8447cede8464c5f6a7d3cf2792cc7e025ea2b — explicit reconciliation required\n"
+=== RUN   TestMT21Process/push
+    mt21_process_test.go:73: armed pid=1125131 result=signal: killed out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nInitialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0\nPhase 2: Load current task\nCurrent task: MT14-PREV-TASK (checkpoint 152)\nPhase 3: Check authority\nAuthority level: ARMED_AUTONOMOUS\nPhase 3.5: Validate attempt identity\nAttempt identity MT14-ATTEMPT-1 matches hydrated authoritative state\nPhase 3.6: Persist execution claim\nExecution claim persisted for attempt MT14-ATTEMPT-1 before Phase 4\nPhase 4: Execute microtask\nUsing managed session: mt14-session\nCompleted-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens\nCompleted-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens\nMonitoring session mt14-session for loop detection and progress tracking\nMicrotask execution completed with session mt14-session\nWorker result recorded for attempt MT14-ATTEMPT-1 before Phase 5\nPhase 5: Verify\nVerifying quiescence for session: mt14-session\nVerification completed for session mt14-session with complete captured evidence\nPhase 6: Checkpoint and publish\n"
+    mt21_process_test.go:115: push exit=-1 exports=3
+    mt21_process_test.go:116: parent=0bd8447cede8464c5f6a7d3cf2792cc7e025ea2b head=63578f6bfc2063bd4ee6d81a3613d84d0a4193fb remote=63578f6bfc2063bd4ee6d81a3613d84d0a4193fb identity=&{TransitionKey:CP152/MT14-PREV-TASK PackageID:V3-P001 CheckpointNumber:153 TaskID:MT14-PREV-TASK ParentSHA:0bd8447cede8464c5f6a7d3cf2792cc7e025ea2b LocalCommitSHA:63578f6bfc2063bd4ee6d81a3613d84d0a4193fb RemoteSHA: ManifestFingerprint:276c9c1796ca4d5492af586815e91bf9b1cadc50618db055255ef92d30b2b146 Phase:COMMITTED DispatchAction: ConsumedAction: ConsumedAt:0001-01-01 00:00:00 +0000 UTC PublishedAt:2026-12-19 06:01:48.423477755 +0000 UTC}
+    mt21_process_test.go:176: restart pid=1125488 exit=0 packet={
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 153,
+          "current_task": "MT14-SUCCESSOR",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT14-SUCCESSOR",
+            "reason": "no queued objective beyond CURRENT is an executable candidate; promote or unblock a concrete task record",
+            "created_at": "2026-12-19T06:01:48.636629634Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestMT21Processpush925508151/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestMT21Processpush925508151/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 504,
+            "task_record": "/tmp/TestMT21Processpush925508151/001/repo/workflow/v3/tasks/MT14-SUCCESSOR.md",
+            "task_record_bytes": 75
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T14:01:48.5661704+08:00"
+        }
+         stderr=""
+    mt21_process_test.go:178: proof={
+          "transition_key": "CP152/MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint_number": 153,
+          "task_id": "MT14-PREV-TASK",
+          "parent_sha": "0bd8447cede8464c5f6a7d3cf2792cc7e025ea2b",
+          "local_commit_sha": "63578f6bfc2063bd4ee6d81a3613d84d0a4193fb",
+          "remote_sha": "63578f6bfc2063bd4ee6d81a3613d84d0a4193fb",
+          "manifest_fingerprint": "276c9c1796ca4d5492af586815e91bf9b1cadc50618db055255ef92d30b2b146",
+          "phase": "PUBLISHED",
+          "dispatch_action": "next-task:MT14-SUCCESSOR",
+          "consumed_action": "next-task:MT14-SUCCESSOR",
+          "consumed_at": "2026-12-19T06:01:48.606637802Z",
+          "published_at": "2026-12-19T06:01:48.423477755Z"
+        }
+         paths=M	runtime/v3/impl.go
+        A	workflow/v3/checkpoints/CP153.md
+        M	workflow/v3/state.md
+        M	workflow/v3/tasks/MT14-PREV-TASK.md
+    mt21_process_test.go:179: restart pid=1125588 exit=0 packet={
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 153,
+          "current_task": "MT14-SUCCESSOR",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT14-SUCCESSOR",
+            "reason": "no queued objective beyond CURRENT is an executable candidate; promote or unblock a concrete task record",
+            "created_at": "2026-12-19T06:01:48.636629634Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestMT21Processpush925508151/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestMT21Processpush925508151/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 504,
+            "task_record": "/tmp/TestMT21Processpush925508151/001/repo/workflow/v3/tasks/MT14-SUCCESSOR.md",
+            "task_record_bytes": 75
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T14:01:48.645150791+08:00"
+        }
+         stderr=""
+    mt21_process_test.go:73: armed pid=1125677 result=exit status 1 out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nRuntime failed: reconciliation failed: consolidated initialization failed: failed to register attempt provenance: conflicting identity for attempt MT14-ATTEMPT-1: existing task=\"MT14-PREV-TASK\" package=\"V3-P001\" checkpoint=152 writer=\"mt14-writer\"\n"
+    mt21_process_test.go:190: local=remote=63578f6bfc2063bd4ee6d81a3613d84d0a4193fb pushes=1 consumed=next-task:MT14-SUCCESSOR
+=== RUN   TestMT21Process/ls-remote
+    mt21_process_test.go:73: armed pid=1125806 result=signal: killed out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nInitialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0\nPhase 2: Load current task\nCurrent task: MT14-PREV-TASK (checkpoint 152)\nPhase 3: Check authority\nAuthority level: ARMED_AUTONOMOUS\nPhase 3.5: Validate attempt identity\nAttempt identity MT14-ATTEMPT-1 matches hydrated authoritative state\nPhase 3.6: Persist execution claim\nExecution claim persisted for attempt MT14-ATTEMPT-1 before Phase 4\nPhase 4: Execute microtask\nUsing managed session: mt14-session\nCompleted-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens\nCompleted-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens\nMonitoring session mt14-session for loop detection and progress tracking\nMicrotask execution completed with session mt14-session\nWorker result recorded for attempt MT14-ATTEMPT-1 before Phase 5\nPhase 5: Verify\nVerifying quiescence for session: mt14-session\nVerification completed for session mt14-session with complete captured evidence\nPhase 6: Checkpoint and publish\n"
+    mt21_process_test.go:115: ls-remote exit=-1 exports=3
+    mt21_process_test.go:116: parent=0bd8447cede8464c5f6a7d3cf2792cc7e025ea2b head=4bd5214683dd84995133fc5764c06773376aa79b remote=4bd5214683dd84995133fc5764c06773376aa79b identity=&{TransitionKey:CP152/MT14-PREV-TASK PackageID:V3-P001 CheckpointNumber:153 TaskID:MT14-PREV-TASK ParentSHA:0bd8447cede8464c5f6a7d3cf2792cc7e025ea2b LocalCommitSHA:4bd5214683dd84995133fc5764c06773376aa79b RemoteSHA: ManifestFingerprint:a123e86ebb9d7958b20907f490c602ec2c1115f2d1dc836fd155bd6e0a17b5d1 Phase:COMMITTED DispatchAction: ConsumedAction: ConsumedAt:0001-01-01 00:00:00 +0000 UTC PublishedAt:2026-12-19 06:01:48.966224514 +0000 UTC}
+    mt21_process_test.go:176: restart pid=1126175 exit=0 packet={
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 153,
+          "current_task": "MT14-SUCCESSOR",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT14-SUCCESSOR",
+            "reason": "no queued objective beyond CURRENT is an executable candidate; promote or unblock a concrete task record",
+            "created_at": "2026-12-19T06:01:49.105470249Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestMT21Processls-remote2873488041/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestMT21Processls-remote2873488041/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 504,
+            "task_record": "/tmp/TestMT21Processls-remote2873488041/001/repo/workflow/v3/tasks/MT14-SUCCESSOR.md",
+            "task_record_bytes": 75
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T14:01:49.067854296+08:00"
+        }
+         stderr=""
+    mt21_process_test.go:178: proof={
+          "transition_key": "CP152/MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint_number": 153,
+          "task_id": "MT14-PREV-TASK",
+          "parent_sha": "0bd8447cede8464c5f6a7d3cf2792cc7e025ea2b",
+          "local_commit_sha": "4bd5214683dd84995133fc5764c06773376aa79b",
+          "remote_sha": "4bd5214683dd84995133fc5764c06773376aa79b",
+          "manifest_fingerprint": "a123e86ebb9d7958b20907f490c602ec2c1115f2d1dc836fd155bd6e0a17b5d1",
+          "phase": "PUBLISHED",
+          "dispatch_action": "next-task:MT14-SUCCESSOR",
+          "consumed_action": "next-task:MT14-SUCCESSOR",
+          "consumed_at": "2026-12-19T06:01:49.089713185Z",
+          "published_at": "2026-12-19T06:01:48.966224514Z"
+        }
+         paths=M	runtime/v3/impl.go
+        A	workflow/v3/checkpoints/CP153.md
+        M	workflow/v3/state.md
+        M	workflow/v3/tasks/MT14-PREV-TASK.md
+    mt21_process_test.go:179: restart pid=1126259 exit=0 packet={
+          "status": "READY",
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "upstream": "origin/v3-preparation",
+          "checkpoint": 153,
+          "current_task": "MT14-SUCCESSOR",
+          "planning_action": {
+            "kind": "BLOCKER",
+            "package_id": "V3-P001",
+            "current_task": "MT14-SUCCESSOR",
+            "reason": "no queued objective beyond CURRENT is an executable candidate; promote or unblock a concrete task record",
+            "created_at": "2026-12-19T06:01:49.105470249Z"
+          },
+          "authority": "ARMED_AUTONOMOUS",
+          "context_payload": {
+            "roadmap": "/tmp/TestMT21Processls-remote2873488041/001/repo/planning/V3-RUNTIME-FIRST-ROADMAP.md",
+            "roadmap_bytes": 24,
+            "state_file": "/tmp/TestMT21Processls-remote2873488041/001/repo/workflow/v3/state.md",
+            "state_file_bytes": 504,
+            "task_record": "/tmp/TestMT21Processls-remote2873488041/001/repo/workflow/v3/tasks/MT14-SUCCESSOR.md",
+            "task_record_bytes": 75
+          },
+          "operational_budget": {
+            "target_tokens": 8000,
+            "warning_tokens": 6400,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "project_budget": {
+            "target_tokens": 20000,
+            "warning_tokens": 16000,
+            "current_usage": -1,
+            "status": "UNKNOWN"
+          },
+          "physical_capacity": {
+            "model_limit": 128000,
+            "generation_reserve": 4000,
+            "available_for_use": -1,
+            "verified": false,
+            "status": "UNKNOWN"
+          },
+          "freshness": "2026-12-19T14:01:49.110107255+08:00"
+        }
+         stderr=""
+    mt21_process_test.go:73: armed pid=1126343 result=exit status 1 out="CWAL Runtime v0.1.0 starting\nPackage: V3-P001\nBranch: v3-preparation\nUpstream: origin/v3-preparation\nContext budget: 20000 tokens (warning at 16000)\nRegistering managed session: mt14-session\nSession mt14-session registered successfully\nPhase 1: Reconciliation\nRuntime failed: reconciliation failed: consolidated initialization failed: failed to register attempt provenance: conflicting identity for attempt MT14-ATTEMPT-1: existing task=\"MT14-PREV-TASK\" package=\"V3-P001\" checkpoint=152 writer=\"mt14-writer\"\n"
+    mt21_process_test.go:190: local=remote=4bd5214683dd84995133fc5764c06773376aa79b pushes=1 consumed=next-task:MT14-SUCCESSOR
+--- PASS: TestMT21Process (3.13s)
+    --- PASS: TestMT21Process/success (0.48s)
+    --- PASS: TestMT21Process/active (0.11s)
+    --- PASS: TestMT21Process/verification (0.23s)
+    --- PASS: TestMT21Process/reject (0.31s)
+    --- PASS: TestMT21Process/mismatch (0.40s)
+    --- PASS: TestMT21Process/add (0.25s)
+    --- PASS: TestMT21Process/commit (0.25s)
+    --- PASS: TestMT21Process/push (0.50s)
+    --- PASS: TestMT21Process/ls-remote (0.44s)
+PASS
+ok  	github.com/tamzrod/operation_cwal/runtime/v3/cmd/cwal-runtime	3.129s

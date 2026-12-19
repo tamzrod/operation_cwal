@@ -1,0 +1,114 @@
+testing: warning: no tests to run
+PASS
+ok  	github.com/tamzrod/operation_cwal/runtime/v3	0.002s [no tests to run]
+=== RUN   TestU02BHeldFirstExportDuplicateExecutionRedBaseline
+    u02_ab_contention_test.go:393: U02B first invocation pid=227 reached held export; starting identical second invocation
+    u02_ab_contention_test.go:420: first CWAL Runtime v0.1.0 starting
+        Package: V3-P001
+        Branch: v3-preparation
+        Upstream: origin/v3-preparation
+        Context budget: 20000 tokens (warning at 16000)
+        Registering managed session: mt14-session
+        Session mt14-session registered successfully
+        Phase 1: Reconciliation
+        Initialization: repository=tamzrod/operation_cwal branch=v3-preparation upstream=origin/v3-preparation clean=true fetched=true fast-forwarded=false ahead=0 behind=0
+        Phase 2: Load current task
+        Current task: MT14-PREV-TASK (checkpoint 152)
+        Phase 3: Check authority
+        Authority level: ARMED_AUTONOMOUS
+        Phase 3.5: Validate attempt identity
+        Attempt identity MT14-ATTEMPT-1 matches hydrated authoritative state
+        Phase 3.6: Persist execution claim
+        Execution claim persisted for attempt MT14-ATTEMPT-1 before Phase 4
+        Phase 4: Execute microtask
+        Using managed session: mt14-session
+        Completed-request budget gate not enforceable for session mt14-session: not enforceable: no completed assistant message with persisted tokens
+        Completed-request telemetry unknown for session mt14-session: no completed assistant message with persisted tokens
+        Monitoring session mt14-session for loop detection and progress tracking
+        Microtask execution completed with session mt14-session
+        Worker result recorded for attempt MT14-ATTEMPT-1 before Phase 5
+        Phase 5: Verify
+        Verifying quiescence for session: mt14-session
+        Verification completed for session mt14-session with complete captured evidence
+        Phase 6: Checkpoint and publish
+        Verified publication dispatched successor task: MT14-SUCCESSOR
+        Checkpoint and publish completed (SHA: 77df0184e6f8166fc693d3a9daf697593d536a0e)
+        Runtime completed successfully in 16.738048222s
+         loser CWAL Runtime v0.1.0 starting
+        Package: V3-P001
+        Branch: v3-preparation
+        Upstream: origin/v3-preparation
+        Context budget: 20000 tokens (warning at 16000)
+        Registering managed session: mt14-session
+        Session mt14-session registered successfully
+        Phase 1: Reconciliation
+        Runtime failed: reconciliation failed: consolidated initialization failed: invocation ownership: BLOCKED: coordination lock held by another process (lock file /tmp/TestU02BHeldFirstExportDuplicateExecutionRedBaseline592485764/002/repo/.git/cwal-invocation.lock)
+    u02_ab_contention_test.go:472: attempt /tmp/TestU02BHeldFirstExportDuplicateExecutionRedBaseline592485764/002/repo/.cwal/attempts/MT14-ATTEMPT-1.json {
+          "attempt_id": "MT14-ATTEMPT-1",
+          "task_id": "MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 152,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "172d9d8c0635de11efe4191e22e4b2910de283f5",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "mt14-writer",
+          "session_id": "mt14-session",
+          "file_fingerprints": {},
+          "evidence_hash": "3fc1c10cbe735ad856e581acc67c7034115c1c0322f00e12ac99e39a1fe2ce9d",
+          "started_at": "2026-12-18T22:55:44.521123783Z",
+          "last_updated_at": "2026-12-18T22:56:01.086631139Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "2026-12-18T22:55:44.522486518Z",
+          "worker_outcome": "SUCCESS",
+          "worker_completed_at": "2026-12-18T22:56:01.086631139Z"
+        }
+    u02_ab_contention_test.go:422: U02B exits: first(pid=227)=0 second(pid=255)=1
+    u02_ab_contention_test.go:434: U02B corrected observation: worker markers=[worker-227] managed edits=1 phase4 first=true second=false zero_forbidden_calls=true
+    u02_ab_contention_test.go:456: adapter="227 session export mt14-session\n227 session export mt14-session\n227 api GET /api/session/active\n227 session export mt14-session\n" head=77df0184e6f8166fc693d3a9daf697593d536a0e
+         committed="package v3\n// managed implementation edit\n"
+    u02_ab_contention_test.go:463: restart exit=1 markers=[worker-227] CWAL Runtime v0.1.0 starting
+        Package: V3-P001
+        Branch: v3-preparation
+        Upstream: origin/v3-preparation
+        Context budget: 20000 tokens (warning at 16000)
+        Registering managed session: mt14-session
+        Session mt14-session registered successfully
+        Phase 1: Reconciliation
+        Runtime failed: reconciliation failed: consolidated initialization failed: failed to register attempt provenance: conflicting identity for attempt MT14-ATTEMPT-1: existing task="MT14-PREV-TASK" package="V3-P001" checkpoint=152 writer="mt14-writer"
+    u02_ab_contention_test.go:472: attempt /tmp/TestU02BHeldFirstExportDuplicateExecutionRedBaseline592485764/002/repo/.cwal/attempts/MT14-ATTEMPT-1.json {
+          "attempt_id": "MT14-ATTEMPT-1",
+          "task_id": "MT14-PREV-TASK",
+          "package_id": "V3-P001",
+          "checkpoint": 152,
+          "repository": "tamzrod/operation_cwal",
+          "branch": "v3-preparation",
+          "baseline_sha": "172d9d8c0635de11efe4191e22e4b2910de283f5",
+          "scope": [
+            "runtime/v3/",
+            "workflow/v3/"
+          ],
+          "authority": "ARMED_AUTONOMOUS",
+          "writer_id": "mt14-writer",
+          "session_id": "mt14-session",
+          "file_fingerprints": {},
+          "evidence_hash": "3fc1c10cbe735ad856e581acc67c7034115c1c0322f00e12ac99e39a1fe2ce9d",
+          "started_at": "2026-12-18T22:55:44.521123783Z",
+          "last_updated_at": "2026-12-18T22:56:01.086631139Z",
+          "status": "IN_PROGRESS",
+          "reconciled_at": "0001-01-01T00:00:00Z",
+          "execution_claimed_at": "2026-12-18T22:55:44.522486518Z",
+          "worker_outcome": "SUCCESS",
+          "worker_completed_at": "2026-12-18T22:56:01.086631139Z"
+        }
+    u02_ab_contention_test.go:456: adapter="227 session export mt14-session\n227 session export mt14-session\n227 api GET /api/session/active\n227 session export mt14-session\n" head=77df0184e6f8166fc693d3a9daf697593d536a0e
+         committed="package v3\n// managed implementation edit\n"
+    u02_ab_contention_test.go:466: U02B corrected observation recorded: one worker marker and one managed edit; loser blocked before worker
+--- PASS: TestU02BHeldFirstExportDuplicateExecutionRedBaseline (17.00s)
+PASS
+ok  	github.com/tamzrod/operation_cwal/runtime/v3/cmd/cwal-runtime	17.000s

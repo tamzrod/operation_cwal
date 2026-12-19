@@ -1,0 +1,4 @@
+# Deterministic checkpoint continuation
+Package: V3-P001
+
+CP125 published verification transition helpers and reported passing tests; state advanced via 2f71b93. Subsequent commits through a2285cb migrated fixtures and removed production handoff validation/serialization. Actual controller/watchdog integration, durable replay and bounded semantic non-progress detection remain unresolved; implementation is not independent acceptance. Attempt 1 outcome unresolved; no failure increment. CP126 promotes canonical state validation as the next migration slice. Preserve original acceptance and CP123 evidence at immutable CP124 ea8b8b1d74fb9b8a0246d547bd5f4bf65e028bf7; resume remaining integration obligations after state validation. Do not re-run handoff reference inventory; intentional negative controls remain.

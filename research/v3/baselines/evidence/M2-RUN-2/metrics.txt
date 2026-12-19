@@ -1,0 +1,23 @@
+run_id: M2-RUN-2
+timestamp: 2026-12-12T17:07:25+08:00
+starting_sha: 1705cd68f14f218128c37ac49e9ba3f1d1983207
+build_exit: 0
+test_exit: 0
+elapsed_seconds: .146017136
+
+Test Results:
+--- PASS: TestJobSubmission (0.00s)
+--- PASS: TestJobValidation (0.00s)
+--- PASS: TestJobProcessing (0.00s)
+--- PASS: TestQueueStatus (0.00s)
+--- PASS: TestPersistenceAndRecovery (0.00s)
+--- PASS: TestReset (0.00s)
+--- PASS: TestDeterministicBehavior (0.00s)
+--- PASS: TestJobFromFile (0.00s)
+--- PASS: TestTimestamps (0.00s)
+--- PASS: TestJSONSerialization (0.00s)
+PASS
+ok  	github.com/tamzrod/operation_cwal/research/v3/fixtures/job-queue	0.005s
+
+Coverage:
+total:											(statements)			60.7%

@@ -1,0 +1,9 @@
+total 48
+drwxrwxr-x 2 sysadmin sysadmin 4096 Dec 12 17:06 .
+drwxrwxr-x 3 sysadmin sysadmin 4096 Dec 12 16:39 ..
+-rw-rw-r-- 1 sysadmin sysadmin 4352 Dec 12 16:39 README.md
+-rw-rw-r-- 1 sysadmin sysadmin   80 Dec 12 16:39 go.mod
+-rw-rw-r-- 1 sysadmin sysadmin 2041 Dec 12 16:40 main.go
+-rw-rw-r-- 1 sysadmin sysadmin 6065 Dec 12 16:39 queue.go
+-rw-rw-r-- 1 sysadmin sysadmin 9529 Dec 12 16:40 queue_test.go
+-rw-rw-r-- 1 sysadmin sysadmin 1686 Dec 12 16:39 validation.go

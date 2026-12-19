@@ -14,8 +14,9 @@ Learn by doing bounded engineering work, measure the result, retain reproducible
 | L05 | Evidence and publication: exercise interrupted work, counters, scoped commits, remote proof and successor selection. Preserve failure history and prohibit replay or weakened verification. | 14K |
 | L06 | Generalize retained findings to different isolated tasks and unseen fixtures; compare correctness, tools, time, context and human interventions where measured. | 14K |
 | L07 | Consolidate proven reusable rules in the smallest applicable CWAL artifact; reject unsupported changes; promote next evidence-driven learning slice. | 12K |
+| L08 | Deferred-finding reproduction and disposition: reproduce L03-F2 (absolute-path fingerprint-key misresolution) and L05-F3 (ListActiveAttempts silent skip of corrupted records) with matched controls; correct or reject each with evidence; consolidate any newly proven rules into workflow/v3/RULES.md. | 12K |
 
-These are seven initial bounded slices, not seven separate approvals. Read only CURRENT, named task and needed source/test ranges. If a unit requires splitting, assign a stable child ID and bounded acceptance; preserve the same road and lineage. No U01–U26 IDs from the closed road or alternate local curriculum.
+These are seven initial bounded slices plus the CP203-promoted backlog slice, not separate approvals. Read only CURRENT, named task and needed source/test ranges. If a unit requires splitting, assign a stable child ID and bounded acceptance; preserve the same road and lineage. No U01–U26 IDs from the closed road or alternate local curriculum.
 
 ## Repeatable inner loop
 1. Execute the smallest real engineering task that can yield useful evidence. Record attributable baseline and expected/actual results, not narrative-only analysis.

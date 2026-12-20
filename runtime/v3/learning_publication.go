@@ -48,10 +48,21 @@ func LearningPublication(dir string, number int, registration, parent string) ([
 	if field(reg, "Checkpoint") != prev || field(reg, "Checkpoint record") != oldPath || field(state, "HEAD") != registration {
 		return nil, fmt.Errorf("registration or checkpoint parent mismatch")
 	}
+	// V3-P002-M02: the expected package identity is the state record's own
+	// unique non-empty declaration, never a hardcoded literal. The registration
+	// must declare the same package; a missing, ambiguous or empty state
+	// declaration fails closed here.
+	expectedPackage := field(state, "Package ID")
+	if expectedPackage == "" || learningTask != expectedPackage+"-RECURSIVE-LEARNING" {
+		return nil, fmt.Errorf("learning task mismatch")
+	}
 	for _, body := range []string{reg, state} {
-		if strings.Count(body, "## CURRENT\n") != 1 || field(body, "Task") != learningTask || field(body, "Task record") != "workflow/v3/tasks/"+learningTask+".md" || field(body, "Package ID") != "V3-P001" {
+		if strings.Count(body, "## CURRENT\n") != 1 || field(body, "Task") != learningTask || field(body, "Task record") != "workflow/v3/tasks/"+learningTask+".md" {
 			return nil, fmt.Errorf("learning task mismatch")
 		}
+	}
+	if field(reg, "Package ID") != expectedPackage {
+		return nil, fmt.Errorf("learning task mismatch")
 	}
 	if !strings.HasPrefix(record, "# "+cp+" ") || strings.Count(record, "\n# CP") != 0 || regexp.MustCompile(`(?m)^Checkpoint:`).MatchString(record) {
 		return nil, fmt.Errorf("checkpoint title mismatch")

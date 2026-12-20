@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -26,6 +27,15 @@ type AtomicCheckpoint struct {
 	lastPublishedSHA     string
 	publishedCheckpoints map[int]string // checkpoint number -> SHA
 	repoRoot             string
+
+	// pubRemote and pubBranch name the trusted publication target: the remote
+	// and branch that pushPinnedCommit and getRemoteGitSHA address. The target
+	// is explicit configuration supplied by the caller (V3-P002-M02); it is
+	// never a hardcoded identity. Without a valid configured target,
+	// publication fails closed before any Git push or remote ref lookup.
+	targetMu  sync.RWMutex
+	pubRemote string
+	pubBranch string
 }
 
 // CheckpointData represents the coherent state/task data for a checkpoint (state-only continuation).
@@ -597,6 +607,50 @@ func (ac *AtomicCheckpoint) SetRepoRoot(root string) {
 	ac.repoRoot = root
 }
 
+// SetPublicationTarget configures the trusted publication target (V3-P002-M02):
+// the remote name and branch that pushPinnedCommit and getRemoteGitSHA address.
+// The configuration is validated and fails closed on anything malformed. No
+// hardcoded publication identity remains: without a valid target, publication
+// refuses to run instead of addressing a built-in ref.
+func (ac *AtomicCheckpoint) SetPublicationTarget(remote, branch string) error {
+	if err := validPublicationTarget(remote, branch); err != nil {
+		return err
+	}
+	ac.targetMu.Lock()
+	defer ac.targetMu.Unlock()
+	if ac.pubRemote != "" && (ac.pubRemote != remote || ac.pubBranch != branch) {
+		return fmt.Errorf("publication target already pinned")
+	}
+	ac.pubRemote = remote
+	ac.pubBranch = branch
+	return nil
+}
+
+// publicationTarget returns the configured trusted publication target. It
+// fails closed when no valid target has been configured.
+func (ac *AtomicCheckpoint) publicationTarget() (string, string, error) {
+	ac.targetMu.RLock()
+	defer ac.targetMu.RUnlock()
+	if ac.pubRemote == "" {
+		return "", "", fmt.Errorf("publication target not configured")
+	}
+	return ac.pubRemote, ac.pubBranch, nil
+}
+
+// validPublicationTarget validates the remote name and branch used to derive
+// the trusted refs/heads/<branch> publication ref. The target must be
+// explicit, free of whitespace, not flag-like (no leading "-") and the branch
+// must be a branch name rather than an already-formed ref.
+func validPublicationTarget(remote, branch string) error {
+	if !regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`).MatchString(remote) || strings.Contains(remote, "..") {
+		return fmt.Errorf("invalid publication remote %q", remote)
+	}
+	if branch == "" || strings.HasPrefix(branch, "-") || strings.HasPrefix(branch, "refs/") || exec.Command("git", "check-ref-format", "refs/heads/"+branch).Run() != nil {
+		return fmt.Errorf("invalid publication branch %q", branch)
+	}
+	return nil
+}
+
 func (ac *AtomicCheckpoint) gitCommand(name string, args ...string) *exec.Cmd {
 	cmd := exec.Command(name, args...)
 	if ac.repoRoot != "" {
@@ -1012,16 +1066,22 @@ func (ac *AtomicCheckpoint) getCurrentGitSHA() (string, error) {
 	return strings.TrimSpace(string(output)), nil
 }
 
-// pushPinnedCommit pushes exactly the pinned commit object to the trusted
-// branch without force (U16). The refspec names the verified commit SHA, so
-// publication can never transfer a moved or different object: a divergent
-// remote rejects the push instead of overwriting it, and rejection blocks
-// publication before any PUBLISHED record.
+// pushPinnedCommit pushes exactly the pinned commit object to the configured
+// trusted target without force (U16). The refspec names the verified commit
+// SHA, so publication can never transfer a moved or different object: a
+// divergent remote rejects the push instead of overwriting it, and rejection
+// blocks publication before any PUBLISHED record. The remote and branch are
+// the configured publication target (V3-P002-M02); an unconfigured or
+// malformed target fails closed before any Git invocation.
 func (ac *AtomicCheckpoint) pushPinnedCommit(pinnedSHA string) error {
 	if !validEvidenceHex(pinnedSHA) {
 		return fmt.Errorf("pinned publication commit %q is blank or malformed", pinnedSHA)
 	}
-	cmd := ac.gitCommand("git", "push", "origin", pinnedSHA+":refs/heads/v3-preparation")
+	remote, branch, err := ac.publicationTarget()
+	if err != nil {
+		return err
+	}
+	cmd := ac.gitCommand("git", "push", remote, pinnedSHA+":refs/heads/"+branch)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to push pinned commit %s: %w", pinnedSHA, err)
 	}
@@ -1029,18 +1089,24 @@ func (ac *AtomicCheckpoint) pushPinnedCommit(pinnedSHA string) error {
 	return nil
 }
 
-// getRemoteGitSHA returns the exact trusted branch ref SHA (U16). ls-remote
-// output is parsed strictly: exactly one refs/heads/v3-preparation line with a
-// well-formed SHA is required. A missing, ambiguous or malformed ref is an
-// error, never a positional guess over unrelated matching refs.
+// getRemoteGitSHA returns the exact trusted target branch ref SHA (U16). The
+// remote and branch are the configured publication target (V3-P002-M02) and
+// an unconfigured or malformed target fails closed. ls-remote output is parsed
+// strictly: exactly one refs/heads/<branch> line with a well-formed SHA is
+// required. A missing, ambiguous or malformed ref is an error, never a
+// positional guess over unrelated matching refs.
 func (ac *AtomicCheckpoint) getRemoteGitSHA() (string, error) {
-	cmd := ac.gitCommand("git", "ls-remote", "origin", "v3-preparation")
+	remote, branch, err := ac.publicationTarget()
+	if err != nil {
+		return "", err
+	}
+	cmd := ac.gitCommand("git", "ls-remote", remote, "refs/heads/"+branch)
 	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("failed to get remote git SHA: %w", err)
 	}
 
-	const trustedRef = "refs/heads/v3-preparation"
+	trustedRef := "refs/heads/" + branch
 	var found string
 	matches := 0
 	for _, line := range strings.Split(string(output), "\n") {

@@ -705,7 +705,7 @@ func (r *Runtime) claimExecution() error {
 				record.WorkerOutcome,
 				record.WorkerCompletedAt.UTC().Format(time.RFC3339))
 		}
-		return fmt.Errorf("unknown execution outcome for attempt %s: execution was claimed at %s but no worker result was persisted — the outcome is unknown, never inferred as failed; no automatic replay and no failure count; explicit reconciliation required (ReconcileAttempt), evidence preserved",
+		return fmt.Errorf("unknown execution outcome for attempt %s: execution was claimed at %s but no worker result was persisted — the outcome is unknown, never inferred as failed; no automatic replay and no failure count; release requires an explicit owner-authorized out-of-band terminal disposition (MarkAttemptFailed or MarkAttemptAbandoned with a recorded reason) followed by fresh attempt registration; ReconcileAttempt alone cannot release this gate; evidence preserved",
 			record.AttemptID, record.ExecutionClaimedAt.UTC().Format(time.RFC3339))
 	}
 

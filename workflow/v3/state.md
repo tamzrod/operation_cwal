@@ -16,7 +16,7 @@ Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P002-M01.md
 Role: release engineering implementer, not independent adoption reviewer
 Microtask: M01 release baseline and blocker inventory
-Attempt: 0 (not registered; register unique attempt before any implementation mutation)
+Attempt: 1 — V3-ROAD-003-M01-ATTEMPT-1, registered at immutable parent 533a0d3a90eb77ebaaad9f430efb0acc9135b8bd (CP1000 enrollment commit); disposable baseline fixtures use this verified parent
 Adoption: PARTIAL — production entry withheld; CP193 S1 PARTIAL, S2–S5 PASS; R1 UNRESOLVED; frozen candidate unchanged.
 Next action: Execute M01 per task record. Verify checkout and branch identity, single-writer ownership, clean state, trusted remote and baseline; register M01 attempt before mutation; obtain baseline actual full suite, vet, publication tests and scoped release inventory. Record exact results, split only if warranted, publish coherent checkpoint and promote next eligible bounded unit.
 HEAD: 03601221db91572cd803bb3c94b946a6dfe3fc25

@@ -3,7 +3,7 @@ Version: 3
 Package ID: V3-P002
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 1003
+Checkpoint: 1004
 Target repository: tamzrod/operation_cwal
 Branch: v3-release-preparation
 Trusted upstream: origin/v3-release-preparation
@@ -11,22 +11,22 @@ Enrollment baseline: 03601221db91572cd803bb3c94b946a6dfe3fc25
 Authority: Owner requested creation of a separate branch and arming for production readiness and downstream V3 default preparation on 2026-12-20. Authorized: V3-ROAD-003 bounded release engineering, isolated tests and publication to this branch only. No routine owner approval for authorized work. No main/PR/merge/tag/release publication, real downstream edits, host changes, permission escalation or autonomous child launches; independent adoption gates remain binding.
 Scope: V3-ROAD-003; one writer, 20K project target, 16K warning, separate operational/physical accounting, threshold 3, max split depth 3. Bare operation cwal is sole prompt; continue at verified boundaries.
 ## CURRENT
-Task: V3-P002-M04
-Status: IN_PROGRESS
-Task record: workflow/v3/tasks/V3-P002-M04.md
+Task: V3-P002-M05
+Status: PENDING_REGISTRATION
+Task record: workflow/v3/tasks/V3-P002-M05.md
 Role: release engineering implementer, not independent adoption reviewer
-Microtask: M04 idempotent install, update and rollback
-Attempt: 1 — V3-ROAD-003-M04-ATTEMPT-1, registered at immutable parent 24674a7d2cabcc7a67af5a9d7c58fb52558f7997 (M03 publication, verified equal to origin/v3-release-preparation); fixture verification uses a fresh unrelated local repository only
+Microtask: M05 explicit V2 to V3 migration
+Attempt: 0 (not registered; register unique attempt before any implementation mutation)
 Adoption: PARTIAL — production entry withheld; CP193 S1 PARTIAL, S2–S5 PASS; R1 UNRESOLVED; frozen candidate unchanged.
-Next action: Execute M04 per task record. Verify the trusted parent, register V3-ROAD-003-M04-ATTEMPT-1, then implement idempotent install/update/rollback with version pinning and integrity validation on the M03 bundle boundary. Exercise only disposable downstream fixtures. Record exact verification and promote the next eligible unit.
+Next action: Execute M05 per task record. Verify the trusted parent, register V3-ROAD-003-M05-ATTEMPT-1, then implement dry-run/backup/rollback migration preserving unfinished task and failure lineage, ICC provenance and permissions with no silent migration. Exercise only disposable downstream fixtures. Record exact verification and promote the next eligible unit.
 HEAD: 4afce68afc5f63c5cf756bf456e582da5029d7fa
-Baseline meaning: immutable M03 registration commit and CP1003 source parent. M03 evidence is in workflow/v3/tasks/V3-P002-M03.md and CP1003.
+Baseline meaning: immutable M03 registration commit and CP1003 source parent. M03 evidence is in workflow/v3/tasks/V3-P002-M03.md and CP1003. M04 evidence is in workflow/v3/tasks/V3-P002-M04.md and CP1004.
 ## Queued objectives
-- See roadmap/V3-ROAD-003-RELEASE.md. Promote M05 only after M04 verification.
+- See roadmap/V3-ROAD-003-RELEASE.md. Promote M06 only after M05 verification.
 ## Failure accounting
 Package failed attempts: 0 (new release package; no reset of V3-P001 history).
 Current task failed attempts: 0.
 Threshold: 3; maximum split depth: 3.
 Prior V3-P001 history and unknown outcomes remain untouched at 03601221db91572cd803bb3c94b946a6dfe3fc25; CP193 frozen adoption record and CP219 learning state preserved.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP1003.md
+Checkpoint record: workflow/v3/checkpoints/CP1004.md

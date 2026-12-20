@@ -12,11 +12,11 @@ Authority: Owner requested creation of a separate branch and arming for producti
 Scope: V3-ROAD-003; one writer, 20K project target, 16K warning, separate operational/physical accounting, threshold 3, max split depth 3. Bare operation cwal is sole prompt; continue at verified boundaries.
 ## CURRENT
 Task: V3-P002-M04
-Status: PENDING_REGISTRATION
+Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P002-M04.md
 Role: release engineering implementer, not independent adoption reviewer
 Microtask: M04 idempotent install, update and rollback
-Attempt: 0 (not registered; register unique attempt before any implementation mutation)
+Attempt: 1 — V3-ROAD-003-M04-ATTEMPT-1, registered at immutable parent 24674a7d2cabcc7a67af5a9d7c58fb52558f7997 (M03 publication, verified equal to origin/v3-release-preparation); fixture verification uses a fresh unrelated local repository only
 Adoption: PARTIAL — production entry withheld; CP193 S1 PARTIAL, S2–S5 PASS; R1 UNRESOLVED; frozen candidate unchanged.
 Next action: Execute M04 per task record. Verify the trusted parent, register V3-ROAD-003-M04-ATTEMPT-1, then implement idempotent install/update/rollback with version pinning and integrity validation on the M03 bundle boundary. Exercise only disposable downstream fixtures. Record exact verification and promote the next eligible unit.
 HEAD: 4afce68afc5f63c5cf756bf456e582da5029d7fa

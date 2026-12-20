@@ -306,3 +306,145 @@ func TestValidateCheckpointConsistency_LearningNarrativeState(t *testing.T) {
 		t.Errorf("ValidateCheckpointConsistency() failed for narrative learning state: %v", err)
 	}
 }
+
+// L13 compacted-ledger coverage. The compacted form replaces the historical
+// ledger with a pointer whose final entry is the registered attempt verbatim
+// plus completion evidence; the registration snapshot still pins the full
+// ledger immutably. Matched control: TestLearningPublication_CoherentTreeAccepted
+// pins the legacy full-ledger form, and every rejection below has its accepted
+// counterpart here.
+
+// pubCompactedLedger builds the canonical compacted Attempt field for the
+// fixture lesson: final entry verbatim + completion evidence + pointer.
+func pubCompactedLedger(tail string) string {
+	return pubID + " registered locally at parent " + pubParentSHA + tail +
+		"; historical ledger preserved in workflow/v3/tasks/" + learningTask +
+		".md and checkpoint records CP197–CP204."
+}
+
+// writeCompactedPubTree materializes a coherent candidate tree whose completed
+// state carries the compacted ledger form.
+func writeCompactedPubTree(t *testing.T, dir string) {
+	t.Helper()
+	writePubTree(t, dir)
+	mutatePubFile(t, dir, "state.md",
+		"Attempt: "+pubLedger(" before mutation and completed at CP205 (evidence)."),
+		"Attempt: "+pubCompactedLedger(" before mutation and completed at CP205 (evidence)"))
+}
+
+// TestLearningPublication_CompactedLedgerAccepted pins the L13 extension: a
+// tree whose completed ledger is compacted to a pointer with the registered
+// final entry verbatim plus completion evidence is accepted. Matched control:
+// the legacy full-ledger form (TestLearningPublication_CoherentTreeAccepted).
+func TestLearningPublication_CompactedLedgerAccepted(t *testing.T) {
+	dir := t.TempDir()
+	writeCompactedPubTree(t, dir)
+	fixed, err := LearningPublication(dir, pubNumber, pubRegSHA, pubParentSHA)
+	if err != nil {
+		t.Fatalf("LearningPublication() failed for compacted-ledger tree: %v", err)
+	}
+	if !strings.Contains(string(fixed), "Attempt: "+pubCompactedLedger(" before mutation and completed at CP205 (evidence)")) {
+		t.Errorf("corrected state lost the compacted ledger; got:\n%s", fixed)
+	}
+}
+
+// TestLearningPublication_CompactedLedgerWrongParentRejected pins that a
+// compacted final entry naming a parent other than the bound registration
+// parent is refused. Matched control: the correct-parent tree above.
+func TestLearningPublication_CompactedLedgerWrongParentRejected(t *testing.T) {
+	dir := t.TempDir()
+	writeCompactedPubTree(t, dir)
+	mutatePubFile(t, dir, "state.md",
+		pubID+" registered locally at parent "+pubParentSHA+" before mutation and completed at CP205 (evidence)",
+		pubID+" registered locally at parent "+strings.Repeat("9", 40)+" before mutation and completed at CP205 (evidence)")
+	_, err := LearningPublication(dir, pubNumber, pubRegSHA, pubParentSHA)
+	if err == nil || !strings.Contains(err.Error(), "completed attempt does not match registration") {
+		t.Errorf("expected wrong-parent rejection, got %v", err)
+	}
+}
+
+// TestLearningPublication_CompactedLedgerMissingCompletionRejected pins that a
+// compacted ledger without the CP205 completion evidence cannot claim
+// completion. Matched control: the accepted compacted tree above.
+func TestLearningPublication_CompactedLedgerMissingCompletionRejected(t *testing.T) {
+	dir := t.TempDir()
+	writeCompactedPubTree(t, dir)
+	mutatePubFile(t, dir, "state.md",
+		" before mutation and completed at CP205 (evidence); historical ledger preserved",
+		" before mutation; historical ledger preserved")
+	_, err := LearningPublication(dir, pubNumber, pubRegSHA, pubParentSHA)
+	if err == nil || !strings.Contains(err.Error(), "completed attempt does not match registration") {
+		t.Errorf("expected missing-completion rejection, got %v", err)
+	}
+}
+
+// TestLearningPublication_CompactedLedgerPointerRepeatingIDRejected pins that a
+// pointer repeating the attempt ID fails the single-occurrence check. Matched
+// control: the accepted compacted tree above.
+func TestLearningPublication_CompactedLedgerPointerRepeatingIDRejected(t *testing.T) {
+	dir := t.TempDir()
+	writeCompactedPubTree(t, dir)
+	mutatePubFile(t, dir, "state.md",
+		"; historical ledger preserved in workflow/v3/tasks/",
+		"; see "+pubID+"; historical ledger preserved in workflow/v3/tasks/")
+	_, err := LearningPublication(dir, pubNumber, pubRegSHA, pubParentSHA)
+	if err == nil || !strings.Contains(err.Error(), "completed attempt does not match registration") {
+		t.Errorf("expected repeated-ID rejection, got %v", err)
+	}
+}
+
+// TestLearningPublication_CompactedLedgerPointerLaterIDRejected pins that a
+// pointer smuggling a later learning ID fails the last-ID-wins check. Matched
+// control: the accepted compacted tree above.
+func TestLearningPublication_CompactedLedgerPointerLaterIDRejected(t *testing.T) {
+	dir := t.TempDir()
+	writeCompactedPubTree(t, dir)
+	mutatePubFile(t, dir, "state.md",
+		"; historical ledger preserved in workflow/v3/tasks/",
+		"; superseded by V3-ROAD-002-L10-ATTEMPT-1; historical ledger preserved in workflow/v3/tasks/")
+	_, err := LearningPublication(dir, pubNumber, pubRegSHA, pubParentSHA)
+	if err == nil || !strings.Contains(err.Error(), "conflicting completion evidence") {
+		t.Errorf("expected later-ID rejection, got %v", err)
+	}
+}
+
+// TestExtractCheckpointIdentity_CompactedLedgerResolvesFinalOrdinal pins the
+// R10-preserving contract: the compacted ledger form resolves through
+// extractCheckpointIdentity to the final entry's ordinal. Matched control: the
+// legacy full-ledger form parses identically (TestExtractCheckpointIdentity_
+// LearningLedgerLastIDWins).
+func TestExtractCheckpointIdentity_CompactedLedgerResolvesFinalOrdinal(t *testing.T) {
+	content := "# CWAL V3 State\nVersion: 3\nPackage ID: V3-P001\nExecution: ARMED_AUTONOMOUS\nCheckpoint: 205\n\n" +
+		"## CURRENT\nTask: " + learningTask + "\nStatus: IN_PROGRESS\nAttempt: " +
+		pubCompactedLedger(" before mutation and completed at CP205 (evidence)") + "\n"
+	identity, err := extractCheckpointIdentity(content)
+	if err != nil {
+		t.Fatalf("extractCheckpointIdentity() failed for compacted ledger: %v", err)
+	}
+	if !identity.HasAttempt || identity.Attempt != 1 {
+		t.Errorf("expected attempt 1 from compacted final ID, got %d (hasAttempt=%v)", identity.Attempt, identity.HasAttempt)
+	}
+}
+
+// TestValidateCheckpointConsistency_CompactedLedgerState pins the end-to-end
+// reconciliation path for a governance state carrying the compacted ledger.
+// Matched control: TestValidateCheckpointConsistency_LearningNarrativeState.
+func TestValidateCheckpointConsistency_CompactedLedgerState(t *testing.T) {
+	dir := t.TempDir()
+	state := "# CWAL V3 State\nVersion: 3\nPackage ID: V3-P001\nStatus: TASK_IN_PROGRESS\nExecution: ARMED_AUTONOMOUS\nCheckpoint: 205\n\n" +
+		"## CURRENT\nTask: " + learningTask + "\nStatus: IN_PROGRESS\nAttempt: " +
+		pubCompactedLedger(" before mutation and completed at CP205 (evidence)") + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "state.md"), []byte(state), 0644); err != nil {
+		t.Fatalf("write state: %v", err)
+	}
+	tasks := filepath.Join(dir, "tasks")
+	if err := os.MkdirAll(tasks, 0755); err != nil {
+		t.Fatalf("mkdir tasks: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(tasks, learningTask+".md"), []byte("# task\n"), 0644); err != nil {
+		t.Fatalf("write task record: %v", err)
+	}
+	if err := ValidateCheckpointConsistency(dir); err != nil {
+		t.Errorf("ValidateCheckpointConsistency() failed for compacted learning state: %v", err)
+	}
+}

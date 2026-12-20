@@ -63,8 +63,17 @@ func LearningPublication(dir string, number int, registration, parent string) ([
 	id, lesson := ids[0][0], ids[0][1]
 	registered := id + " registered locally at parent " + parent
 	before, after := field(reg, "Attempt"), field(state, "Attempt")
+	// The completed ledger either preserves the registered historical ledger
+	// verbatim (legacy form) or compacts it into a pointer whose final entry is
+	// the registered attempt verbatim plus completion evidence (compacted form,
+	// L13). In both forms the final learning ID supplies the R10 ordinal and
+	// the registration snapshot pins the full historical ledger immutably; the
+	// existing single-ID, last-ID-wins and completion-count checks below keep
+	// the pointer from smuggling or duplicating attempt identities.
+	legacyPrefix := strings.TrimSuffix(before, ".") + " and completed at " + cp + " "
+	compactedPrefix := registered + " before mutation and completed at " + cp + " "
 	if !strings.HasSuffix(before, registered+" before mutation.") || strings.Count(before, id) != 1 ||
-		!strings.HasPrefix(after, strings.TrimSuffix(before, ".")+" and completed at "+cp+" ") || strings.Count(after, id) != 1 ||
+		(!strings.HasPrefix(after, legacyPrefix) && !strings.HasPrefix(after, compactedPrefix)) || strings.Count(after, id) != 1 ||
 		!strings.Contains(record, "Attempt "+registered+" (registration commit "+registration+") before mutation, then completed.") ||
 		!strings.HasPrefix(field(reg, "Microtask"), lesson+" ") {
 		return nil, fmt.Errorf("completed attempt does not match registration")

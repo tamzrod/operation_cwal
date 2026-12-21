@@ -50,7 +50,7 @@ For each unique finding: stable ID/signature, unit/attempt, immutable baseline, 
 
 ## Owner-requested next study — simplify the resume path (2026-12-22)
 
-Queue this study at the next verified checkpoint after the current attempt is finished or safely reconciled. Do not interrupt, replace, re-register, or claim completion of that attempt. Allocate the next eligible learning ID from CURRENT; this amendment alone does not select or activate a task.
+Owner-directed slot: let two learning tasks finish and publish their verified checkpoints after CP240. Earliest insertion is after CP242, before registering the following task if the branch is clean and no next attempt has started. If an attempt is already active at that boundary, preserve it and wait for the next clean publication rather than replacing it. Do not interrupt, replace, re-register, or claim completion of that attempt. Allocate the next eligible learning ID from CURRENT; this amendment alone does not select or activate a task.
 
 **Hypothesis:** A small, deterministically derived resume card can provide the current task and attempt, last verified checkpoint, next action, blockers, and exact evidence pointers without reading the full ledger on every resume. Preserve the original evidence in immutable checkpoints/Git. The card must not become a second source of execution authority or bypass the existing router, registration, or publication guards.
 

@@ -12,11 +12,11 @@ Authority: Owner requested creation of a separate branch and arming for producti
 Scope: V3-ROAD-003; one writer, 20K project target, 16K warning, separate operational/physical accounting, threshold 3, max split depth 3. Bare operation cwal is sole prompt; continue at verified boundaries.
 ## CURRENT
 Task: V3-P002-M07
-Status: PENDING_REGISTRATION
+Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P002-M07.md
 Role: release engineering implementer, not independent adoption reviewer
 Microtask: M07 Linux and native Windows portability
-Attempt: 0 (not registered; register unique attempt before any implementation mutation)
+Attempt: 1 — V3-ROAD-003-M07-ATTEMPT-1, registered at immutable parent 87f8efe499c9b82c15537b99a0c3fbe2501c3efc (CP1006 publication, verified equal to origin/v3-release-preparation after one trusted fetch); this host is Linux only, so native Windows tests cannot be executed here and the Windows portability claim remains blocked until actually run
 Adoption: PARTIAL — production entry withheld; CP193 S1 PARTIAL, S2–S5 PASS; R1 UNRESOLVED; frozen candidate unchanged.
 Next action: Execute M07 per task record. Verify the trusted parent, register V3-ROAD-003-M07-ATTEMPT-1, then inventory and replace demonstrated platform-specific dependencies with native runtime and installer tests on each claimed platform; not-run platforms remain explicit and block claims. Record exact verification and promote the next eligible unit.
 HEAD: 4afce68afc5f63c5cf756bf456e582da5029d7fa

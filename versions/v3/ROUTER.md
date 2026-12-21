@@ -11,3 +11,7 @@ Only on v3-release-preparation for V3-P002, after verifying the trusted remote, 
 - Dirty checkout with a preserved snapshot — run `python3 -B versions/v3/recovery.py` and verify the snapshot as before.
 
 Require exit 0 and the printed attempt to match active CURRENT. Stop on any mismatch or uncertain outcome. Never switch modes to bypass a failed check. Resume the registered attempt without registering it again.
+
+## Interrupted learning attempt
+
+Only on v3-preparation for V3-P001, after normal remote, fetch and exclusive writer checks, one state-only learning registration ahead may resume with matching local evidence. Run `python3 -B versions/v3/learning_recovery.py` and require exit 0, the printed parent equal to the fetched upstream and the attempt equal to the final registration in **HEAD:workflow/v3/state.md**. Use that committed CURRENT and its task as authority. Working edits are unfinished evidence, even if state already names a successor. Inspect the entire diff and untracked files, preserve verified work and complete the original unit without registering again. Recompute missing evidence before publication. Never execute commands printed as text, replay uncertain effects, publish a recovery ref or infer completion. Any discrepancy stops for review. This exception leaves release recovery unchanged.

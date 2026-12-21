@@ -27,7 +27,7 @@ const version = "0.1.0"
 type RuntimeConfig struct {
 	PackageID         string
 	Branch            string
-	TrustedRepository string // Trusted owner/repository target; empty means unconstrained
+	TrustedRepository string // Trusted owner/repository target; defaults to committed state
 	TrustedUpstream   string
 	TargetTokens      int
 	WarningTokens     int
@@ -158,6 +158,15 @@ func (r *Runtime) stateFilePath() (string, error) {
 func main() {
 	config := parseFlags()
 
+	// V3-P002-M02: identity flags are configuration, never a hardcoded
+	// contract. Empty identity fields resolve from the unique non-empty
+	// declarations in the repository's V3 state record; any unset field that
+	// cannot be resolved fails closed before any runtime effect. Explicitly
+	// passed flags are never substituted.
+	if err := resolveIdentityDefaults(config); err != nil {
+		log.Fatalf("Failed to resolve identity defaults: %v", err)
+	}
+
 	if config.Verbose {
 		log.SetFlags(log.LstdFlags | log.Lshortfile)
 	} else {
@@ -188,10 +197,10 @@ func main() {
 func parseFlags() *RuntimeConfig {
 	config := &RuntimeConfig{}
 
-	flag.StringVar(&config.PackageID, "package", "V3-P001", "Package ID")
-	flag.StringVar(&config.Branch, "branch", "v3-preparation", "Target branch")
-	flag.StringVar(&config.TrustedRepository, "repository", "", "Trusted owner/repository target (e.g. tamzrod/operation_cwal); empty means unconstrained")
-	flag.StringVar(&config.TrustedUpstream, "upstream", "origin/v3-preparation", "Trusted upstream")
+	flag.StringVar(&config.PackageID, "package", "", "Package ID (empty: resolved from the repository's V3 state record)")
+	flag.StringVar(&config.Branch, "branch", "", "Target branch (empty: resolved from the repository's V3 state record)")
+	flag.StringVar(&config.TrustedRepository, "repository", "", "Trusted owner/repository target (e.g. tamzrod/operation_cwal); defaults to committed state")
+	flag.StringVar(&config.TrustedUpstream, "upstream", "", "Trusted upstream (empty: resolved from the repository's V3 state record)")
 	flag.IntVar(&config.TargetTokens, "target-tokens", 20000, "Context budget target tokens")
 	flag.IntVar(&config.WarningTokens, "warning-tokens", 16000, "Context budget warning threshold")
 	flag.IntVar(&config.MaxRetries, "max-retries", 3, "Maximum retry attempts")
@@ -327,6 +336,20 @@ func NewRuntime(config *RuntimeConfig) (*Runtime, error) {
 		runtime.budgetEnforcer,
 		runtime.watchdog,
 	)
+
+	// V3-P002-M02: the publication target is explicit configuration derived
+	// from the trusted upstream (remote/branch). An empty upstream leaves the
+	// target unconfigured, so publication fails closed at push time; a
+	// malformed upstream fails here, before any runtime effect.
+	if config.TrustedUpstream != "" {
+		remote, branch, found := strings.Cut(config.TrustedUpstream, "/")
+		if !found || remote == "" || branch == "" {
+			return nil, fmt.Errorf("invalid trusted upstream %q: expected remote/branch", config.TrustedUpstream)
+		}
+		if err := runtime.checkpoint.SetPublicationTarget(remote, branch); err != nil {
+			return nil, fmt.Errorf("publication target from trusted upstream: %w", err)
+		}
+	}
 
 	return runtime, nil
 }
@@ -494,6 +517,20 @@ func (r *Runtime) reconcile() error {
 	}
 	if r.checkpoint != nil {
 		r.checkpoint.SetRepoRoot(result.RepoRoot)
+		// V3-P002-M02: the consolidated result is the sole upstream authority
+		// for this invocation; when it resolved a trusted upstream, the
+		// publication target is (re)derived from it. An empty resolved
+		// upstream keeps any flag-derived target; publication itself still
+		// fails closed without a valid configured target.
+		if result.Upstream != "" {
+			remote, branch, found := strings.Cut(result.Upstream, "/")
+			if !found || remote == "" || branch == "" {
+				return fmt.Errorf("invalid resolved upstream %q: expected remote/branch", result.Upstream)
+			}
+			if err := r.checkpoint.SetPublicationTarget(remote, branch); err != nil {
+				return fmt.Errorf("publication target from resolved upstream: %w", err)
+			}
+		}
 	}
 	// The consolidated result is the sole root authority for this invocation:
 	// later phases must reuse its resolution, never an earlier independent one.
@@ -1715,7 +1752,12 @@ func (r *Runtime) checkGitStatus() (string, error) {
 }
 
 // fetchUpstream fetches from the trusted upstream from the repository root.
+// The upstream is explicit configuration (V3-P002-M02); an empty upstream
+// fails closed instead of fetching a built-in default.
 func (r *Runtime) fetchUpstream() error {
+	if strings.TrimSpace(r.config.TrustedUpstream) == "" {
+		return fmt.Errorf("trusted upstream is not configured")
+	}
 	root, err := r.repositoryRoot()
 	if err != nil {
 		return err

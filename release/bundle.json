@@ -1,0 +1,75 @@
+{
+  "manifest_version": 1,
+  "bundle_version": "0.1.0",
+  "governance_version": "v3",
+  "description": "Reusable CWAL V3 release bundle for fresh, unarmed downstream repositories. Carries runtime and governance assets only; no project state, attempts, checkpoint history, recovery refs, credentials, host controls or build output.",
+  "source": {
+    "repository": "tamzrod/operation_cwal",
+    "branch": "v3-release-preparation"
+  },
+  "verbatim": [
+    { "path": "LICENSE", "type": "file" },
+    { "path": "runtime/v3", "type": "tree", "exclude": ["coverage.out"] }
+  ],
+  "templates": [
+    { "target": "AGENTS.md", "source": "templates/AGENTS.md", "version": "0.1.0" },
+    { "target": "README.md", "source": "templates/README.md", "version": "0.1.0" },
+    { "target": "versions/v3/ROUTER.md", "source": "templates/versions/v3/ROUTER.md", "version": "0.1.0" },
+    { "target": "versions/v3/EXECUTE.md", "source": "templates/versions/v3/EXECUTE.md", "version": "0.1.0" },
+    { "target": "workflow/v3/state.md", "source": "templates/workflow/v3/state.md", "version": "0.1.0" }
+  ],
+  "excluded": {
+    "prefixes": [
+      "workflow/",
+      "roadmap/",
+      "planning/",
+      "research/",
+      "ICC/",
+      "versions/v1/",
+      "versions/v2/",
+      "docs/",
+      "templates/",
+      ".cwal/",
+      ".git/"
+    ],
+    "files": [
+      "AGENTS.md",
+      "README.md",
+      "BLACK_SHEEP_WALL.md",
+      "operation cwal.md",
+      "the gathering.md",
+      "there is no cow level.md",
+      "test_issue3_fix.py",
+      "test_issue3_regression.py",
+      "versions/v3/ROUTER.md",
+      "versions/v3/EXECUTE.md",
+      "versions/v3/recovery.py"
+    ],
+    "patterns": [
+      "**/coverage.out",
+      "**/.env",
+      "**/*.pem",
+      "**/id_rsa*",
+      "**/*credential*"
+    ],
+    "git_refs": [
+      "refs/cwal/recovery/**"
+    ]
+  },
+  "placeholders": [
+    "{{PACKAGE_ID}}",
+    "{{REPOSITORY}}",
+    "{{BRANCH}}",
+    "{{UPSTREAM}}",
+    "{{BUNDLE_VERSION}}",
+    "{{GOVERNANCE_VERSION}}"
+  ],
+  "unarmed_requirements": [
+    "workflow/v3/state.md declares Execution: NONE and Checkpoint: 0",
+    "workflow/v3/state.md declares an empty CURRENT Task",
+    "identity fields (Package ID, Branch, Target repository, Trusted upstream) resolve from the target repository's own Git facts and are never inherited from the source repository",
+    "no armed authority token (ARMED_AUTONOMOUS, OWNER_AUTHORIZED) appears in any rendered governance or state asset",
+    "no source repository identity (tamzrod/operation_cwal) appears in any rendered governance or state asset",
+    "no attempt identifiers, checkpoint history or task records are rendered"
+  ]
+}

@@ -72,6 +72,9 @@ func mt07FixtureRepo(t *testing.T) (string, string) {
 func mt07NewCheckpointManager(root string) *AtomicCheckpoint {
 	controller := NewController("test-package")
 	ac := NewAtomicCheckpoint(controller, nil, nil, nil)
+	if err := ac.SetPublicationTarget("origin", "v3-preparation"); err != nil {
+		panic(err)
+	}
 	ac.SetRepoRoot(root)
 	return ac
 }

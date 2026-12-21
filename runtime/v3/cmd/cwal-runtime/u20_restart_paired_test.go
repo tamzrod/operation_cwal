@@ -346,7 +346,7 @@ func TestU20RestartPairedCoversLines48To50(t *testing.T) {
 			waitFor: func(t *testing.T, f *u20Fixture) {
 				u08WaitFor(t, "claim", func() bool {
 					b, err := os.ReadFile(filepath.Join(f.root, ".cwal", "attempts", u20AttemptID+".json"))
-					return err == nil && strings.Contains(string(b), "execution_claimed_at")
+					return err == nil && hasPersistedExecutionClaim(b)
 				})
 			},
 			assertInterrupt: func(t *testing.T, f *u20Fixture, snap u20Trace) {
@@ -381,11 +381,11 @@ func TestU20RestartPairedCoversLines48To50(t *testing.T) {
 		{
 			// Line 50, before preparation: worker result proven but no publication
 			// record yet; the uncommitted edit blocks the restart at Phase 1.
-			name: "before-preparation", fakeBody: u20FakeBody, gate: "cat-file",
+			name: "before-preparation", fakeBody: u20FakeBody, gate: "--no-optional-locks cat-file blob",
 			waitFor: func(t *testing.T, f *u20Fixture) {
 				u08WaitFor(t, "seal cat-file", func() bool {
 					b, err := os.ReadFile(f.gitLog)
-					return err == nil && strings.Contains(string(b), "cat-file")
+					return err == nil && strings.Contains(string(b), "--no-optional-locks cat-file blob")
 				})
 			},
 			assertInterrupt: func(t *testing.T, f *u20Fixture, snap u20Trace) {

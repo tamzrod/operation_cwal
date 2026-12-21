@@ -1161,7 +1161,7 @@ func publicationGitIsAncestor(repoRoot, ancestorSHA, descendantSHA string) (bool
 // error, never a positional guess over unrelated matching refs. An unreachable
 // remote is an error, never an empty success.
 func publicationRemoteSHA(repoRoot, upstream string) (string, error) {
-	output, err := publicationGitOutput(repoRoot, "ls-remote", upstreamRemote(upstream), upstreamBranch(upstream))
+	output, err := publicationGitOutput(repoRoot, "ls-remote", upstreamRemote(upstream), "refs/heads/"+upstreamBranch(upstream))
 	if err != nil {
 		return "", err
 	}

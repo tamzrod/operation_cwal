@@ -104,6 +104,9 @@ func mt07CLIRuntime(t *testing.T, root string) *Runtime {
 	}
 
 	runtime.checkpoint = v3.NewAtomicCheckpoint(controller, nil, nil, nil)
+	if err := runtime.checkpoint.SetPublicationTarget("origin", "v3-preparation"); err != nil {
+		panic(err)
+	}
 
 	// U18: publication claims are owned — mirror the production bootstrap,
 	// which retains invocation ownership through publication (U06). Cleanup

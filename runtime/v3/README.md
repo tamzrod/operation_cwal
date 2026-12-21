@@ -9,6 +9,8 @@
 
 The CWAL runtime provides a standalone executable entry point that integrates the existing R1–R5 Go runtime components into a unified operational system. This implementation addresses the CP32 finding that tool repetition remains uncontrolled because the implemented Go controller and watchdog are not yet governing actual OpenCode execution.
 
+**Release default:** the CWAL release bundle (`release/`) installs V3 as the default governance for newly initialized downstream packages; explicit V1/V2 and unfinished version pins are preserved and never auto-migrated.
+
 ## Architecture
 
 The runtime integrates five core components:

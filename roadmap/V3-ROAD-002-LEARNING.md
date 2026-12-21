@@ -47,3 +47,13 @@ One repository-scoped writer; verify real lock/attempt ownership, trusted branch
 
 ## Evidence
 For each unique finding: stable ID/signature, unit/attempt, immutable baseline, actual commands/exits, evidence hash/ref, expected and observed behavior, metrics or UNKNOWN, retained/rejected/deferred disposition, successor. Do not publish private transcripts. Distinguish practical learning observations from frozen research acceptance.
+
+## Owner-requested next study — simplify the resume path (2026-12-22)
+
+Queue this study at the next verified checkpoint after the current attempt is finished or safely reconciled. Do not interrupt, replace, re-register, or claim completion of that attempt. Allocate the next eligible learning ID from CURRENT; this amendment alone does not select or activate a task.
+
+**Hypothesis:** A small, deterministically derived resume card can provide the current task and attempt, last verified checkpoint, next action, blockers, and exact evidence pointers without reading the full ledger on every resume. Preserve the original evidence in immutable checkpoints/Git. The card must not become a second source of execution authority or bypass the existing router, registration, or publication guards.
+
+**First slice:** Compare the current full read set against a read-only resume-card prototype on matched disposable fixtures using the same model, settings, task, and checks. Use CP220 (23,027 bytes after compaction) and CP240 (119,927 bytes at registration) as historical context only; measure the tested baseline directly. Include clean continuation, a registered interrupted attempt, and stale or conflicting evidence that must still block. Compare correct task/attempt selection, attempts or effects duplicated (must be zero), accepted output, required read bytes, actual input tokens including cached versus newly processed when available, and wall time per verified checkpoint. Record unavailable telemetry as UNKNOWN. Add a growing-history fixture to test that routine reads stay bounded while records remain retrievable by pointer.
+
+**Exit:** Retain only if correctness and fail-closed behavior match baseline and the resume path is measurably simpler or cheaper. Otherwise record the result and reject or narrow the idea. No live rollout, changes to existing counters or evidence, broad compaction, or approval/gate changes. Publish the experiment result and choose the next task through the normal checkpoint path.

@@ -124,6 +124,24 @@ class InstallFixtureTest(unittest.TestCase):
         self.assertIn("REPAIRED", result.stdout)
         self.assertTrue((fixture / "AGENTS.md").is_file())
 
+    def test_update_requires_complete_rollback_source(self):
+        fixture = make_fixture(self.tmp)
+        self.assertEqual(run_install("install", fixture).returncode, 0)
+        before = record_of(fixture)
+        upgraded = upgraded_bundle(self.tmp)
+        (fixture / "AGENTS.md").unlink()
+        result = run_install("update", fixture, upgraded)
+        self.assertRejected(result, "missing managed file")
+        self.assertEqual(record_of(fixture), before)
+        self.assertFalse((fixture / ".cwal/rollback").exists())
+        self.assertFalse((fixture / "AGENTS.md").exists())
+        # Repair from the pinned bundle, then upgrade and roll back.
+        self.assertEqual(run_install("install", fixture).returncode, 0)
+        self.assertEqual(run_install("update", fixture, upgraded).returncode, 0)
+        self.assertEqual(run_install("rollback", fixture).returncode, 0)
+        self.assertEqual(record_of(fixture), before)
+        self.assertTrue((fixture / "AGENTS.md").is_file())
+
     def test_install_refuses_user_modified_file(self):
         fixture = make_fixture(self.tmp)
         self.assertEqual(run_install("install", fixture).returncode, 0)

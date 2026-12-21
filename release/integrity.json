@@ -2,7 +2,7 @@
   "bundle": {
     "MANIFEST.md": "4f0539be5fbf0b1d6461d83eb54a7d8ea595de20f91e8bc2ac2c88d4e90f512e",
     "bundle.json": "48a34400a513d177f0d7ae44d2c28ee37f24cfd48c4886532a5cad22b1d45426",
-    "install.py": "7fa0b8be6a7e192a0a6d771259a3ae977227532f98536dae075d787e7371a98b",
+    "install.py": "f35637af354cd14647f5083585c3c7dcc03e35967267d6d66b4ee436be4b5c58",
     "make_integrity.py": "43d5efd590da8cda16f769162c18a337cb89c61bf1c3c5c74f2a206ef5805691",
     "migrate.py": "8669be0991d0d68d9f0312ec1c2576863fe98689ce5e12b927b975cb613f5e89",
     "render.py": "77ac6bffe2eba185fbbef693f0175fc793f8f3d2a722fa99fd87ef27ac8089e0",

@@ -316,6 +316,10 @@ def cmd_update(args):
               "(update moves only between pinned versions; no changes)")
         return
     missing, modified = verify_managed(target, record["files"])
+    if missing:
+        render.reject(f"missing managed file(s): {missing}; cannot create a complete "
+                      f"rollback backup. Run install with pinned bundle {old_version} "
+                      "to repair before updating")
     if modified:
         render.reject(f"user-modified managed file(s): {modified}; refusing to overwrite "
                       "(resolve the conflict manually)")

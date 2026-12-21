@@ -1,4 +1,5 @@
-"""Check a local recovery snapshot. No branch, index or worktree writes."""
+"""Check a clean registration or local recovery snapshot. No branch, index or worktree writes."""
+import argparse
 from pathlib import Path
 import re
 import subprocess
@@ -12,8 +13,12 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def git_raw(*args):
+    return subprocess.check_output(['git', '--no-optional-locks', *args], timeout=15).decode()
+
+
 def git(*args):
-    return subprocess.check_output(['git', '--no-optional-locks', *args], timeout=15).decode().strip()
+    return git_raw(*args).strip()
 
 
 def field(text, key):
@@ -26,8 +31,8 @@ def registration(head, parent):
     require(git('rev-list', '--parents', '-1', head) == head + ' ' + parent and
             git('diff', '--name-only', parent, head) == STATE and
             not git('diff', '--summary', parent, head), 'not a single registration')
-    old = git('show', parent + ':' + STATE)
-    new = git('show', head + ':' + STATE)
+    old = git_raw('show', parent + ':' + STATE)
+    new = git_raw('show', head + ':' + STATE)
     require(new.count('## CURRENT\n') == 1, 'ambiguous CURRENT')
     header, current = new.split('## CURRENT\n')
     current = current.split('\n## ')[0]
@@ -48,7 +53,10 @@ def registration(head, parent):
     attempt = 'V3-ROAD-003-' + unit.removeprefix('V3-P002-') + '-ATTEMPT-1'
     entry = field(new, 'Attempt')
     before = field(old, 'Attempt')
-    require(before.startswith('0 ') and entry.startswith('1 ') and parent in entry and
+    require(field(current, 'Attempt') == entry and
+            old.count('Status: PENDING_REGISTRATION\n') == 1 and
+            field(old.split('## CURRENT\n')[-1].split('\n## ')[0], 'Status') == 'PENDING_REGISTRATION' and
+            before.startswith('0 ') and entry.startswith('1 ') and parent in entry and
             re.findall(r'V3-ROAD-[\w.-]+-ATTEMPT-\d+', entry) == [attempt] and
             old.replace('Status: PENDING_REGISTRATION\n', 'Status: IN_PROGRESS\n').replace(
                 'Attempt: ' + before, 'Attempt: ' + entry) == new, 'registration mismatch')
@@ -71,7 +79,7 @@ def paths():
     return changed
 
 
-def verify():
+def verify(clean=False):
     require(Path(git('rev-parse', '--show-toplevel')) == Path.cwd() and
             git('branch', '--show-current') == 'v3-release-preparation' and
             git('rev-parse', '--abbrev-ref', '@{u}') == 'origin/v3-release-preparation' and
@@ -80,6 +88,21 @@ def verify():
     head, parent = git('rev-parse', 'HEAD'), git('rev-parse', '@{u}')
     attempt = registration(head, parent)
     ref = 'refs/cwal/recovery/' + head
+    if clean:
+        for marker in ('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge',
+                       'rebase-apply', 'sequencer', 'BISECT_START'):
+            require(not Path(git('rev-parse', '--git-path', marker)).exists(),
+                    'unfinished Git operation: ' + marker)
+        # A snapshot means edits may be missing even when status looks clean.
+        require(not git('for-each-ref', '--format=%(refname)', ref),
+                'existing recovery snapshot requires review')
+        require(not git('status', '--porcelain=v1', '--untracked-files=all',
+                        '--ignore-submodules=none'), 'checkout is not clean')
+        require(not re.search(r'(?m)^[a-zS] ', git('ls-files', '-v')),
+                'hidden index changes cannot be ruled out')
+        require(git('rev-parse', 'HEAD', '@{u}').splitlines() == [head, parent],
+                'registration moved')
+        return attempt, head
     seal = git('rev-parse', '--verify', ref)
     require(git('rev-list', '--parents', '-1', seal) == seal + ' ' + head and
             git('log', '-1', '--format=%s', seal) == 'Interrupted ' + attempt,
@@ -96,6 +119,9 @@ def verify():
 
 if __name__ == '__main__':
     try:
-        print(*verify())
+        parser = argparse.ArgumentParser(allow_abbrev=False)
+        parser.add_argument('--clean', action='store_true',
+                            help='require a clean registration without a snapshot')
+        print(*verify(clean=parser.parse_args().clean))
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         sys.exit('Recovery blocked: ' + str(error))

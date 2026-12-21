@@ -12,11 +12,11 @@ Authority: Owner requested creation of a separate branch and arming for producti
 Scope: V3-ROAD-003; one writer, 20K project target, 16K warning, separate operational/physical accounting, threshold 3, max split depth 3. Bare operation cwal is sole prompt; continue at verified boundaries.
 ## CURRENT
 Task: V3-P002-M09
-Status: PENDING_REGISTRATION
+Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P002-M09.md
 Role: release engineering implementer coordinating independent review, not self-certifying reviewer
 Microtask: M09 release candidate freeze and independent review
-Attempt: 0 (not registered; register unique attempt before any implementation mutation)
+Attempt: 1 — V3-ROAD-003-M09-ATTEMPT-1, registered at immutable parent ecaa956f4f962dac76a4fb73930ea6592e97ec2e (CP1008 publication, verified equal to origin/v3-release-preparation after one trusted fetch); release candidate freeze, full fresh suite and independent review packet; no self-certification of independent acceptance
 Adoption: PARTIAL — production entry withheld; CP193 S1 PARTIAL, S2–S5 PASS; R1 UNRESOLVED; frozen candidate unchanged.
 Next action: Execute M09 per task record. Verify the trusted parent, register V3-ROAD-003-M09-ATTEMPT-1, then freeze the exact release candidate SHA on this branch and run the full fresh suite (Go vet/test, release installer/renderer/migration/default, publication) against it, recording exact commands and exits; prepare the independent review packet over original gate obligations (CP193 S1–S5, R1 with original incident evidence or explicitly versioned owner disposition) plus release-specific acceptance (M01–M08 evidence) and frozen-candidate lineage; no self-certification — at the independent boundary preserve evidence and the exact next action. Record exact verification and promote the next eligible unit.
 HEAD: 4afce68afc5f63c5cf756bf456e582da5029d7fa

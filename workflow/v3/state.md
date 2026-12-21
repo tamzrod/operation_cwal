@@ -12,11 +12,11 @@ Authority: Owner requested creation of a separate branch and arming for producti
 Scope: V3-ROAD-003; one writer, 20K project target, 16K warning, separate operational/physical accounting, threshold 3, max split depth 3. Bare operation cwal is sole prompt; continue at verified boundaries.
 ## CURRENT
 Task: V3-P002-M08
-Status: PENDING_REGISTRATION
+Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P002-M08.md
 Role: release engineering implementer, not independent adoption reviewer
 Microtask: M08 isolated downstream pilot
-Attempt: 0 (not registered; register unique attempt before any implementation mutation)
+Attempt: 1 — V3-ROAD-003-M08-ATTEMPT-1, registered at immutable parent 6acd1c7326bc6d822a0b3145df3756f40ab8c1ef (CP1007 publication, verified equal to origin/v3-release-preparation after one trusted fetch); disposable representative fixtures only, no live downstream repository mutated
 Adoption: PARTIAL — production entry withheld; CP193 S1 PARTIAL, S2–S5 PASS; R1 UNRESOLVED; frozen candidate unchanged.
 Next action: Execute M08 per task record. Verify the trusted parent, register V3-ROAD-003-M08-ATTEMPT-1, then run the isolated downstream pilot on disposable representative EMS Controller and MCS Enterprise fixtures: fresh install and upgrade, an actual bounded task through a verified checkpoint/publication, fresh-context continuation, wrong-target refusal and crash/recovery; no live downstream repository mutated. Record exact verification and promote the next eligible unit.
 HEAD: 4afce68afc5f63c5cf756bf456e582da5029d7fa

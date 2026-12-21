@@ -12,11 +12,11 @@ Authority: Owner requested creation of a separate branch and arming for producti
 Scope: V3-ROAD-003; one writer, 20K project target, 16K warning, separate operational/physical accounting, threshold 3, max split depth 3. Bare operation cwal is sole prompt; continue at verified boundaries.
 ## CURRENT
 Task: V3-P002-M06
-Status: PENDING_REGISTRATION
+Status: IN_PROGRESS
 Task record: workflow/v3/tasks/V3-P002-M06.md
 Role: release engineering implementer, not independent adoption reviewer
 Microtask: M06 V3 default for new packages
-Attempt: 0 (not registered; register unique attempt before any implementation mutation)
+Attempt: 1 — V3-ROAD-003-M06-ATTEMPT-1, registered at immutable parent c7a5e3de955678a1902748a6345fedf7ab3ffb8b (CP1005 publication, verified equal to origin/v3-release-preparation after one trusted fetch); fixture verification uses disposable unrelated local repositories only
 Adoption: PARTIAL — production entry withheld; CP193 S1 PARTIAL, S2–S5 PASS; R1 UNRESOLVED; frozen candidate unchanged.
 Next action: Execute M06 per task record. Verify the trusted parent, register V3-ROAD-003-M06-ATTEMPT-1, then implement V3 default for new packages with preserved explicit V1/V2 and unfinished version pins, correct bare-prompt router selection and aligned documentation; test no authority escalation and no active-state overwrite on disposable fixtures only. Record exact verification and promote the next eligible unit.
 HEAD: 4afce68afc5f63c5cf756bf456e582da5029d7fa

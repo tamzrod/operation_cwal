@@ -363,45 +363,70 @@ func (ps *ProvenanceStore) RecordFileChange(provenance *AttemptProvenance, fileP
 	return ps.persistProvenance(provenance)
 }
 
-// MarkAttemptComplete marks an attempt as successfully completed.
+// transitionAttemptStatus applies a terminal status transition to an attempt
+// under the store serialization lock (L05). The durable record is reloaded
+// before the transition so finalization never persists a stale caller snapshot
+// over evidence persisted after the caller loaded its copy (execution claim,
+// worker result): a lost update would weaken verification. Terminal statuses
+// are immutable: only an IN_PROGRESS attempt can transition, and any other
+// status is an explicit blocked outcome with no mutation — replay of a
+// completed, failed or abandoned attempt and overwrite of failure history are
+// prohibited. The durable state is mirrored onto the caller's record so
+// in-memory evidence matches what was persisted.
+func (ps *ProvenanceStore) transitionAttemptStatus(provenance *AttemptProvenance, targetStatus, reason string) error {
+	if provenance == nil {
+		return fmt.Errorf("provenance cannot be nil")
+	}
+
+	releaseStoreLock, err := ps.acquireStoreLock()
+	if err != nil {
+		return fmt.Errorf("attempt finalization serialization failed: %w", err)
+	}
+	defer releaseStoreLock()
+
+	durable, err := ps.LoadAttemptProvenance(provenance.AttemptID)
+	if err != nil {
+		return fmt.Errorf("attempt finalization requires a registered attempt: %w", err)
+	}
+	if durable.Status != "IN_PROGRESS" {
+		return fmt.Errorf("attempt finalization rejected for attempt %s: status %q is not IN_PROGRESS — terminal statuses are immutable, no mutation; replay of a completed, failed or abandoned attempt is prohibited",
+			durable.AttemptID, durable.Status)
+	}
+
+	now := time.Now().UTC()
+	durable.Status = targetStatus
+	if targetStatus != "COMPLETED" {
+		durable.FailureReason = strings.TrimSpace(reason)
+	}
+	durable.LastUpdatedAt = now
+	durable.EvidenceHash = computeEvidenceHash(durable)
+
+	if err := ps.persistProvenance(durable); err != nil {
+		return fmt.Errorf("failed to persist attempt finalization: %w", err)
+	}
+
+	// Mirror the durable state onto the caller's record so in-memory evidence
+	// matches what was persisted.
+	*provenance = *durable
+	return nil
+}
+
+// MarkAttemptComplete marks an active attempt as successfully completed.
+// Only an IN_PROGRESS attempt can transition; a terminal record is immutable.
 func (ps *ProvenanceStore) MarkAttemptComplete(provenance *AttemptProvenance) error {
-	if provenance == nil {
-		return fmt.Errorf("provenance cannot be nil")
-	}
-	
-	provenance.Status = "COMPLETED"
-	provenance.LastUpdatedAt = time.Now().UTC()
-	provenance.EvidenceHash = computeEvidenceHash(provenance)
-	
-	return ps.persistProvenance(provenance)
+	return ps.transitionAttemptStatus(provenance, "COMPLETED", "")
 }
 
-// MarkAttemptFailed marks an attempt as failed with a reason.
+// MarkAttemptFailed marks an active attempt as failed with a reason. Only an
+// IN_PROGRESS attempt can transition; failure history is never overwritten.
 func (ps *ProvenanceStore) MarkAttemptFailed(provenance *AttemptProvenance, reason string) error {
-	if provenance == nil {
-		return fmt.Errorf("provenance cannot be nil")
-	}
-	
-	provenance.Status = "FAILED"
-	provenance.FailureReason = reason
-	provenance.LastUpdatedAt = time.Now().UTC()
-	provenance.EvidenceHash = computeEvidenceHash(provenance)
-	
-	return ps.persistProvenance(provenance)
+	return ps.transitionAttemptStatus(provenance, "FAILED", reason)
 }
 
-// MarkAttemptAbandoned marks an attempt as abandoned.
+// MarkAttemptAbandoned marks an active attempt as abandoned. Only an
+// IN_PROGRESS attempt can transition; terminal records are immutable.
 func (ps *ProvenanceStore) MarkAttemptAbandoned(provenance *AttemptProvenance, reason string) error {
-	if provenance == nil {
-		return fmt.Errorf("provenance cannot be nil")
-	}
-	
-	provenance.Status = "ABANDONED"
-	provenance.FailureReason = reason
-	provenance.LastUpdatedAt = time.Now().UTC()
-	provenance.EvidenceHash = computeEvidenceHash(provenance)
-	
-	return ps.persistProvenance(provenance)
+	return ps.transitionAttemptStatus(provenance, "ABANDONED", reason)
 }
 
 // LoadAttemptProvenance loads a provenance record by attempt ID.
@@ -449,8 +474,12 @@ func (ps *ProvenanceStore) ListActiveAttempts() ([]*AttemptProvenance, error) {
 		attemptID := strings.TrimSuffix(entry.Name(), ".json")
 		provenance, err := ps.LoadAttemptProvenance(attemptID)
 		if err != nil {
-			// Skip corrupted records but log the error
-			continue
+			// Fail closed on corrupted records (L05-F3). Silently skipping would
+			// hide evidence of an active attempt and contradict the authoritative
+			// writer-exclusion scan (activeAttemptForPackageTask), which fails
+			// closed with a specific error. Entries come from ReadDir, so any load
+			// error here is genuine corruption, not a missing record.
+			return nil, fmt.Errorf("cannot load attempt record %s for active listing: %w", attemptID, err)
 		}
 		
 		if provenance.Status == "IN_PROGRESS" {
@@ -598,8 +627,17 @@ func (ps *ProvenanceStore) DetectAttributableWork(provenance *AttemptProvenance,
 	
 	// Check each recorded file for changes
 	for filePath, recordedFingerprint := range provenance.FileFingerprints {
-		fullPath := filepath.Join(workingDir, filePath)
-		
+		// Resolve the recorded key against workingDir unless it is already an
+		// absolute path (L03-F2). RecordFileFingerprint stores keys verbatim and
+		// bounded_continuation.go may record absolute InputFiles paths; joining an
+		// absolute key onto workingDir misresolves it, so an unchanged file would
+		// be reported as deleted. Absolute keys are used directly; relative keys
+		// keep the existing workingDir-relative convention.
+		fullPath := filePath
+		if !filepath.IsAbs(filePath) {
+			fullPath = filepath.Join(workingDir, filePath)
+		}
+
 		currentFingerprint, err := computeFileFingerprint(fullPath)
 		if err != nil {
 			// File was deleted or is inaccessible

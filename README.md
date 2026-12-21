@@ -1,15 +1,16 @@
 # Operation CWAL
 
-**Default: Version 2** — intent-driven planning and continuous handoff.
+**Default for new packages: Version 3** — state-owned governance installed from the versioned release bundle. Existing packages keep their pinned version.
 
 | Version | Workflow | Select |
 |---|---|---|
 | [V1](versions/v1/README.md) | Original explicit operations, human-promoted tasks | `use CWAL v1` |
-| [V2](versions/v2/README.md) | Ordinary prompts, progressive microtasks, bounded delegation | `use CWAL v2` (default) |
+| [V2](versions/v2/README.md) | Ordinary prompts, progressive microtasks, bounded delegation | `use CWAL v2` |
+| [V3](versions/v3/ROUTER.md) | State-owned control, registered attempts, release-bundle governance | default for newly initialized downstream packages |
 
-Start with [AGENTS.md](AGENTS.md). Version selection is an agent instruction, not an executable CLI command. Existing unfinished packages pin their version; no implicit migration. V1 is an unchanged snapshot of commit 2dd8d3666979a9c6fea16db1225fb2daa6ac5c2e. Root legacy directives and templates are retained for compatibility, but the selector uses version-owned files only. When adopting, copy root selector and both bundles; preserve project safety rules. V2 runtime state is separate from V1.
+Start with [AGENTS.md](AGENTS.md). Version selection is an agent instruction, not an executable CLI command. Existing unfinished packages pin their version; no implicit migration — explicit V1/V2 and unfinished version pins are preserved and never auto-migrated. V1 is an unchanged snapshot of commit 2dd8d3666979a9c6fea16db1225fb2daa6ac5c2e. Root legacy directives and templates are retained for compatibility, but the selector uses version-owned files only. When adopting, copy root selector and both bundles; preserve project safety rules. V2 runtime state is separate from V1.
 
-V2 is active as the default specification, not a tested automation runner. Runtime validation remains pending; see [V2 README](versions/v2/README.md). The [original evolution plan](docs/PLANNED_EVOLUTION.md) is historical design context.
+V3 is the default specification for newly initialized downstream packages via the release bundle (`release/`); an installed package stays unarmed until an owner records authority in `workflow/v3/state.md`. V2 remains an active historical specification, not a tested automation runner; runtime validation remains pending; see [V2 README](versions/v2/README.md). The [original evolution plan](docs/PLANNED_EVOLUTION.md) is historical design context.
 
 
 A model-agnostic framework for reliable AI-assisted engineering with bounded context, human authority and restart-safe Git checkpoints.

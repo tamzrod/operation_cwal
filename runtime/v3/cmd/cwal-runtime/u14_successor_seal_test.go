@@ -178,6 +178,9 @@ func TestU14_MutatedInputsCannotReplaceExpected(t *testing.T) {
 		root, state := u13FixtureRepo(t)
 		runtime := u14FixtureRuntime(t, root, state)
 		runtime.checkpoint = v3.NewAtomicCheckpoint(runtime.controller, nil, nil, nil)
+		if err := runtime.checkpoint.SetPublicationTarget("origin", "v3-preparation"); err != nil {
+			panic(err)
+		}
 
 		// The real lifecycle verifies before preparation: the controller
 		// advances to VERIFY so publication can transition onward.
@@ -256,6 +259,9 @@ func TestU14_CleanPathRemainsUsable(t *testing.T) {
 	state := u13GoldenState()
 	runtime := u14FixtureRuntime(t, root, state)
 	runtime.checkpoint = v3.NewAtomicCheckpoint(runtime.controller, nil, nil, nil)
+	if err := runtime.checkpoint.SetPublicationTarget("origin", "v3-preparation"); err != nil {
+		panic(err)
+	}
 
 	// The real lifecycle verifies before preparation: the controller advances
 	// to VERIFY so publication can transition onward.

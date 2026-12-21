@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -345,7 +346,7 @@ func TestU08KillBeforeEffectBlocksUnknownOutcome(t *testing.T) {
 	recordPath := filepath.Join(root, ".cwal", "attempts", attemptID+".json")
 	u08WaitFor(t, "execution claim persistence", func() bool {
 		data, err := os.ReadFile(recordPath)
-		return err == nil && strings.Contains(string(data), "execution_claimed_at")
+		return err == nil && hasPersistedExecutionClaim(data)
 	})
 	u08KillProcessGroup(t, cmd)
 	<-done
@@ -488,4 +489,13 @@ func TestU08KillAfterEditPreservesEvidenceAndBlocks(t *testing.T) {
 		t.Fatalf("restart contacted the worker: %s", forbidden)
 	}
 	t.Logf("U08 kill-after-edit restart blocked explicitly: edit and claim preserved, no replay, no failure count")
+}
+
+// A zero time.Time is serialized even with omitempty. Wait for the actual
+// claim, not the earlier registration that merely contains the field.
+func hasPersistedExecutionClaim(data []byte) bool {
+	var record struct {
+		At time.Time `json:"execution_claimed_at"`
+	}
+	return json.Unmarshal(data, &record) == nil && !record.At.IsZero()
 }

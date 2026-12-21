@@ -3,6 +3,7 @@ package v3
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -242,8 +243,10 @@ func (rv *RecoveryValidator) verifyScope(provenance *AttemptProvenance, workingD
 }
 
 // readFileIfExists reads a file if it exists, returns empty slice if not.
+// Uses os.ReadFile directly: the previous "cat" subprocess was POSIX-only and
+// unavailable on native Windows (V3-P002-M07 portability).
 func readFileIfExists(path string) ([]byte, error) {
-	data, err := exec.Command("cat", path).Output()
+	data, err := os.ReadFile(path)
 	if err != nil {
 		// File doesn't exist or can't be read
 		return []byte{}, nil

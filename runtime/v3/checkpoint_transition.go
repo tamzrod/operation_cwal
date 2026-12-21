@@ -88,7 +88,7 @@ func TransitionCheckpoint(repoRoot string, req *CheckpointTransitionRequest) (*C
 	}
 
 	// Phase 6: Push to upstream
-	pushedRef, err := pushTransition(repoRoot)
+	branch, err := pushTransition(repoRoot)
 	if err != nil {
 		return nil, &CheckpointTransitionError{
 			Stage:   "push",
@@ -97,8 +97,13 @@ func TransitionCheckpoint(repoRoot string, req *CheckpointTransitionRequest) (*C
 		}
 	}
 
-	// Phase 7: Verify remote SHA matches local commit via actual remote query
-	remoteSHA, err := verifyRemoteSHA(repoRoot, pushedRef)
+	pushedRef := "origin/" + branch
+
+	// Phase 7: Verify remote SHA matches local commit via actual remote query.
+	// Query the exact remote ref name: a tracking-style pattern such as
+	// "origin/<branch>" matches no ref on the remote and would fail every
+	// otherwise successful transition.
+	remoteSHA, err := verifyRemoteSHA(repoRoot, "refs/heads/"+branch)
 	if err != nil {
 		return nil, &CheckpointTransitionError{
 			Stage:   "verify",
@@ -278,7 +283,9 @@ func commitTransition(repoRoot, message string) (string, error) {
 	return strings.TrimSpace(string(output)), nil
 }
 
-// pushTransition pushes the current branch to its upstream.
+// pushTransition pushes the current branch to its upstream and returns the
+// branch name. The caller constructs the remote-tracking display ref and the
+// exact remote ref name used for verification.
 func pushTransition(repoRoot string) (string, error) {
 	// Get the current branch name
 	cmd := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD")
@@ -301,11 +308,15 @@ func pushTransition(repoRoot string) (string, error) {
 		return "", fmt.Errorf("%s", strings.TrimSpace(string(output)))
 	}
 
-	return "origin/" + branch, nil
+	return branch, nil
 }
 
 // verifyRemoteSHA verifies that the remote ref points to the expected commit.
 // This performs an actual remote query, not just checking local tracking refs.
+// The ref must be an exact remote ref name (for example
+// "refs/heads/<branch>"): ls-remote patterns are matched against remote ref
+// names, so a tracking-style pattern such as "origin/<branch>" resolves to
+// nothing and the verification fails closed with an explicit error.
 func verifyRemoteSHA(repoRoot, ref string) (string, error) {
 	// Use git ls-remote to query the actual remote
 	cmd := exec.Command("git", "ls-remote", "origin", ref)
@@ -322,7 +333,7 @@ func verifyRemoteSHA(repoRoot, ref string) (string, error) {
 			continue
 		}
 		parts := strings.Fields(line)
-		if len(parts) >= 2 {
+		if len(parts) >= 2 && parts[1] == ref {
 			return parts[0], nil
 		}
 	}

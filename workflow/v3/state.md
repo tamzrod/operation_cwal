@@ -1,37 +1,32 @@
 # CWAL V3 State
 Version: 3
-Package ID: V3-P001
+Package ID: V3-P002
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 200
+Checkpoint: 1010
 Target repository: tamzrod/operation_cwal
-Branch: v3-preparation
-Trusted upstream: origin/v3-preparation
-Enrollment baseline: a89a770
-Research baseline: 589a05ae34b7721c90e912f6d7d2a8518b3da8a0
-Authority (CP194–CP196): Owner explicitly authorized autonomous V3-ROAD-002 experimental methodology development, isolated test work, progressive promotion and publication on 2026-12-19. Execution is independent of caller and host scheduling. No routine owner confirmation, caller discovery or attachment, worker-spawned child launches, host configuration, unrelated session control, production adoption/deployment, permission escalation, main/PR/merge/force. Preserve independent frozen research/adoption gates. Prior authority, queue and complete attempt ledger preserved at immutable CP193 51673644d1b4ceda8832dd4d7f60a9eef4c2d652.
-Scope: V3-ROAD-002; one writer, 20K project target, 16K warning, separate bounded operational/physical accounting, attempt and split depth thresholds 3/3. Bare operation cwal is sole prompt. Continue automatically after each verified checkpoint. No host telemetry or caller identity required. Do not reopen closed V3-ROAD-001.
+Branch: v3-release-preparation
+Trusted upstream: origin/v3-release-preparation
+Enrollment baseline: 03601221db91572cd803bb3c94b946a6dfe3fc25
+Authority: Owner requested creation of a separate branch and arming for production readiness and downstream V3 default preparation on 2026-12-20. Authorized: V3-ROAD-003 bounded release engineering, isolated tests and publication to this branch only. No routine owner approval for authorized work. No main/PR/merge/tag/release publication, real downstream edits, host changes, permission escalation or autonomous child launches; independent adoption gates remain binding.
+Scope: V3-ROAD-003; one writer, 20K project target, 16K warning, separate operational/physical accounting, threshold 3, max split depth 3. Bare operation cwal is sole prompt; continue at verified boundaries.
 ## CURRENT
-Task: V3-P001-RECURSIVE-LEARNING
+Task: V3-P002-M09
 Status: IN_PROGRESS
-Task record: workflow/v3/tasks/V3-P001-RECURSIVE-LEARNING.md
-Role: experimental CWAL implementer and evidence analyst (not independent adoption reviewer)
-Microtask: L05 evidence and publication
-Attempt: V3-ROAD-002-L01-ATTEMPT-1 completed at CP197 (baseline executed, findings L01-F1/L01-F2 recorded); V3-ROAD-002-L02-ATTEMPT-1 registered locally at parent 3152df6d8a4055205cb53b97d147f71d4cc866d8 before mutation and completed at CP198 (L01-F2 reproduced with matched controls, governance CURRENT status corrected, hermetic regression coverage added, full suite green); V3-ROAD-002-L03-ATTEMPT-1 registered locally at parent 247c6c7be3e1968d35aef17a5b10f69b9b87969d before mutation and completed at CP199 (29 targeted fixtures green baseline; L03-F1 vacuous safe-continuation fixture reproduced and corrected with matched controls, full suite green; L03-F2/L03-F3 deferred); V3-ROAD-002-L04-ATTEMPT-1 registered locally at parent 55d3d850732897a67f53e68931e919cc6636cfd3 before mutation and completed at CP200 (61 targeted fixtures green baseline; five-dimension probe measured; L04-F1 REPLACE double-count reproduced and corrected with net accounting plus matched controls, L04-F2 short-fingerprint panic reproduced and corrected fail-closed across all four validators, full suite green; redundant-read and LoadEntry-check observations deferred).
-Adoption: PARTIAL — production entry withheld. CP193 S1 PARTIAL, S2–S5 PASS; historical R1 UNRESOLVED. Prior CP163 FAIL preserved for CP162.
-Next action: Execute L05 now under versions/v3/EXECUTE.md; exercise interrupted work, counters, scoped commits, remote proof and successor selection; preserve failure history and prohibit replay or weakened verification. Record successor at genuine context/run boundary.
-HEAD: 97766662fccfb4c41c32bc4dcf67d841cb0c19ce
-Baseline meaning: L04 attempt registration commit on CP199 publication parent 55d3d850732897a67f53e68931e919cc6636cfd3; frozen review candidate 8ca8a010e582000b9eadb393889454e4c7a8ece1 unchanged.
+Task record: workflow/v3/tasks/V3-P002-M09.md
+Role: release engineering implementer coordinating independent review, not self-certifying reviewer
+Microtask: M09 release candidate freeze and independent review
+Attempt: 2 — V3-ROAD-003-M09-ATTEMPT-2, registered at immutable parent e4e40cd0ad37b6179de5b32705823726d2a5d200 after review identified an incomplete rollback backup. CP1009 remains the record of attempt 1.
+Adoption: PARTIAL — production entry withheld; CP193 S1 PARTIAL, S2–S5 PASS; R1 UNRESOLVED; frozen candidate unchanged.
+Next action: Obtain the R1 evidence or versioned owner disposition and independent review of corrected candidate 7ae5b5bc05bd68226603445bee7fbd9e83a57059 using CP1009 and CP1010. Keep M10 pending until independent acceptance. The owner requested a PR and release. No merge or downstream deployment authorized.
+HEAD: 4afce68afc5f63c5cf756bf456e582da5029d7fa
+Baseline meaning: immutable M03 registration commit and CP1003 source parent. M03 evidence is in workflow/v3/tasks/V3-P002-M03.md and CP1003. M04 evidence is in workflow/v3/tasks/V3-P002-M04.md and CP1004. M05 evidence is in workflow/v3/tasks/V3-P002-M05.md and CP1005. M06 evidence is in workflow/v3/tasks/V3-P002-M06.md and CP1006. M07 evidence is in workflow/v3/tasks/V3-P002-M07.md and CP1007. M08 evidence is in workflow/v3/tasks/V3-P002-M08.md and CP1008. M09 evidence is in workflow/v3/tasks/V3-P002-M09.md and CP1009.
 ## Queued objectives
-- V3-ROAD-002 L05–L07 then evidence-driven eligible learning backlog per roadmap/V3-ROAD-002-LEARNING.md.
-- V3-ROAD-001 closed; historical R1 disposition separate, not prerequisite to experimental learning.
+- See roadmap/V3-ROAD-003-RELEASE.md. Promote M10 only after M09 verification and independent acceptance.
 ## Failure accounting
-Package failed attempts: UNKNOWN historical; 2 newly reconciled CP53 attempts recorded; preserve prior records.
-Current task failed attempts: 0 (new learning task; no reset of historical counters).
-Parent R6 failed attempts: 6 (five preserved plus CP84-RESUME-LOOP-1; no reset)
-Prior child attempts, R7 continuation failures, unresolved interruptions and split lineage: exact ledger in immutable CP193 state 51673644d1b4ceda8832dd4d7f60a9eef4c2d652; consult matching record before counting/replay. Current learning attempts: none registered. Unknown interrupted outcomes remain UNKNOWN.
+Package failed attempts: 0 (new release package; no reset of V3-P001 history).
+Current task failed attempts: 0.
 Threshold: 3; maximum split depth: 3.
+Prior V3-P001 history and unknown outcomes remain untouched at 03601221db91572cd803bb3c94b946a6dfe3fc25; CP193 frozen adoption record and CP219 learning state preserved.
 ## Checkpoint
-Checkpoint record: workflow/v3/checkpoints/CP200.md
-## Evidence references (on demand)
-Original research baseline and all CP193 historical state, U01–U26 attempts, CP121 snapshot, CP115 and CP53 lineage retained at 51673644d1b4ceda8832dd4d7f60a9eef4c2d652. Read targeted matching evidence only.
+Checkpoint record: workflow/v3/checkpoints/CP1010.md

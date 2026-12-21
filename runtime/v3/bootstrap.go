@@ -51,7 +51,7 @@ type CapacityInfo struct {
 type BootstrapConfig struct {
 	PackageID         string
 	Branch            string
-	TrustedRepository string // Trusted owner/repository target (e.g. "tamzrod/operation_cwal"); empty means unconstrained
+	TrustedRepository string // Trusted owner/repository target (e.g. "tamzrod/operation_cwal"); required for initialization
 	TrustedUpstream   string
 	TargetTokens      int
 	WarningTokens     int
@@ -619,10 +619,14 @@ func assembleBootstrapContextPayloadFromRoot(currentTask string, repoRoot string
 		return nil, fmt.Errorf("invalid CURRENT task identifier %q", currentTask)
 	}
 
+	roadmap, err := roadmapReference(repoRoot)
+	if err != nil {
+		return nil, err
+	}
 	references := []bootstrapContextReference{
 		{Key: "state_file", Path: filepath.Join(repoRoot, "workflow", "v3", "state.md"), Required: true},
 		{Key: "task_record", Path: filepath.Join(repoRoot, "workflow", "v3", "tasks", currentTask+".md"), Required: true},
-		{Key: "roadmap", Path: filepath.Join(repoRoot, "planning", "V3-RUNTIME-FIRST-ROADMAP.md"), Required: true},
+		{Key: "roadmap", Path: roadmap, Required: true},
 	}
 
 	payload := make(map[string]interface{}, len(references)*2)
@@ -783,4 +787,44 @@ func validateBootstrapTrustedTarget(config *BootstrapConfig, repo *RepositoryInf
 	}
 
 	return nil
+}
+
+// Historical unscoped state uses the original planning record. A declared
+// road must resolve to one unambiguous regular file inside the repository.
+func roadmapReference(root string) (string, error) {
+	legacy := filepath.Join(root, "planning", "V3-RUNTIME-FIRST-ROADMAP.md")
+	data, err := os.ReadFile(filepath.Join(root, "workflow", "v3", "state.md"))
+	if err != nil {
+		return legacy, nil
+	} // the required state reference is checked by the caller
+	header, _, _ := strings.Cut(string(data), "## CURRENT")
+	matches := regexp.MustCompile(`(?m)^[ \t]*Scope:[ \t]*([^;\n]*)`).FindAllStringSubmatch(header, -1)
+	if len(matches) == 0 {
+		return legacy, nil
+	}
+	if len(matches) != 1 || !regexp.MustCompile(`^V3-ROAD-[0-9]+$`).MatchString(matches[0][1]) {
+		return "", fmt.Errorf("invalid or ambiguous roadmap scope")
+	}
+	id := matches[0][1]
+	entries, err := os.ReadDir(filepath.Join(root, "roadmap"))
+	if err != nil {
+		return "", fmt.Errorf("missing roadmap: %w", err)
+	}
+	var path string
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), id+"-") && strings.HasSuffix(e.Name(), ".md") {
+			if path != "" || !e.Type().IsRegular() {
+				return "", fmt.Errorf("unsafe or ambiguous roadmap %s", id)
+			}
+			path = filepath.Join(root, "roadmap", e.Name())
+		}
+	}
+	if path == "" {
+		return "", fmt.Errorf("missing roadmap %s", id)
+	}
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil || real != filepath.Clean(path) {
+		return "", fmt.Errorf("unsafe roadmap path %s", path)
+	}
+	return path, nil
 }

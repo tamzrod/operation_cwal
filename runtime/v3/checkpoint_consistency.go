@@ -217,6 +217,15 @@ func extractCheckpointIdentity(content string) (*CheckpointIdentity, error) {
 			parts := strings.SplitN(line, ":", 2)
 			if len(parts) == 2 {
 				attemptStr := strings.TrimSpace(parts[1])
+				// A learning ledger preserves earlier attempts. Only its final ID
+				// supplies the current ordinal, never a number in free text.
+				if identity.CurrentTask == learningTask && strings.HasPrefix(attemptStr, "V3-ROAD-002-") {
+					ids := learningID.FindAllStringSubmatch(attemptStr, -1)
+					if len(ids) == 0 {
+						return nil, fmt.Errorf("invalid learning ledger")
+					}
+					attemptStr = ids[len(ids)-1][2]
+				}
 				// Handle both "N" and "N (description)" formats
 				if idx := strings.Index(attemptStr, " "); idx > 0 {
 					attemptStr = attemptStr[:idx]

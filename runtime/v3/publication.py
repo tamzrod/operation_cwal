@@ -243,7 +243,10 @@ def install():
 # V3 learning publication
 [ "$(pwd -P)" = {shlex.quote(str(root))} ] || exit 0
 [ "$(git symbolic-ref -q HEAD)" = {shlex.quote(branch)} ] || exit 0
-exec python3 {shlex.quote(str(dest/'publication.py'))} {name} "$@"
+if command -v python3 >/dev/null 2>&1; then
+    exec python3 {shlex.quote(str(dest/'publication.py'))} {name} "$@"
+fi
+exec python {shlex.quote(str(dest/'publication.py'))} {name} "$@"
 """
         require(not path.is_symlink() and (not path.exists() or path.read_text()==scripts[path]),
                 'existing hook: '+str(path))
@@ -252,7 +255,9 @@ exec python3 {shlex.quote(str(dest/'publication.py'))} {name} "$@"
                    cwd=root/'runtime/v3',check=True)
     shutil.copyfile(__file__,dest/'publication.py')
     for path,text in scripts.items():
-        path.write_text(text)
+        # newline="\n" keeps the hook shebang LF-only on native Windows, where
+        # text-mode writes would translate to CRLF and break execution.
+        path.write_text(text,newline="\n")
         path.chmod(0o755)
 
 

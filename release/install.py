@@ -180,7 +180,10 @@ def stage_and_apply(target, outputs, applied):
         dest.parent.mkdir(parents=True, exist_ok=True)
         data = outputs[rel]
         if isinstance(data, str):
-            dest.write_text(data, encoding="utf-8")
+            # Write explicit UTF-8 bytes: text-mode writes would translate \n to
+            # the platform line separator (CRLF on native Windows) and break the
+            # pinned sha256 recorded for the LF content (V3-P002-M07).
+            dest.write_bytes(data.encode("utf-8"))
         else:
             dest.write_bytes(data)
         applied.append(rel)

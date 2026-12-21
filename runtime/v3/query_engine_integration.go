@@ -138,6 +138,18 @@ func (qi *QueryEngineIntegration) executeCommand(command string, args ...string)
 	return &result, nil
 }
 
+// pythonInterpreter resolves a Python 3 interpreter portably: python3 first
+// (the Linux/macOS convention), then python (the native Windows convention,
+// where python3 is typically not on PATH). V3-P002-M07 portability.
+func pythonInterpreter() (string, error) {
+	for _, name := range []string{"python3", "python"} {
+		if path, err := exec.LookPath(name); err == nil {
+			return path, nil
+		}
+	}
+	return "", fmt.Errorf("no Python 3 interpreter found on PATH (tried python3, python)")
+}
+
 // executeCommandRaw executes a query command and returns raw output.
 func (qi *QueryEngineIntegration) executeCommandRaw(command string, args ...string) (string, error) {
 	// Build command arguments
@@ -146,7 +158,11 @@ func (qi *QueryEngineIntegration) executeCommandRaw(command string, args ...stri
 	cmdArgs = append(cmdArgs, "--json")
 
 	// Execute command
-	cmd := exec.Command("python3", cmdArgs...)
+	python, err := pythonInterpreter()
+	if err != nil {
+		return "", fmt.Errorf("query engine execution failed: %w", err)
+	}
+	cmd := exec.Command(python, cmdArgs...)
 	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("query engine execution failed: %w", err)
@@ -176,8 +192,14 @@ func (qi *QueryEngineIntegration) handleFallback(err error, command string, args
 		cmdArgs := []string{qi.queryScript, qi.repoPath, command}
 		cmdArgs = append(cmdArgs, args...)
 		cmdArgs = append(cmdArgs, "--json")
-		
-		cmd := exec.Command("python3", cmdArgs...)
+
+		python, pyErr := pythonInterpreter()
+		if pyErr != nil {
+			qi.fallbackActive = false
+			return fmt.Errorf("query failed (fallback %s): %w",
+				map[bool]string{true: "active", false: "inactive"}[qi.fallbackActive], err)
+		}
+		cmd := exec.Command(python, cmdArgs...)
 		_, retryErr := cmd.Output()
 		if retryErr == nil {
 			// Fallback successful - return the result instead of error

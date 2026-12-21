@@ -8,7 +8,9 @@ is unchanged: exit 2 with "REJECTED: ..." on stderr and the target untouched
 on missing/ambiguous or foreign identity, armed authority, unknown
 placeholders, excluded/forbidden paths, and conflicts. Never overwrites
 silently; files outside the managed set (project rules, user files) are
-never touched.
+never touched. Version pins (M06): explicit V1/V2 governance pins and
+unfinished migration pins are preserved — install and update refuse rather
+than overwrite or auto-migrate; the V3 default applies only to fresh targets.
 
 Managed state inside the target repository:
   .cwal/release.json        current pin record (bundle version, identity,
@@ -237,6 +239,7 @@ def cmd_install(args):
     if record is not None:
         identity = render.resolve_identity(target, manifest, record["package_id"])
         check_identity(record, identity, record["package_id"])
+        render.refuse_version_pins(target)
         version = manifest["bundle_version"]
         if record["bundle_version"] != version:
             render.reject(f"target is pinned to bundle version {record['bundle_version']!r}; "
@@ -269,6 +272,7 @@ def cmd_install(args):
         if render.git(target, "cat-file", "-e", "HEAD:workflow/v3/state.md").returncode == 0:
             render.reject("target HEAD already carries committed workflow/v3/state.md; "
                           "refusing to overwrite existing project state")
+    render.refuse_version_pins(target)
     applied = []
     stage_and_apply(target, outputs, applied)
     write_record(target, {
@@ -301,6 +305,7 @@ def cmd_update(args):
     verify_integrity(bundle_dir, source_root, manifest)
     identity = render.resolve_identity(target, manifest, record["package_id"])
     check_identity(record, identity, record["package_id"])
+    render.refuse_version_pins(target)
     old_version = record["bundle_version"]
     new_version = manifest["bundle_version"]
     if new_version == old_version:

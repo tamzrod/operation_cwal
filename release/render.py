@@ -186,6 +186,42 @@ def check_fresh(target, output_paths):
                    "refusing to overwrite existing project state")
 
 
+V2_STATE_REL = "workflow/v2/state.md"
+MIG_RECORD_REL = ".cwal/migration.json"
+MIG_DIR_REL = ".cwal/migration"
+GOVERNANCE_PIN_DIRS = ("versions/v1", "versions/v2")
+
+
+def refuse_version_pins(target):
+    """Fail closed on explicit V1/V2 or unfinished version pins (V3-P002-M06).
+
+    A target carrying an explicit V1/V2 governance pin (a V2 package state,
+    a V1/V2 governance bundle tree) or a migration pin is preserved untouched:
+    the operation refuses and points at the explicit migration path. Pins are
+    never auto-migrated and active state is never overwritten by a
+    V3-default install.
+    """
+    found = []
+    if (Path(target) / V2_STATE_REL).exists():
+        found.append(f"{V2_STATE_REL} (explicit V2 package pin)")
+    for rel in GOVERNANCE_PIN_DIRS:
+        if (Path(target) / rel).is_dir():
+            found.append(f"{rel}/ (explicit V1/V2 governance bundle pin)")
+    if (Path(target) / MIG_RECORD_REL).exists():
+        found.append(f"{MIG_RECORD_REL} (migration record)")
+    mig = Path(target) / MIG_DIR_REL
+    if mig.is_dir() and any(p.is_dir() for p in mig.iterdir()):
+        found.append(f"{MIG_DIR_REL}/ (unresolved migration backups)")
+    if git(target, "rev-parse", "--verify", "HEAD").returncode == 0:
+        if git(target, "cat-file", "-e", f"HEAD:{V2_STATE_REL}").returncode == 0:
+            found.append(f"HEAD:{V2_STATE_REL} (committed V2 package pin)")
+    if found:
+        reject("target carries an explicit V1/V2 or unfinished version pin: "
+               + "; ".join(found) + "; refusing to install the V3 default over it "
+               "(pins are preserved and never auto-migrated; an authorized "
+               "V2-to-V3 migration via release/migrate.py is the only path)")
+
+
 def collect_verbatim(manifest, source_root):
     outputs = {}
     for entry in manifest["verbatim"]:
@@ -313,6 +349,7 @@ def main():
     outputs = collect_verbatim(manifest, source_root)
     outputs.update(render_templates(manifest, bundle_dir, identity, args.package_id))
     check_fresh(args.target, outputs)
+    refuse_version_pins(args.target)
     validate_state(manifest, outputs["workflow/v3/state.md"], identity, args.package_id, source_repo)
     validate_governance(outputs, source_repo)
 

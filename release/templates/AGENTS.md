@@ -12,6 +12,9 @@ Rules that always apply:
 
 - State owns control; Git owns facts. `workflow/v3/state.md` is the sole
   authority for package, checkpoint, CURRENT task and next action.
+- V3 is the default governance for this package. Explicit V1/V2 pins and
+  unfinished version pins are preserved and never auto-migrated; migration
+  requires an explicit authorized operation.
 - One writer at a time. Register a unique attempt before any mutation; never
   replay an unknown outcome automatically.
 - Never discover, attach to or inspect the invoking process, scheduler or host

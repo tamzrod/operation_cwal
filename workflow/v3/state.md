@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E05 Publication hook upgrade and rollback
-Attempt: NONE
+Attempt: V3-ROAD-005-E05-ATTEMPT-1 registered at 5d07eb8abb998c904eafc3afbd466c9899794e4e
 Next action: Execute E05 only.

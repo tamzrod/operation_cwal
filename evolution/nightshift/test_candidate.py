@@ -12,7 +12,11 @@ ownership verification, replacement preservation and reported
 cleanup failures. E27 adds the linked-source-root refusal: the
 original lexical __file__ is validated before SOURCE_ROOT
 resolution, so a real import through a linked module file or a
-linked checkout root is refused at import with no writes.
+linked checkout root is refused at import with no writes. E28
+adds combined failure regressions: parent rename, publication
+failure, cleanup ownership, competing entries, linked module
+roots and checkout exclusion exercised together beside the
+deterministic 29-file export, with no product code change.
 """
 import errno
 import importlib.util
@@ -910,6 +914,257 @@ class IntegratedExporterRegressionTests(unittest.TestCase):
         self.assertFalse((checkout / 'workflow-out').exists())
         self.assertTrue((dest / 'boundary.py').is_file())
         self._no_scratch()
+
+
+class CombinedRegressionTests(unittest.TestCase):
+    """E28: independent combined regressions. One disposable
+    workspace per test chains the earlier findings together —
+    parent rename, injected publication failure, cleanup
+    ownership, competing entries, linked module roots and
+    checkout exclusion — beside the deterministic 29-file
+    export, the isolated exported suite and exporter self-
+    exclusion. Test-only unit; no product code change."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='e28-combined-')
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.dest = self.base / 'product'
+
+    def _stage_names(self, directory=None):
+        directory = directory or self.base
+        return sorted(p.name for p in directory.iterdir()
+                      if p.name.startswith(candidate.STAGE_PREFIX))
+
+    def test_cascade_parent_move_takeover_and_competing_entry(self):
+        # Combined failure cascade: the pinned parent is renamed
+        # mid-publication, the staging name is taken over by a
+        # foreign entry and a competing file occupies the
+        # destination before the publisher fails. Everything the
+        # exporter does not own is preserved; a fresh export then
+        # still publishes the full 29-file tree.
+        outer = self.base / 'outer'
+        outer.mkdir()
+        dest = outer / 'product'
+        seen = []
+
+        def publish(olddirfd, oldpath, newdirfd, newpath, flags):
+            seen.append(oldpath)
+            outer.rename(self.base / 'moved')
+            os.rename(oldpath, 'taken', src_dir_fd=olddirfd,
+                      dst_dir_fd=olddirfd)
+            os.mkdir(oldpath, 0o700, dir_fd=olddirfd)
+            holder = os.open(oldpath, os.O_RDONLY | os.O_DIRECTORY,
+                             dir_fd=olddirfd)
+            try:
+                candidate._write_rel(holder, 'foreign.txt', b'foreign')
+            finally:
+                os.close(holder)
+            (self.base / 'moved' / newpath).write_text('competing')
+            raise candidate.PublishError(errno.EACCES, 'injected')
+
+        with patch.object(candidate, '_publish_function',
+                          lambda: publish):
+            with self.assertRaises(candidate.ExportError) as caught:
+                candidate.export_candidate(dest)
+        self.assertIn('publication failed', str(caught.exception))
+        moved = self.base / 'moved'
+        self.assertTrue(moved.is_dir())
+        self.assertEqual((moved / 'product').read_text(), 'competing')
+        self.assertTrue((moved / 'taken' / 'boundary.py').is_file())
+        self.assertEqual(len(seen), 1)
+        name = seen[0]
+        self.assertTrue(name.startswith(candidate.STAGE_PREFIX))
+        self.assertEqual((moved / name / 'foreign.txt').read_bytes(),
+                         b'foreign')
+        report = candidate.export_candidate(self.base / 'fresh')
+        self.assertEqual(report['counts']['total'], 29)
+        self.assertEqual(len(report['paths']), 29)
+        self.assertTrue((self.base / 'fresh' / 'boundary.py').is_file())
+        self.assertEqual(self._stage_names(moved), [name])
+        self.assertEqual(sorted(p.name for p in self.base.iterdir()),
+                         ['fresh', 'moved'])
+
+    def test_checkout_exclusion_and_deterministic_redo(self):
+        # Combined exclusion + determinism: inside the synthetic
+        # checkout root every target is refused before any write,
+        # while similar external prefixes export the same 29 files
+        # byte-for-byte twice and never contain the exporter.
+        checkout = self.base / 'checkout'
+        for name in ('evolution/nightshift', 'workflow', 'docs'):
+            (checkout / name).mkdir(parents=True)
+        with patch.object(candidate, 'CHECKOUT_ROOT', checkout):
+            targets = (checkout / 'out',
+                       checkout / 'workflow' / 'out',
+                       str(checkout) + '/./docs/out')
+            for target in targets:
+                with self.subTest(target=str(target)):
+                    with self.assertRaises(candidate.ExportError):
+                        candidate.export_candidate(target)
+                    self.assertFalse(Path(target).exists())
+            self.assertEqual(self._stage_names(checkout), [])
+        first = self.base / 'checkout_evolution' / 'product'
+        second = self.base / 'checkout2' / 'product'
+        report_one = candidate.export_candidate(first)
+        report_two = candidate.export_candidate(second)
+        self.assertEqual(report_one, report_two)
+        self.assertEqual(report_one['counts']['total'], 29)
+        self.assertEqual(len(report_one['paths']), 29)
+        for rel in report_one['paths']:
+            with self.subTest(rel=rel):
+                self.assertEqual((first / rel).read_bytes(),
+                                 (second / rel).read_bytes())
+        for name in candidate.SELF_EXCLUDED:
+            self.assertFalse((first / name).exists())
+        self.assertEqual(self._stage_names(), [])
+
+    def test_linked_root_refusal_then_disposable_export(self):
+        # Combined linked-root control: importing through a
+        # symlinked checkout ancestor is refused at import time
+        # with zero writes, then a direct load of the disposable
+        # copy exports the full tree with the relocated boundary.
+        real = self.base / 'real'
+        (real / 'evolution').mkdir(parents=True)
+        shutil.copytree(candidate.SOURCE_ROOT,
+                        real / 'evolution' / 'nightshift',
+                        ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copyfile(
+            candidate.FIXTURES['tests/fixtures/transition.py'],
+            real / 'evolution' / 'transition.py')
+        alias = self.base / 'alias'
+        alias.symlink_to(real, target_is_directory=True)
+
+        def snapshot():
+            entries = []
+            for root, dirs, files in os.walk(self.base,
+                                             followlinks=False):
+                for name in dirs + files:
+                    entries.append(str((Path(root) / name)
+                                       .relative_to(self.base)))
+            return sorted(entries)
+
+        before = snapshot()
+        spec = importlib.util.spec_from_file_location(
+            'e28-alias', str(alias / 'evolution' / 'nightshift'
+                             / 'candidate.py'))
+        partial = importlib.util.module_from_spec(spec)
+        with self.assertRaises(RuntimeError) as caught:
+            spec.loader.exec_module(partial)
+        self.assertEqual(type(caught.exception).__name__, 'ExportError')
+        self.assertIn('symlinked path refused', str(caught.exception))
+        self.assertEqual(snapshot(), before)
+        self.assertEqual(
+            list(self.base.rglob(candidate.STAGE_PREFIX + '*')), [])
+        direct = importlib.util.spec_from_file_location(
+            'e28-direct', str(real / 'evolution' / 'nightshift'
+                              / 'candidate.py'))
+        loaded = importlib.util.module_from_spec(direct)
+        direct.loader.exec_module(loaded)
+        self.assertEqual(loaded.SOURCE_ROOT,
+                         real / 'evolution' / 'nightshift')
+        report = loaded.export_candidate(self.dest)
+        self.assertEqual(report['counts']['total'], 29)
+        self.assertEqual(len(report['paths']), 29)
+        text = (self.dest / loaded.BOUNDARY).read_text()
+        self.assertIn(loaded.BOUNDARY_NEW, text)
+        self.assertNotIn(loaded.BOUNDARY_OLD, text)
+        self.assertEqual(
+            list(self.base.rglob(candidate.STAGE_PREFIX + '*')), [])
+
+    def test_positive_export_isolation_and_negative_controls(self):
+        # Combined positive/negative control: one successful
+        # 29-file export whose suite passes in isolation with the
+        # exporter excluded from its own output, then existing-
+        # target, traversal and checkout-root refusals in the
+        # same workspace leaving no scratch behind.
+        report = candidate.export_candidate(self.dest)
+        self.assertEqual(report['counts']['total'], 29)
+        self.assertEqual(len(report['paths']), 29)
+        self.assertNotIn('candidate.py', report['paths'])
+        self.assertNotIn('test_candidate.py', report['paths'])
+        for name in candidate.SELF_EXCLUDED:
+            self.assertFalse((self.dest / name).exists())
+        self.assertFalse(list(self.dest.rglob('__pycache__')))
+        done = subprocess.run(
+            [sys.executable, '-B', '-m', 'unittest', 'discover',
+             '-s', '.', '-p', 'test_*.py', '-q'],
+            cwd=str(self.dest), capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn('OK', done.stderr)
+        with self.assertRaises(candidate.ExportError):
+            candidate.export_candidate(self.dest)
+        with self.assertRaises(candidate.ExportError):
+            candidate.export_candidate(str(self.dest) + '/../product')
+        checkout = self.base / 'checkout'
+        (checkout / 'evolution' / 'nightshift').mkdir(parents=True)
+        with patch.object(candidate, 'CHECKOUT_ROOT', checkout):
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(checkout / 'out')
+        self.assertFalse((checkout / 'out').exists())
+        self.assertEqual(self._stage_names(), [])
+
+    def test_staging_takeover_preserved_after_raced_failure(self):
+        # Combined ownership control: the staging slot is taken
+        # over before an EEXIST publication failure; the foreign
+        # replacement and the renamed original are both preserved
+        # and a later export to a fresh target is unaffected.
+        seen = []
+
+        def publish(olddirfd, oldpath, newdirfd, newpath, flags):
+            seen.append(oldpath)
+            os.rename(oldpath, 'aside', src_dir_fd=olddirfd,
+                      dst_dir_fd=olddirfd)
+            os.mkdir(oldpath, 0o700, dir_fd=olddirfd)
+            holder = os.open(oldpath, os.O_RDONLY | os.O_DIRECTORY,
+                             dir_fd=olddirfd)
+            try:
+                candidate._write_rel(holder, 'foreign.txt', b'foreign')
+            finally:
+                os.close(holder)
+            raise candidate.PublishError(errno.EEXIST, 'raced')
+
+        with patch.object(candidate, '_publish_function',
+                          lambda: publish):
+            with self.assertRaises(candidate.ExportError) as caught:
+                candidate.export_candidate(self.dest)
+        self.assertIn('raced target refused', str(caught.exception))
+        self.assertEqual(len(seen), 1)
+        name = seen[0]
+        self.assertEqual((self.base / name / 'foreign.txt').read_bytes(),
+                         b'foreign')
+        self.assertTrue((self.base / 'aside' / 'boundary.py').is_file())
+        self.assertEqual(self._stage_names(), [name])
+        report = candidate.export_candidate(self.base / 'fresh')
+        self.assertEqual(report['counts']['total'], 29)
+        self.assertEqual(self._stage_names(), [name])
+
+    def test_cleanup_failure_reported_beside_competing_entry(self):
+        # Combined failure reporting: a competing entry is planted
+        # and the parent becomes unwritable while publication is
+        # in flight, so the exporter must report its cleanup
+        # failure, preserve the competing entry and leave the one
+        # owned scratch directory reported; a fresh export after
+        # the directory is writable again still succeeds.
+        def publish(olddirfd, oldpath, newdirfd, newpath, flags):
+            (self.base / newpath).write_text('competing')
+            self.base.chmod(0o500)
+            raise candidate.PublishError(errno.EACCES, 'injected')
+
+        try:
+            with patch.object(candidate, '_publish_function',
+                              lambda: publish):
+                with self.assertRaises(candidate.ExportError) as caught:
+                    candidate.export_candidate(self.dest)
+            message = str(caught.exception)
+            self.assertIn('publication failed', message)
+            self.assertIn('cleanup failures', message)
+            self.assertEqual(self.dest.read_text(), 'competing')
+            self.assertEqual(len(self._stage_names()), 1)
+        finally:
+            self.base.chmod(0o700)
+        report = candidate.export_candidate(self.base / 'fresh')
+        self.assertEqual(report['counts']['total'], 29)
+        self.assertEqual(len(self._stage_names()), 1)
 
 
 if __name__ == '__main__':

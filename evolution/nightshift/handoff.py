@@ -13,7 +13,9 @@ Only synthetic authenticated observations are accepted: every fact
 quiescence) is supplied by the caller as data; this module performs no
 Git, no shell and no network access and never mutates its inputs.
 ``observe`` folds the real boundary verdict into an observation so the
-handoff decision always rests on the verified E13 completion.
+handoff decision always rests on the verified E13 completion; E17
+locks ``hold_verified`` and the checkpoint as derived facts and
+validates exact fact types in ``decide``.
 
 UNTESTED (documented limits): live Git objects and real remote
 publication, real host sessions and invocation identity, the live
@@ -47,6 +49,7 @@ STALE_EVIDENCE = 'stale-evidence'
 WRONG_UNIT = 'wrong-unit'
 WRONG_COUNTER = 'wrong-counter'
 DIRECT_CONTINUATION = 'direct-continuation'
+MALFORMED_FACT = 'malformed-fact'
 
 # E12, E14 and E16 are terminal units of this roadmap; no re-arm after
 # them. The only allowed handoff pairs are the exact successor map
@@ -103,25 +106,55 @@ def _valid_id(value):
             and value.strip() == value)
 
 
+def _exact_bool(value):
+    """True only for an exact bool; never int, str or None."""
+    return type(value) is bool
+
+
+def _exact_count(value):
+    """True only for an exact nonnegative int counter."""
+    return type(value) is int and value >= 0
+
+
+def _valid_container(value):
+    """True only for a tuple or list history/pending container."""
+    return isinstance(value, (tuple, list))
+
+
 def observe(previous, finished, unit, parent, **facts):
     """Build an observation from the E13 boundary completion verdict.
 
     ``previous`` and ``finished`` are state texts; ``hold_verified``
     is True only when boundary.verify_completion allows the
     registered -> finished transition for ``unit`` at ``parent``.
-    Remaining keyword facts default to the rejecting values so an
-    unauthenticated observation never grants a handoff.
+    ``hold_verified`` and ``checkpoint`` are derived, never supplied:
+    the checkpoint comes from the verified finished state, and a
+    conflicting fact for either raises TypeError. Remaining keyword
+    facts default to the rejecting values so an unauthenticated
+    observation never grants a handoff.
     """
     verdict = boundary.verify_completion(previous, finished, unit, parent)
     known = {f.name for f in Observation.__dataclass_fields__.values()}
     unknown = set(facts) - known
     if unknown:
         raise TypeError('unknown observation facts: ' + ','.join(sorted(unknown)))
+    if 'hold_verified' in facts:
+        raise TypeError('hold_verified is derived, not a fact')
+    if 'checkpoint' in facts and (
+            not verdict[0] or facts['checkpoint'] != _state_checkpoint(finished)):
+        raise TypeError('conflicting checkpoint fact')
     base = dict(unit=unit, hold_verified=bool(verdict[0]), parent=parent,
                 local_tip='', remote_tip='', tests_ok=False,
                 settled_idle=False, checkpoint=0)
+    if verdict[0]:
+        base['checkpoint'] = _state_checkpoint(finished)
     base.update(facts)
     return Observation(**base)
+
+
+def _state_checkpoint(finished):
+    """The Checkpoint integer of a verified finished state text."""
+    return boundary.fields(finished)['_checkpoint']
 
 
 def decide(observation, request):
@@ -135,8 +168,29 @@ def decide(observation, request):
     checkpoint+1 with a fresh, well-formed token. Malformed, blank,
     padded or non-string identities (including history entries) are
     rejected with INVALID_IDENTITY without raising.
+
+    E17: authorization flags must be exact bools, counters exact
+    nonnegative ints, history/pending valid containers and
+    identifiers/hashes strings; malformed input (including None
+    history) is rejected with MALFORMED_FACT, never raised here.
     """
     obs, req = observation, request
+    for flag in (obs.hold_verified, obs.tests_ok, obs.settled_idle,
+                 obs.terminal, req.state_only):
+        if not _exact_bool(flag):
+            return _reject(MALFORMED_FACT, 'flag')
+    for count in (obs.checkpoint, req.checkpoint):
+        if not _exact_count(count):
+            return _reject(MALFORMED_FACT, 'counter')
+    for history in (obs.observed_invocations, obs.used_tokens, obs.pending):
+        if not _valid_container(history):
+            return _reject(MALFORMED_FACT, 'container')
+    for value in (obs.package, obs.branch, obs.parent, obs.local_tip,
+                  obs.remote_tip):
+        if not isinstance(value, str):
+            return _reject(MALFORMED_FACT, 'string')
+    if not all(isinstance(entry, str) for entry in obs.pending):
+        return _reject(MALFORMED_FACT, 'pending')
     if not all(_valid_id(v) for v in (obs.unit, req.unit,
                                       req.invocation, req.token)):
         return _reject(INVALID_IDENTITY, 'identity')

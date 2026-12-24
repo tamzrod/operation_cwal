@@ -267,5 +267,94 @@ class SuccessorAndIdentityTests(unittest.TestCase):
         self.assertEqual(verdict[1], handoff.INVALID_IDENTITY)
 
 
+class E17TypeValidationTests(unittest.TestCase):
+    """E17: derived HOLD/checkpoint and exact fact types."""
+
+    def test_observe_cannot_override_hold_verified(self):
+        with self.assertRaises(TypeError):
+            handoff.observe(registered(), finished(), UNIT, PARENT,
+                            hold_verified=True)
+        unsafe = finished().replace('Execution: HOLD',
+                                    'Execution: ARMED_AUTONOMOUS')
+        with self.assertRaises(TypeError):
+            handoff.observe(registered(), unsafe, UNIT, PARENT,
+                            hold_verified=True)
+
+    def test_observe_derives_checkpoint_from_finished_state(self):
+        obs = handoff.observe(registered(), finished(), UNIT, PARENT,
+                              local_tip=TIP, remote_tip=TIP, tests_ok=True,
+                              settled_idle=True)
+        self.assertEqual(obs.checkpoint, 14)
+        verdict = handoff.decide(obs, request(checkpoint=15))
+        self.assertTrue(verdict[0], verdict)
+
+    def test_observe_rejects_conflicting_checkpoint(self):
+        with self.assertRaises(TypeError):
+            handoff.observe(registered(), finished(), UNIT, PARENT,
+                            checkpoint=99)
+        with self.assertRaises(TypeError):
+            handoff.observe(registered(), finished(), UNIT, PARENT,
+                            checkpoint='14')
+
+    def test_non_bool_authorization_flags_rejected(self):
+        for bad in ('true', 1, None):
+            verdict = handoff.decide(observation(hold_verified=bad),
+                                     request())
+            self.assertFalse(verdict[0], bad)
+            self.assertEqual(verdict[1], handoff.MALFORMED_FACT)
+        self.assertEqual(
+            handoff.decide(observation(tests_ok='false'),
+                           request())[1], handoff.MALFORMED_FACT)
+        self.assertEqual(
+            handoff.decide(observation(settled_idle=None),
+                           request())[1], handoff.MALFORMED_FACT)
+        self.assertEqual(
+            handoff.decide(observation(), request(state_only='false'))[1],
+            handoff.MALFORMED_FACT)
+
+    def test_nonnegative_integer_counters_required(self):
+        for bad in (-1, '14', 14.0, True, None):
+            verdict = handoff.decide(observation(checkpoint=bad), request())
+            self.assertFalse(verdict[0], bad)
+            self.assertEqual(verdict[1], handoff.MALFORMED_FACT)
+            verdict = handoff.decide(observation(), request(checkpoint=bad))
+            self.assertFalse(verdict[0], bad)
+            self.assertEqual(verdict[1], handoff.MALFORMED_FACT)
+
+    def test_broken_history_containers_rejected_without_raising(self):
+        for bad in (None, 'inv-1', 7, {'a': 1}):
+            verdict = handoff.decide(
+                observation(observed_invocations=bad), request())
+            self.assertFalse(verdict[0], bad)
+            self.assertEqual(verdict[1], handoff.MALFORMED_FACT)
+            verdict = handoff.decide(
+                observation(used_tokens=bad), request())
+            self.assertFalse(verdict[0], bad)
+            self.assertEqual(verdict[1], handoff.MALFORMED_FACT)
+        pending = handoff.decide(observation(pending=None), request())
+        self.assertFalse(pending[0])
+        self.assertEqual(pending[1], handoff.MALFORMED_FACT)
+
+    def test_non_string_identifiers_and_hashes_rejected(self):
+        for bad in (None, 42, ['a']):
+            verdict = handoff.decide(observation(parent=bad), request())
+            self.assertFalse(verdict[0], bad)
+            self.assertEqual(verdict[1], handoff.MALFORMED_FACT)
+            verdict = handoff.decide(observation(local_tip=bad), request())
+            self.assertFalse(verdict[0], bad)
+            self.assertEqual(verdict[1], handoff.MALFORMED_FACT)
+        self.assertEqual(
+            handoff.decide(observation(package=None), request())[1],
+            handoff.MALFORMED_FACT)
+        self.assertEqual(
+            handoff.decide(observation(pending=(1,)), request())[1],
+            handoff.MALFORMED_FACT)
+
+    def test_clean_controls_still_allowed(self):
+        verdict = handoff.decide(observation(), request())
+        self.assertTrue(verdict[0], verdict)
+        self.assertEqual(verdict[1], handoff.OK)
+
+
 if __name__ == '__main__':
     unittest.main()

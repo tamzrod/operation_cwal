@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E18 Bind completion to registered identity
-Attempt: NONE
+Attempt: V3-ROAD-005-E18-ATTEMPT-1 registered at 6ec356612414b260b7379a4b72c8328dc5f16a7d
 Next action: Execute E18 only.

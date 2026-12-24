@@ -1,10 +1,10 @@
 # AB01 · Mini Job Queue Manager
 
-Queued after E33 independent acceptance. This plan grants no execution authority. No production rollout, real service interruption, branch switching or remote publication by experiment workers.
+First release only pair 1 after E36 independent review and actual runner verification. No self-launch, production rollout, real service interruption, branch switching or remote publication by experiment workers.
 
-A is the pre-Evolution V3 baseline pinned by V3-P004 at 68f1b149d2cdc1a7dc87dfbca99588fd4d6dc7f9. B is the independently accepted E33 product export integrated into an isolated copy of that same baseline. Record both runner hashes, candidate manifest and active code-path receipts. Require distinct working runners, identical permissions and successful offline smoke checks. Block if the candidate only replays fixtures or if either version cannot execute the same job. Do not substitute two identical agents or present synthetic data as measurements.
+A is the working Night Shift OpenCode build workflow at CP33 31dd3d49b8be53482da2bba2fd8d02691b409cd7 with the same owner transport as B. Frozen host source manifest SHA256 5d0d0ab830002098ada3953a7e99e58cbc02494a030aaf98e98ef6923363775e. PROJECT.md SHA256 186fb8815e0f9205863d9b12a48594196e2777946bea7659ba0e6b4e0a4cc3af. B adds CP33 planning and evidence retrieval to actual model-visible task packets. Both use the literal operation cwal prompt and identical isolated task governance. Block unless runner identities, real code-path receipts, matched offline smoke tests and an external frozen evaluator are verified. No fixture replay as project results.
 
-Use PROJECT.md unchanged for each fresh project. Seed six empty disposable Git repositories from one local snapshot with identical project brief and no prior solution. No shared mutable state. Run sequentially on the same Legion GPU with qwen4-fast, context 102400, output 8192, matching sampling and tool limits. Record settings, seed where supported, warm-up and cache policy. Use separate clean sessions. Limit each arm to 45 minutes and 250000 total model tokens including cache reads. Keep a failed run in the results. Stop on safety violations. No manual coaching.
+Use PROJECT.md unchanged for each fresh project. Seed two empty disposable Git repositories from one local snapshot with identical project brief and no prior solution. No shared mutable state. Run sequentially on the same Legion GPU with qwen4-fast, context 102400, output 8192, matching sampling and tool limits. Record settings, seed where supported, warm-up and cache policy. Use separate clean sessions. Limit each arm to 45 minutes and 250000 total model tokens including cache reads. Keep a failed run in the results. Stop on safety violations. No manual coaching.
 
 | Pair | Order | Matched scenario |
 |---|---|---|
@@ -14,9 +14,9 @@ Use PROJECT.md unchanged for each fresh project. Seed six empty disposable Git r
 
 Apply faults only to disposable harnesses. Capture each fault separately. Never replay uncertain effects. Record human interventions including reconciliation, lost edits, duplicate registrations, checkpoint integrity and recovery outcomes. Unknowns stay unknown.
 
-Outside each workspace apply the same frozen acceptance checks to both arms. Record elapsed and active seconds, uncached input, cache reads/writes, output, reasoning without double counting, peak context, checkpoints, test results, defects and review scores. Use blinded review for maintainability, test quality and documentation. Save immutable per-run logs, runner identity and final Git tree. Report all six outcomes and within-pair deltas. Distinguish simulated interruption from actual model behavior.
+Outside each workspace apply the same frozen acceptance checks to both arms. Record elapsed and active seconds, uncached input, cache reads/writes, output, reasoning without double counting, peak context, checkpoints, test results, defects and review scores. Use blinded review for maintainability, test quality and documentation. Save immutable per-run logs, runner identity and final Git tree. Report all attempted outcomes and within-pair deltas. Distinguish simulated interruption from actual model behavior.
 
-Require all mandatory functional checks, no regression in correctness or safety, no lost work or duplicate effects. Recommend progression only if B improves paired median time or tokens by at least 10% or recovers more matched faults, with no material reliability regression. Three pairs are exploratory. No automatic PR, merge or adoption.
+Require all mandatory functional checks, no regression in correctness or safety, no lost work or duplicate effects. Recommend progression only if B improves paired median time or tokens by at least 10% or recovers more matched faults, with no material reliability regression. Pair 1 is exploratory only. Defer later scenarios until recovery semantics are compatible and separately reviewed. No promotion decision on one pair. No automatic PR, merge or adoption.
 
 ## Frozen acceptance checklist
 

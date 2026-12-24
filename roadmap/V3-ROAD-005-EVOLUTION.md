@@ -86,3 +86,13 @@ CP31 failed independent acceptance. Check ownership before accepting staging and
 - [E33 Regression for early staging swaps and cleanup](../evolution/E33.md)
 
 AB01 remains blocked until independent E33 acceptance and distinct runner verification.
+
+## AB01 contender preparation — 2026-12-25
+
+CP33 accepted for offline scope. Build a contender for a first matched project pair using the current champion workflow. No exporter work or live trials. Each unit ends HOLD.
+
+- [E34 Freeze champion execution for Mini Job Queue](../evolution/E34.md)
+- [E35 Wire E33 planning and evidence into contender execution](../evolution/E35.md)
+- [E36 Verify matched runners and challenge readiness](../evolution/E36.md)
+
+Before AB01 verify active code paths, independent evaluator, equivalent permissions and budgets. No automatic promotion.

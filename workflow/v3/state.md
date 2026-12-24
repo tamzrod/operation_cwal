@@ -8,13 +8,13 @@ Scope: V3-ROAD-005; significant findings, isolated fixes and regression tests
 Baseline: 68f1b149d2cdc1a7dc87dfbca99588fd4d6dc7f9
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 2
+Checkpoint: 3
 
 ## CURRENT
 Task: V3-P004-EVOLUTION
 Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
-Microtask: E03 Bounded evidence retrieval
-Attempt: V3-ROAD-005-E03-ATTEMPT-1 registered at 7ebf5d1a3f992d958b95844d3af5908f2b76bcc3
-Next action: Execute E03 only.
+Microtask: E04 Interrupted published registration recovery
+Attempt: NONE
+Next action: Execute E04 only.

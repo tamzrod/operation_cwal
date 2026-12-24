@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E30 Clean up failed staging acquisition
-Attempt: NONE
+Attempt: V3-ROAD-005-E30-ATTEMPT-1 registered at 1bc29d2446dfc9fe9047d8b38e04f2d392acbbf8
 Next action: Execute E30 only.

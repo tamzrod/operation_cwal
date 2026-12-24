@@ -1,8 +1,8 @@
 # AB01 · Mini Job Queue Manager
 
-Queued after E28 independent acceptance. This plan grants no execution authority. No production rollout, real service interruption, branch switching or remote publication by experiment workers.
+Queued after E31 independent acceptance. This plan grants no execution authority. No production rollout, real service interruption, branch switching or remote publication by experiment workers.
 
-A is the pre-Evolution V3 baseline pinned by V3-P004 at 68f1b149d2cdc1a7dc87dfbca99588fd4d6dc7f9. B is the independently accepted E28 product export integrated into an isolated copy of that same baseline. Record both runner hashes, candidate manifest and active code-path receipts. Require distinct working runners, identical permissions and successful offline smoke checks. Block if the candidate only replays fixtures or if either version cannot execute the same job. Do not substitute two identical agents or present synthetic data as measurements.
+A is the pre-Evolution V3 baseline pinned by V3-P004 at 68f1b149d2cdc1a7dc87dfbca99588fd4d6dc7f9. B is the independently accepted E31 product export integrated into an isolated copy of that same baseline. Record both runner hashes, candidate manifest and active code-path receipts. Require distinct working runners, identical permissions and successful offline smoke checks. Block if the candidate only replays fixtures or if either version cannot execute the same job. Do not substitute two identical agents or present synthetic data as measurements.
 
 Use PROJECT.md unchanged for each fresh project. Seed six empty disposable Git repositories from one local snapshot with identical project brief and no prior solution. No shared mutable state. Run sequentially on the same Legion GPU with qwen4-fast, context 102400, output 8192, matching sampling and tool limits. Record settings, seed where supported, warm-up and cache policy. Use separate clean sessions. Limit each arm to 45 minutes and 250000 total model tokens including cache reads. Keep a failed run in the results. Stop on safety violations. No manual coaching.
 

@@ -64,6 +64,16 @@ Independent CP25 review reproduced incomplete staging cleanup and a linked sourc
 - [E27 Reject linked source roots before resolution](../evolution/E27.md)
 - [E28 Combined exporter failure regression](../evolution/E28.md)
 
-## Queued experiment after E28 independent acceptance
+## Queued experiment after E31 independent acceptance
 
 [AB01 Mini Job Queue Manager](../evolution/benchmark/PROTOCOL.md) uses the [same project brief](../evolution/benchmark/PROJECT.md) for three matched pairs. Waiting for independent acceptance and verified runnable versions. No automatic transition into live trials.
+
+## Eighth fixing pass — 2026-12-24
+
+CP28 failed independent acceptance. Correct publication identity and partial acquisition cleanup. Each unit ends HOLD.
+
+- [E29 Bind publication to the owned export tree](../evolution/E29.md)
+- [E30 Clean up failed staging acquisition](../evolution/E30.md)
+- [E31 Combined publication and cleanup regression](../evolution/E31.md)
+
+AB01 remains blocked until independent E31 acceptance and distinct runner verification.

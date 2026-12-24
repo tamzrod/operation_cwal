@@ -1,6 +1,6 @@
 # V3-P004 pre-PR corrections
 
-Read only the spec matching the active Microtask. Use evolution/E26.md through evolution/E28.md as selected by CURRENT. Run python3 -B evolution/transition.py register then git add workflow/v3/state.md and commit only the registration using the exact message in the spec. Do not push registration separately.
+Read only the spec matching the active Microtask. Use evolution/E29.md through evolution/E31.md as selected by CURRENT. Run python3 -B evolution/transition.py register then git add workflow/v3/state.md and commit only the registration using the exact message in the spec. Do not push registration separately.
 
 Only change or add the specified Python files under evolution/nightshift and the named checkpoint. Use short edits, limit tool responses to 2 KiB and avoid history scans. Standard library, offline tests, disposable fixtures, no installed hooks or live services, no other branches. Run all four separately with untruncated output:
 (cd evolution/nightshift && python3 -B -m unittest discover -s . -p 'test_*.py' -q)

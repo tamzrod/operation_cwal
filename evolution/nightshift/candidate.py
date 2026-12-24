@@ -24,7 +24,12 @@ to the owned private staging tree: the rename source identity is
 verified at the actual publication boundary against a pinned
 directory descriptor, the final target is verified against the
 pinned tree before success, and substituted, missing or linked
-sources are refused without deleting unverified entries.
+sources are refused without deleting unverified entries. Since E30
+a failed staging acquisition releases every acquired descriptor
+and removes the verified owned empty scratch relative to the
+pinned parent, preserving replacements and payloads and surfacing
+cleanup errors or ownership uncertainty alongside the primary
+failure.
 Standard library only; no network is ever used.
 """
 import contextvars
@@ -274,16 +279,89 @@ def _make_staging(parent_fd):
     invalid with O_DIRECTORY on Linux), never through the
     destination path, and is then reopened with O_NOFOLLOW and
     pinned by identity. Returns
-    (name, descriptor, identity); the caller owns the descriptor."""
+    (name, descriptor, identity); the caller owns the descriptor.
+    Since E30 ownership of the created entry is tracked from the
+    moment mkdir succeeds: the entry identity is anchored with a
+    creation-time stat, and if opening or pinning the descriptor
+    fails afterwards, every acquired descriptor is closed and the
+    verified owned empty scratch is removed relative to the pinned
+    parent, so a failed acquisition never leaks a staging
+    directory. Replacements, payloads and cleanup refusals are
+    preserved and reported alongside the primary failure."""
     for _ in range(64):
         name = STAGE_PREFIX + os.urandom(8).hex()
         try:
             os.mkdir(name, 0o700, dir_fd=parent_fd)
         except FileExistsError:
             continue
-        descriptor = _open_dir_rel(parent_fd, name)
-        return name, descriptor, _identity(os.fstat(descriptor))
+        # E30: ownership is tracked from here; the creation-time
+        # anchor pins the identity of the entry just created, and
+        # every failure path must release the acquired descriptors
+        # and the owned scratch before the primary failure
+        # surfaces. An anchor failure leaves ownership uncertain
+        # and is handled conservatively by the release.
+        anchor = None
+        try:
+            anchor = _identity(os.stat(name, dir_fd=parent_fd,
+                                       follow_symlinks=False))
+        except OSError:
+            anchor = None
+        descriptor = None
+        try:
+            descriptor = _open_dir_rel(parent_fd, name)
+            return name, descriptor, _identity(os.fstat(descriptor))
+        except BaseException as exc:
+            _release_partial_staging(parent_fd, name, descriptor,
+                                     anchor, exc)
+            raise
     raise ExportError('staging slot exhaustion refused')
+
+
+def _release_partial_staging(parent_fd, name, descriptor, anchor,
+                            primary):
+    """Release a partially acquired staging entry (E30).
+
+    Closes every descriptor acquired during the failed
+    acquisition. The created entry is then removed only when it
+    is verified as this exporter's own empty scratch relative to
+    the pinned parent: it must still exist, carry the identity
+    anchored at creation and be a directory, and rmdir removes it
+    only while empty, so a replaced entry, an injected payload or
+    any foreign tree is preserved instead of blindly removed.
+    When ownership could not be anchored, or the entry cannot be
+    verified, nothing is removed and the uncertainty is attached
+    to the primary failure as a note so it surfaces alongside it.
+    """
+    notes = []
+    if descriptor is not None:
+        try:
+            os.close(descriptor)
+        except OSError as exc:
+            notes.append('descriptor close failed: %s' % exc)
+    try:
+        entry = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return  # the entry is already gone; nothing owned remains
+    except OSError as exc:
+        notes.append('ownership unverifiable, entry preserved: %s' % exc)
+    else:
+        identity = _identity(entry)
+        if anchor is not None and identity != anchor:
+            notes.append('entry replaced, preserved: %s' % name)
+        elif not stat.S_ISDIR(entry.st_mode):
+            notes.append('entry not a directory, preserved: %s' % name)
+        elif anchor is None:
+            notes.append('ownership uncertain, scratch preserved: %s'
+                         % name)
+        else:
+            try:
+                os.rmdir(name, dir_fd=parent_fd)
+            except OSError as exc:
+                notes.append('removal refused, scratch preserved: %s'
+                             % exc)
+    if notes:
+        primary.add_note('staging acquisition cleanup: %s'
+                         % '; '.join(notes))
 
 
 def _mkdir_rel(parent_fd, name):

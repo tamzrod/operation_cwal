@@ -11,6 +11,13 @@ re-arm are rejected with bounded codes.
 Standard library only. No Git, no shell, no network; inputs are never
 mutated and every verdict is a pure, replayable function of the state
 texts. Diagnostics stay within MAX_DIAGNOSTIC characters.
+
+E18 binds completion to the registered identity: the completed
+Attempt must be exactly the canonical registered identity — the
+V3-ROAD-005 roadmap, the exact unit and a canonical positive attempt
+ordinal — registered at the same parent. Changed ordinals, malformed
+identities, foreign roadmaps, duplicates and substitutions are
+rejected; registration and completion are both verified.
 """
 
 from __future__ import annotations
@@ -33,9 +40,19 @@ PENDING_RESULT = 'pending-result'
 DIRECT_REARM = 'direct-rearm'
 EXECUTABLE_SUCCESSOR = 'executable-successor'
 CHECKPOINT_JUMP = 'checkpoint-jump'
+# E18: the completion identity must be the exact registered identity.
+IDENTITY_MISMATCH = 'identity-mismatch'
+
+# E18: this boundary serves the V3-ROAD-005 roadmap only; a foreign
+# roadmap in an attempt identity is rejected, not silently accepted.
+REQUIRED_ROADMAP = '005'
 
 _EXECUTABLE_RE = re.compile(r'\AExecute\s+\S+.*only\.\Z')
 _SHA40_RE = re.compile(r'\A[0-9a-f]{40}\Z')
+# E18: canonical identity — exact roadmap, exact unit and a canonical
+# positive attempt ordinal (no leading zero, no sign, never zero).
+_CANONICAL_ID_RE = re.compile(
+    r'\AV3-ROAD-([0-9]+)-([A-Za-z0-9]+)-ATTEMPT-([1-9][0-9]*)\Z')
 _REGISTERED_RE = re.compile(
     r'\A(V3-ROAD-\d+-[A-Za-z0-9]+-ATTEMPT-\d+) registered at '
     r'([0-9a-f]{40})\Z')
@@ -95,6 +112,21 @@ def _unit_of(fields_map, unit):
     return None
 
 
+def _identity_check(identity, unit):
+    """E18: canonical identity must name this roadmap and exactly unit.
+
+    A non-canonical identity (missing, signed, zero or leading-zero
+    ordinal, stray content) is a malformed Attempt; a foreign roadmap
+    or foreign unit is WRONG_UNIT. Returns None when canonical.
+    """
+    match = _CANONICAL_ID_RE.match(identity)
+    if match is None:
+        return _reject(MALFORMED_FIELD, 'Attempt identity')
+    if match.group(1) != REQUIRED_ROADMAP or match.group(2) != unit:
+        return _reject(WRONG_UNIT, identity[:40])
+    return None
+
+
 def _registration(fields_map, unit, parent):
     """Parse the single registration entry; None on failure reasons."""
     raw = fields_map['Attempt']
@@ -107,9 +139,9 @@ def _registration(fields_map, unit, parent):
     if match is None:
         return None, _reject(MALFORMED_FIELD, 'Attempt')
     identity, found = match.group(1), match.group(2)
-    if not identity.startswith('V3-ROAD-') or ('-' + unit + '-') not in \
-            identity:
-        return None, _reject(WRONG_UNIT, identity[:40])
+    bad = _identity_check(identity, unit)
+    if bad:
+        return None, bad
     if found != parent:
         return None, _reject(INVALID_PARENT, found[:40])
     return identity, None
@@ -158,7 +190,8 @@ def verify_completion(previous, finished, unit, parent):
     """Validate one registered -> finished transition.
 
     ``finished`` must hold for ``unit``: Execution HOLD, exactly one
-    checkpoint advance, a completed attempt registered at ``parent``
+    checkpoint advance, the completed attempt is exactly the
+    canonical registered identity for ``unit`` at ``parent`` (E18)
     and no executable successor or re-arming. The unsafe legacy
     behavior of arming the successor unit directly is rejected.
     """
@@ -170,7 +203,7 @@ def verify_completion(previous, finished, unit, parent):
     bad = _unit_of(before, unit)
     if bad:
         return bad
-    _, reason = _registration(before, unit, parent)
+    identity, reason = _registration(before, unit, parent)
     if reason:
         return reason
     if before['Execution'] != 'ARMED_AUTONOMOUS':
@@ -192,8 +225,12 @@ def verify_completion(previous, finished, unit, parent):
     match = _COMPLETED_RE.match(entries[0])
     if match is None:
         return _reject(PENDING_RESULT, 'attempt not completed')
-    if ('-' + unit + '-') not in match.group(1):
-        return _reject(WRONG_UNIT, match.group(1)[:40])
+    completed = match.group(1)
+    bad = _identity_check(completed, unit)
+    if bad:
+        return bad
+    if completed != identity:
+        return _reject(IDENTITY_MISMATCH, completed[:40])
     if match.group(2) != parent:
         return _reject(INVALID_PARENT, match.group(2)[:40])
     if _EXECUTABLE_RE.match(after['Next action']):

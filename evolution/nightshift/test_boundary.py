@@ -167,6 +167,93 @@ class BoundaryTextTests(unittest.TestCase):
         self.assertEqual(crossed[1], boundary.WRONG_UNIT)
 
 
+class E18IdentityBindingTests(unittest.TestCase):
+    """E18: completion binds to the exact canonical registered identity."""
+
+    ID = 'V3-ROAD-005-E13-ATTEMPT-1'
+
+    def registered_id(self, identity, parent=BASE_SHA):
+        return state(attempt=identity + ' registered at ' + parent)
+
+    def finished_id(self, identity, parent=BASE_SHA):
+        return state(attempt=identity + ' registered at ' + parent
+                     + ' completed', execution='HOLD', checkpoint='13',
+                     next_action='STOP for independent review.')
+
+    def test_changed_ordinal_rejected(self):
+        done = self.finished_id('V3-ROAD-005-E13-ATTEMPT-2')
+        verdict = boundary.verify_completion(
+            self.registered_id(self.ID), done, UNIT, BASE_SHA)
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], boundary.IDENTITY_MISMATCH)
+
+    def test_foreign_roadmap_rejected_in_both_verdicts(self):
+        foreign = 'V3-ROAD-999-E13-ATTEMPT-1'
+        reg = boundary.verify_registration(
+            state(), self.registered_id(foreign), UNIT, BASE_SHA)
+        self.assertFalse(reg[0])
+        self.assertEqual(reg[1], boundary.WRONG_UNIT)
+        done = boundary.verify_completion(
+            self.registered_id(self.ID), self.finished_id(foreign),
+            UNIT, BASE_SHA)
+        self.assertFalse(done[0])
+        self.assertEqual(done[1], boundary.WRONG_UNIT)
+
+    def test_substituted_unit_rejected(self):
+        done = self.finished_id('V3-ROAD-005-E14-ATTEMPT-1')
+        verdict = boundary.verify_completion(
+            self.registered_id(self.ID), done, UNIT, BASE_SHA)
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], boundary.WRONG_UNIT)
+
+    def test_noncanonical_ordinals_rejected(self):
+        for ordinal in ('0', '01'):
+            bad = 'V3-ROAD-005-E13-ATTEMPT-' + ordinal
+            reg = boundary.verify_registration(
+                state(), self.registered_id(bad), UNIT, BASE_SHA)
+            self.assertFalse(reg[0], bad)
+            self.assertEqual(reg[1], boundary.MALFORMED_FIELD, bad)
+            done = boundary.verify_completion(
+                self.registered_id(self.ID), self.finished_id(bad),
+                UNIT, BASE_SHA)
+            self.assertFalse(done[0], bad)
+            self.assertEqual(done[1], boundary.MALFORMED_FIELD, bad)
+        junk = 'V3-ROAD-005-E13-ATTEMPT-1x'
+        reg = boundary.verify_registration(
+            state(), self.registered_id(junk), UNIT, BASE_SHA)
+        self.assertFalse(reg[0])
+        self.assertEqual(reg[1], boundary.MALFORMED_FIELD)
+
+    def test_multigit_canonical_ordinal_allowed(self):
+        identity = 'V3-ROAD-005-E13-ATTEMPT-12'
+        reg = boundary.verify_registration(
+            state(), self.registered_id(identity), UNIT, BASE_SHA)
+        self.assertTrue(reg[0], reg)
+        self.assertEqual(reg[1], boundary.OK)
+        done = boundary.verify_completion(
+            self.registered_id(identity), self.finished_id(identity),
+            UNIT, BASE_SHA)
+        self.assertTrue(done[0], done)
+        self.assertEqual(done[1], boundary.OK)
+
+    def test_completion_preserves_registered_parent(self):
+        done = self.finished_id(self.ID, parent=OTHER_SHA)
+        verdict = boundary.verify_completion(
+            self.registered_id(self.ID), done, UNIT, BASE_SHA)
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], boundary.INVALID_PARENT)
+
+    def test_duplicate_completed_entries_rejected(self):
+        entry = self.ID + ' registered at ' + BASE_SHA + ' completed'
+        dup = state(attempt=entry + '; ' + entry, execution='HOLD',
+                    checkpoint='13',
+                    next_action='STOP for independent review.')
+        verdict = boundary.verify_completion(
+            self.registered_id(self.ID), dup, UNIT, BASE_SHA)
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], boundary.DUPLICATE_REGISTRATION)
+
+
 class TransitionFixtureTests(unittest.TestCase):
     """Drives the real transition.py in a disposable offline fixture."""
 

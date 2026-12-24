@@ -129,6 +129,76 @@ class HistoricalMutationTests(unittest.TestCase):
         self.assertEqual(verdict.code, ordinal.LEDGER_MUTATED)
 
 
+class MalformedLedgerFieldTests(unittest.TestCase):
+    """E10: the full Attempt field must parse; nothing partial slips by."""
+
+    def _rejects(self, attempt, code):
+        previous = state()
+        updated = state(attempt=attempt)
+        with self.assertRaises(ordinal.OrdinalError) as caught:
+            ordinal.classify(previous, updated,
+                             expected_id=ID_E06, expected_parent=PARENT)
+        self.assertEqual(caught.exception.code, code)
+
+    # Negative controls.
+
+    def test_parent_with_trailing_suffix_rejected(self):
+        self._rejects(registration() + 'Z', ordinal.INVALID_PARENT)
+
+    def test_parent_uppercase_rejected(self):
+        self._rejects(registration(parent=PARENT.upper()),
+                      ordinal.INVALID_PARENT)
+
+    def test_short_parent_rejected(self):
+        self._rejects(registration(parent=PARENT[:39]),
+                      ordinal.INVALID_PARENT)
+
+    def test_trailing_junk_after_registration_rejected(self):
+        self._rejects(registration() + ' trailing',
+                      ordinal.MALFORMED_ENTRY)
+
+    def test_malformed_unit_not_silently_unchanged(self):
+        # Previously an 'E-06' unit matched nothing and read as an empty
+        # ledger, i.e. ledger-unchanged; now it must be rejected.
+        self._rejects(registration().replace('E06', 'E-06'),
+                      ordinal.MALFORMED_ENTRY)
+
+    def test_partial_identity_token_rejected(self):
+        self._rejects('ROAD-005-E06-ATTEMPT-1 registered at ' + PARENT,
+                      ordinal.MALFORMED_ENTRY)
+
+    def test_empty_piece_rejected(self):
+        self._rejects(registration() + '; ', ordinal.MALFORMED_ENTRY)
+
+    def test_none_with_junk_rejected(self):
+        self._rejects('NONE ' + PARENT, ordinal.MALFORMED_ENTRY)
+
+    # Positive controls.
+
+    def test_exact_registration_still_accepted(self):
+        previous = state()
+        updated = state(attempt=registration())
+        verdict = ordinal.classify(previous, updated,
+                                   expected_id=ID_E06,
+                                   expected_parent=PARENT)
+        self.assertTrue(verdict.allowed)
+        self.assertEqual(verdict.code, ordinal.REGISTERED)
+
+    def test_multi_entry_field_parses(self):
+        previous = state(attempt=registration(identity=ID_E05))
+        updated = state(attempt=registration(identity=ID_E05) + '; '
+                        + registration())
+        verdict = ordinal.classify(previous, updated,
+                                   expected_id=ID_E06,
+                                   expected_parent=PARENT)
+        self.assertTrue(verdict.allowed)
+        self.assertEqual(verdict.code, ordinal.REGISTERED)
+
+    def test_none_and_empty_stay_empty(self):
+        self.assertEqual(ordinal.entries('NONE'), [])
+        self.assertEqual(ordinal.entries(''), [])
+
+
 class StructuralSectionTests(unittest.TestCase):
 
     def test_missing_current_rejected(self):

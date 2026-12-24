@@ -30,11 +30,14 @@ CURRENT_HEADER = '## CURRENT\n'
 SECTION_BREAK = '\n## '
 ATTEMPT_FIELD = 'Attempt'
 
-# Loose capture so that every malformed ordinal form yields a distinct
-# bounded code instead of silently failing to match.
-_TOKEN_RE = re.compile(
-    r'V3-ROAD-([0-9]*)-([A-Za-z0-9]*)-ATTEMPT-([^\s,;]+)'
-    r'(?:[ \t]+registered[ \t]+at[ \t]+([0-9a-f]*))?')
+# E10: every Attempt field piece must parse in full. The captures stay
+# loose so that malformed ordinals, identities and parents yield distinct
+# bounded codes, but \A...\Z forbids partial matches, trailing junk and
+# unparsed content; the parent token is then checked as a complete
+# lowercase 40-hex SHA.
+_ENTRY_RE = re.compile(
+    r'\A(V3-ROAD-([0-9]*)-([A-Za-z0-9]*)-ATTEMPT-([^\s,;]+)'
+    r'(?:[ \t]+registered[ \t]+at[ \t]+([^\s,;]*))?)\Z')
 _DANGLING_RE = re.compile(r'ATTEMPT-(?![^\s,;])')
 _HEX40_RE = re.compile(r'\A[0-9a-f]{40}\Z')
 
@@ -51,6 +54,8 @@ NEGATIVE_ORDINAL = 'negative-ordinal'
 NONNUMERIC_ORDINAL = 'nonnumeric-ordinal'
 LEADING_ZERO_ORDINAL = 'leading-zero-ordinal'
 INVALID_IDENTITY = 'invalid-identity'
+MALFORMED_ENTRY = 'malformed-entry'
+INVALID_PARENT = 'invalid-parent'
 DUPLICATE_ATTEMPT = 'duplicate-attempt'
 LEDGER_MUTATED = 'ledger-mutated'
 UNEXPECTED_IDENTITY = 'unexpected-identity'
@@ -115,22 +120,37 @@ def _ordinal_code(raw):
     return None
 
 
-def entries(section):
-    """Parse Attempt ledger entries from a section, in order of appearance.
+def entries(field):
+    """Parse a full Attempt field value into ledger entries, in order.
 
-    Raises OrdinalError with a bounded code for any malformed identity or
-    ordinal token. The parent is kept verbatim (may be empty).
+    E10: the entire field must parse. ``NONE`` or an empty value means no
+    entries; otherwise every ``;``-separated piece must be one complete
+    entry with exact token boundaries — no partial matches, trailing junk
+    or unparsed changed content. Malformed identities, ordinals, parents
+    (a ``registered at`` parent must be a complete lowercase 40-hex SHA)
+    raise OrdinalError with a bounded code. The parent is kept verbatim
+    (empty when the entry carries no registration suffix).
     """
-    if _DANGLING_RE.search(section):
+    text = field.strip()
+    if not text or text == 'NONE':
+        return []
+    if _DANGLING_RE.search(text):
         raise OrdinalError(MISSING_ORDINAL)
     out = []
-    for match in _TOKEN_RE.finditer(section):
-        scope, unit, raw, parent = match.groups()
+    for piece in text.split(';'):
+        piece = piece.strip()
+        match = _ENTRY_RE.match(piece)
+        if not match:
+            raise OrdinalError(MALFORMED_ENTRY, piece[:40])
+        scope, unit, raw, parent = (match.group(2), match.group(3),
+                                    match.group(4), match.group(5))
         if not (scope.isascii() and scope.isdigit()) or not unit:
-            raise OrdinalError(INVALID_IDENTITY, match.group(0)[:40])
-        code = _ordinal_code(raw or '')
+            raise OrdinalError(INVALID_IDENTITY, match.group(1)[:40])
+        code = _ordinal_code(raw)
         if code:
             raise OrdinalError(code, raw)
+        if parent is not None and not _HEX40_RE.match(parent):
+            raise OrdinalError(INVALID_PARENT, parent[:40])
         identity = 'V3-ROAD-%s-%s-ATTEMPT-%s' % (scope, unit, raw)
         out.append(Entry(identity, raw, parent or ''))
     return out
@@ -146,8 +166,8 @@ def classify(previous, updated, expected_id=None, expected_parent=None):
     """Classify a prior -> updated state transition of the Attempt ledger.
 
     Structural problems (missing/ambiguous CURRENT or Attempt field,
-    malformed ordinal tokens, duplicates) raise OrdinalError with a
-    bounded code. Ledger-level outcomes return a Verdict:
+    malformed entries, invalid parents, duplicates) raise OrdinalError
+    with a bounded code. Ledger-level outcomes return a Verdict:
 
     * unchanged ledger -> ``ledger-unchanged`` (legitimate state-only
       follow-up; control fields may differ freely),
@@ -159,10 +179,10 @@ def classify(previous, updated, expected_id=None, expected_parent=None):
     ``previous`` and ``updated`` are full state texts; inputs are never
     mutated and the verdict is a pure function of the two texts.
     """
-    prev_section, _ = attempt_section(previous)
-    upd_section, _ = attempt_section(updated)
-    prev_entries = entries(prev_section)
-    upd_entries = entries(upd_section)
+    _, prev_field = attempt_section(previous)
+    _, upd_field = attempt_section(updated)
+    prev_entries = entries(prev_field)
+    upd_entries = entries(upd_field)
     seen = set()
     for entry in upd_entries:
         if entry.identity in seen:

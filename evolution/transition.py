@@ -2,8 +2,8 @@
 from pathlib import Path
 import re, subprocess, sys
 STATE = Path("workflow/v3/state.md")
-UNITS=['E13', 'E14', 'E15', 'E16', 'E17', 'E18', 'E19', 'E20', 'E21', 'E22', 'E23', 'E24', 'E25']
-TITLES=['E13 One registration per invocation', 'E14 Independent handoff regression', 'E15 Exact successor and identity checks', 'E16 Independent handoff acceptance', 'E17 Protect verified HOLD and validate types', 'E18 Bind completion to registered identity', 'E19 Bind receipt to draft and verify origin first', 'E20 Integrated pre-PR regression', 'E21 Isolated product candidate', 'E22 Reject symlinked export paths', 'E23 Publish exports atomically without replacement', 'E24 Exclude the entire checkout', 'E25 Integrated exporter regression']
+UNITS=['E13', 'E14', 'E15', 'E16', 'E17', 'E18', 'E19', 'E20', 'E21', 'E22', 'E23', 'E24', 'E25', 'E26', 'E27', 'E28']
+TITLES=['E13 One registration per invocation', 'E14 Independent handoff regression', 'E15 Exact successor and identity checks', 'E16 Independent handoff acceptance', 'E17 Protect verified HOLD and validate types', 'E18 Bind completion to registered identity', 'E19 Bind receipt to draft and verify origin first', 'E20 Integrated pre-PR regression', 'E21 Isolated product candidate', 'E22 Reject symlinked export paths', 'E23 Publish exports atomically without replacement', 'E24 Exclude the entire checkout', 'E25 Integrated exporter regression', 'E26 Pin staging and cleanup to owned directories', 'E27 Reject linked source roots before resolution', 'E28 Combined exporter failure regression']
 def git(*args):
     return subprocess.check_output(["git","--no-optional-locks",*args], text=True).strip()
 def check(value):
@@ -30,7 +30,7 @@ def main(action):
         new=old.replace("Checkpoint: "+str(n+12),"Checkpoint: "+str(n+13))
         new=new.split("Microtask: ")[0]
         new=new.replace("ARMED_AUTONOMOUS","HOLD")
-        if unit in ("E14","E16","E21","E25"):
+        if unit in ("E14","E16","E21","E25","E28"):
             new=new.replace("TASK_IN_PROGRESS","COMPLETED").replace("IN_PROGRESS","COMPLETED")
         new+="Microtask: "+TITLES[n]+"\n"+reg+" completed\nNext action: STOP for independent review."
     else:

@@ -55,3 +55,15 @@ Independent review of 4e64151 reproduced symlinked ancestors, destination collis
 - [E23 Publish exports atomically without replacement](../evolution/E23.md)
 - [E24 Exclude the entire checkout](../evolution/E24.md)
 - [E25 Integrated exporter regression](../evolution/E25.md)
+
+## Seventh fixing pass — 2026-12-24
+
+Independent CP25 review reproduced incomplete staging cleanup and a linked source root. Preserve existing gates. Each unit ends HOLD.
+
+- [E26 Pin staging and cleanup to owned directories](../evolution/E26.md)
+- [E27 Reject linked source roots before resolution](../evolution/E27.md)
+- [E28 Combined exporter failure regression](../evolution/E28.md)
+
+## Queued experiment after E28 independent acceptance
+
+[AB01 Mini Job Queue Manager](../evolution/benchmark/PROTOCOL.md) uses the [same project brief](../evolution/benchmark/PROJECT.md) for three matched pairs. Waiting for independent acceptance and verified runnable versions. No automatic transition into live trials.

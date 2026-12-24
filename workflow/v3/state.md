@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E02 Compaction fidelity and usage accounting
-Attempt: NONE
+Attempt: V3-ROAD-005-E02-ATTEMPT-1 registered at 8903610720b1246281c7bc0579ed63360bc2cfe2
 Next action: Execute E02 only.

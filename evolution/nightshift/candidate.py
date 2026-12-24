@@ -29,7 +29,11 @@ a failed staging acquisition releases every acquired descriptor
 and removes the verified owned empty scratch relative to the
 pinned parent, preserving replacements and payloads and surfacing
 cleanup errors or ownership uncertainty alongside the primary
-failure.
+failure. Since E32 staging acceptance fails closed: the
+creation-time anchor must be valid, the opened descriptor and the
+current entry must match that anchor and the accepted staging
+must be empty, so a replaced or populated entry is refused before
+any write and never adopted as owned.
 Standard library only; no network is ever used.
 """
 import contextvars
@@ -287,19 +291,38 @@ def _make_staging(parent_fd):
     verified owned empty scratch is removed relative to the pinned
     parent, so a failed acquisition never leaks a staging
     directory. Replacements, payloads and cleanup refusals are
-    preserved and reported alongside the primary failure."""
+    preserved and reported alongside the primary failure.
+
+    Since E32 acceptance fails closed: the creation-time anchor
+    must be valid, the opened descriptor's fstat identity and the
+    current entry under the name must both match the anchor, and
+    the accepted staging must be empty. A missing anchor, a
+    mismatched identity or unexpected contents refuse the staging
+    before any write; a replacement is never adopted as owned,
+    because pinning the replacement's own identity would let a
+    later cleanup delete foreign content or a false success
+    report an exported tree that is not the private scratch.
+
+    Residual OS race assumptions (E32): between a successful
+    mkdir and the first anchor stat an attacker with write access
+    to the pinned parent can still replace the entry, so the
+    anchor records whatever identity exists at first stat and is
+    trusted, not reconstructed. That window is bounded, not
+    closed: the descriptor and current entry must match the
+    anchor, acceptance requires an empty directory, publication
+    stays a single atomic renameat2 RENAME_NOREPLACE against the
+    pinned parent, and unverified entries are never removed."""
     for _ in range(64):
         name = STAGE_PREFIX + os.urandom(8).hex()
         try:
             os.mkdir(name, 0o700, dir_fd=parent_fd)
         except FileExistsError:
             continue
-        # E30: ownership is tracked from here; the creation-time
-        # anchor pins the identity of the entry just created, and
-        # every failure path must release the acquired descriptors
-        # and the owned scratch before the primary failure
-        # surfaces. An anchor failure leaves ownership uncertain
-        # and is handled conservatively by the release.
+        # E30/E32: ownership is tracked from here; the
+        # creation-time anchor must exist for the staging to be
+        # acceptable, and every failure path must release the
+        # acquired descriptors and the verified owned empty
+        # scratch before the primary failure surfaces.
         anchor = None
         try:
             anchor = _identity(os.stat(name, dir_fd=parent_fd,
@@ -308,8 +331,24 @@ def _make_staging(parent_fd):
             anchor = None
         descriptor = None
         try:
+            if anchor is None:
+                raise ExportError(
+                    'staging ownership anchor missing: %s' % name)
             descriptor = _open_dir_rel(parent_fd, name)
-            return name, descriptor, _identity(os.fstat(descriptor))
+            if _identity(os.fstat(descriptor)) != anchor:
+                raise ExportError(
+                    'staging identity mismatch refused: %s' % name)
+            entry = os.stat(name, dir_fd=parent_fd,
+                            follow_symlinks=False)
+            if (not stat.S_ISDIR(entry.st_mode)
+                    or _identity(entry) != anchor):
+                raise ExportError(
+                    'staging entry identity mismatch refused: %s'
+                    % name)
+            if os.listdir(descriptor):
+                raise ExportError(
+                    'staging contents unexpected refused: %s' % name)
+            return name, descriptor, anchor
         except BaseException as exc:
             _release_partial_staging(parent_fd, name, descriptor,
                                      anchor, exc)

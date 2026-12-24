@@ -2,8 +2,8 @@
 from pathlib import Path
 import re, subprocess, sys
 STATE = Path("workflow/v3/state.md")
-UNITS=['E08', 'E09', 'E10', 'E11', 'E12']
-TITLES=['E08 Verify the published registration', 'E09 Preserve hook edits on rollback', 'E10 Reject malformed ledger changes', 'E11 Fit exact evidence boundaries', 'E12 Integrated second-pass verification']
+UNITS=['E13', 'E14']
+TITLES=['E13 One registration per invocation', 'E14 Independent handoff regression']
 def git(*args):
     return subprocess.check_output(["git","--no-optional-locks",*args], text=True).strip()
 def check(value):
@@ -15,10 +15,11 @@ def main(action):
     old=STATE.read_text()
     check(STATE.resolve()==Path.cwd()/STATE and git("show","HEAD:"+str(STATE))+"\n"==old)
     check("Package ID: V3-P004\n" in old and "Execution: ARMED_AUTONOMOUS\n" in old)
-    n=int(re.search(r"^Checkpoint: (\d+)$",old,re.M)[1])-7
+    n=int(re.search(r"^Checkpoint: (\d+)$",old,re.M)[1])-12
     check(0<=n<len(UNITS))
     unit=UNITS[n]
-    check("Microtask: "+unit+" " in old)
+    check(old.count("Execution: ")==old.count("Checkpoint: ")==old.count("Microtask: ")==old.count("Attempt: ")==1)
+    check("Microtask: "+TITLES[n]+"\n" in old and old.endswith("Next action: Execute "+unit+" only.\n"))
     reg="Attempt: V3-ROAD-005-"+unit+"-ATTEMPT-1 registered at "+git("rev-parse","@{u}")
     if action=="register":
         check(not git("status","--porcelain") and git("rev-parse","HEAD")==git("rev-parse","@{u}") and "Attempt: NONE\n" in old)
@@ -26,14 +27,12 @@ def main(action):
     elif action=="finish":
         check(reg+"\n" in old and git("rev-parse","HEAD^")==git("rev-parse","@{u}") and git("diff","--name-only","HEAD^","HEAD")==str(STATE))
         check(Path("workflow/v3/checkpoints/V3-P004-"+unit+".md").is_file())
-        new=old.replace("Checkpoint: "+str(n+7),"Checkpoint: "+str(n+8))
+        new=old.replace("Checkpoint: "+str(n+12),"Checkpoint: "+str(n+13))
         new=new.split("Microtask: ")[0]
-        if n+1<len(UNITS):
-            title=TITLES[n+1]
-            new+="Microtask: "+title+"\nAttempt: NONE\nNext action: Execute "+UNITS[n+1]+" only.\n"
-        else:
-            new=new.replace("ARMED_AUTONOMOUS","HOLD").replace("TASK_IN_PROGRESS","COMPLETED").replace("IN_PROGRESS","COMPLETED")
-            new+="Microtask: E12 Integrated second-pass verification\n"+reg+" completed\nNext action: STOP for independent review and owner acceptance before merge.\n"
+        new=new.replace("ARMED_AUTONOMOUS","HOLD")
+        if n+1==len(UNITS):
+            new=new.replace("TASK_IN_PROGRESS","COMPLETED").replace("IN_PROGRESS","COMPLETED")
+        new+="Microtask: "+TITLES[n]+"\n"+reg+" completed\nNext action: STOP for independent review."
     else:
         raise SystemExit("Use register or finish")
     STATE.write_text(new)

@@ -22,3 +22,10 @@ Independent review of 900276ae146121a3f14e578f064bc786c8a0a37e reproduced six fa
 - [E10 Reject malformed ledger changes](../evolution/E10.md)
 - [E11 Fit exact evidence boundaries](../evolution/E11.md)
 - [E12 Integrated second-pass verification](../evolution/E12.md)
+
+## Session boundary correction — 2026-12-24
+
+E10–E12 ran in one session before 49cfb87. All six review cases passed independently. Owner authorized further correction only. Start at CP12 and preserve previous checkpoints. Each publication leaves HOLD with no executable successor. Only after authenticated idle, receipt and publication verification may the isolated adapter commit the E14 arm state and launch a fresh invocation. E14 ends in final review. No adoption, main merge, learning or release work.
+
+- [E13 One registration per invocation](../evolution/E13.md)
+- [E14 Independent handoff regression](../evolution/E14.md)

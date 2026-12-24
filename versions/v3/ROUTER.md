@@ -7,3 +7,5 @@ The invocation source is opaque. Use repository-scoped ownership and durable att
 ## Evolution only
 
 Require v3-evolution-01 with trusted origin/v3-evolution-01, package V3-P004 and V3-ROAD-005. Fetch only refs/heads/v3-evolution-01. No interrupted-attempt exception here. Never inspect other worktrees or infer a successor from history.
+
+When Execution is HOLD stop immediately. Do not register or advance the state.

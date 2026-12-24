@@ -1,8 +1,10 @@
-"""E21/E22/E23 isolation tests for the product candidate exporter.
+"""E21/E22/E23/E24 isolation tests for the product candidate exporter.
 
 Offline only: disposable fixtures, no network, no real branches or
 PRs. The exported suite is exercised in isolation from a fresh
-directory; the exporter never runs its own tests recursively.
+directory; the exporter never runs its own tests recursively. E24
+adds synthetic-checkout refusal coverage: nothing inside the
+repository root containing evolution is ever written.
 """
 import errno
 import subprocess
@@ -156,6 +158,91 @@ class ExportRefusalTests(unittest.TestCase):
                 with self.assertRaises(candidate.ExportError):
                     candidate.export_candidate(self.dest)
         self.assertFalse(self.dest.exists())
+
+
+class CheckoutExclusionTests(unittest.TestCase):
+    """E24: every destination inside the repository root containing
+    evolution is refused — sibling workflow, docs, runtime and
+    hidden directories, the root itself and normalized aliases —
+    while fresh external targets and similar path prefixes keep
+    exporting. Disposable synthetic checkout roots throughout."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='e24-checkout-')
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.checkout = self.base / 'checkout'
+        for name in ('evolution/nightshift', 'workflow', 'docs',
+                     'runtime', '.hidden'):
+            (self.checkout / name).mkdir(parents=True)
+        patcher = patch.object(candidate, 'CHECKOUT_ROOT', self.checkout)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def assertRefused(self, destination):
+        with self.assertRaises(candidate.ExportError):
+            candidate.export_candidate(destination)
+        self.assertFalse(Path(destination).exists())
+        self.assertEqual(
+            [p for p in self.checkout.iterdir()
+             if p.name.startswith(candidate.STAGE_PREFIX)], [])
+
+    def test_checkout_root_itself_refused(self):
+        before = sorted(p.name for p in self.checkout.iterdir())
+        with self.assertRaises(candidate.ExportError):
+            candidate.export_candidate(self.checkout)
+        self.assertEqual(sorted(p.name for p in self.checkout.iterdir()),
+                         before)
+
+    def test_checkout_sibling_targets_refused(self):
+        for name in ('workflow', 'docs', 'runtime', '.hidden',
+                     'evolution/nightshift'):
+            with self.subTest(name=name):
+                self.assertRefused(self.checkout / name / 'e24-out')
+
+    def test_normalized_aliases_refused(self):
+        root = str(self.checkout)
+        for alias in (root + '/./docs/e24-out',
+                      root + '//runtime/e24-out',
+                      root + '/workflow/e24-out/',
+                      root + '/docs/e24-out/./'):
+            with self.subTest(alias=alias):
+                self.assertRefused(alias)
+
+    def test_external_similar_prefix_targets_export(self):
+        for name in ('checkout_evolution', 'checkout2', 'checkout-x'):
+            with self.subTest(name=name):
+                dest = self.base / name / 'product'
+                report = candidate.export_candidate(dest)
+                self.assertEqual(report['counts']['total'],
+                                 len(report['paths']))
+                self.assertTrue((dest / 'boundary.py').is_file())
+
+    def test_report_limits_declare_checkout_exclusion(self):
+        report = candidate.export_candidate(self.base / 'product')
+        self.assertIn('repository root', report['limits'])
+
+
+class RealCheckoutRefusalTests(unittest.TestCase):
+    """E24 against the real checkout: the root itself and sibling
+    probes are refused before any write. Only paths that never
+    exist are probed, so the checkout is never touched."""
+
+    def test_real_checkout_root_and_siblings_refused(self):
+        root = candidate.CHECKOUT_ROOT
+        self.assertTrue((root / 'evolution' / 'nightshift'
+                         / 'candidate.py').is_file())
+        with self.assertRaises(candidate.ExportError):
+            candidate.export_candidate(root)
+        probes = (root / 'workflow' / '.e24-probe-out',
+                  root / '.e24-probe-out',
+                  root / 'evolution' / '.e24-probe-out')
+        for probe in probes:
+            with self.subTest(probe=str(probe)):
+                self.assertFalse(probe.exists())
+                with self.assertRaises(candidate.ExportError):
+                    candidate.export_candidate(probe)
+                self.assertFalse(probe.exists())
 
 
 class SymlinkTraversalTests(unittest.TestCase):

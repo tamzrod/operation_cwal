@@ -1,4 +1,4 @@
-"""E21-E23 Isolated product candidate — deterministic offline exporter.
+"""E21-E24 Isolated product candidate — deterministic offline exporter.
 
 Builds a product-only file tree from an explicit allowlist of
 evolution/nightshift offline modules, tests and required baseline
@@ -9,8 +9,10 @@ overwritten, merged or removed, and unsupported platforms fail
 closed. The export is never an actual branch or PR. This exporter
 and its tests are excluded from their own output. Live state,
 workflow, roadmap, AGENTS, instructions, installed hooks, branch
-control and .git are never exported. Standard library only; no
-network is ever used.
+control and .git are never exported. Since E24 any destination
+inside the repository root containing evolution — siblings, hidden
+directories, the root itself and normalized aliases — is refused.
+Standard library only; no network is ever used.
 """
 import ctypes
 import ctypes.util
@@ -24,6 +26,7 @@ from pathlib import Path
 
 SOURCE_ROOT = Path(__file__).resolve().parent
 _EVOLUTION = SOURCE_ROOT.parent
+CHECKOUT_ROOT = _EVOLUTION.parent  # E24: repo root containing evolution
 
 MODULES = (
     'acceptance_budget.py',
@@ -77,8 +80,9 @@ LIMITS = ('offline, standard library only; product-only tree staged '
           'never a branch or PR; exporter and its tests excluded '
           'from their own output; no live state, workflow, roadmap, '
           'AGENTS, instructions, installed hooks, branch control '
-          'or .git; transition.py exported strictly as a test '
-          'fixture under tests/fixtures')
+          'or .git; no destination inside the repository root '
+          'containing evolution is ever written; transition.py '
+          'exported strictly as a test fixture under tests/fixtures')
 
 
 class ExportError(RuntimeError):
@@ -217,10 +221,11 @@ _PUBLISH_FN = _UNRESOLVED
 def export_candidate(destination):
     """Export the allowlisted product tree into a fresh directory.
 
-    Refuses an existing or checkout-internal target, '..'
-    traversal, symlinked source or destination paths (including
-    ancestors and dangling links), missing sources, duplicate
-    export paths and self-inclusion, and any platform without
+    Refuses an existing target, any destination inside the
+    repository root containing evolution (E24), '..' traversal,
+    symlinked source or destination paths (including ancestors
+    and dangling links), missing sources, duplicate export paths
+    and self-inclusion, and any platform without
     atomic no-replace publication. All sources are validated and
     read before any write; output is staged privately on the
     destination filesystem and published as one complete tree with
@@ -235,7 +240,8 @@ def export_candidate(destination):
     target = _checked(Path(destination))
     if target.exists() or target.is_symlink():
         raise ExportError('existing target refused: %s' % destination)
-    if _inside(target, SOURCE_ROOT) or _inside(target, _EVOLUTION):
+    if (_inside(target, SOURCE_ROOT) or _inside(target, _EVOLUTION)
+            or _inside(target, CHECKOUT_ROOT)):
         raise ExportError('checkout target refused: %s' % destination)
     plan = _plan()
     rels = [rel for rel, _ in plan]

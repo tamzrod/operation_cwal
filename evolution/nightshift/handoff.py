@@ -34,6 +34,7 @@ BRANCH = 'v3-evolution-01'
 
 # Fixed diagnostic codes.
 OK = 'ok'
+INVALID_IDENTITY = 'invalid-identity'
 UNVERIFIED_HOLD = 'unverified-hold'
 TERMINAL_REARM = 'terminal-rearm'
 FOREIGN_EVIDENCE = 'foreign-evidence'
@@ -47,8 +48,11 @@ WRONG_UNIT = 'wrong-unit'
 WRONG_COUNTER = 'wrong-counter'
 DIRECT_CONTINUATION = 'direct-continuation'
 
-# The E14 unit is the terminal unit of this roadmap; no re-arm after it.
-TERMINAL_UNITS = frozenset({'E14'})
+# E12, E14 and E16 are terminal units of this roadmap; no re-arm after
+# them. The only allowed handoff pairs are the exact successor map
+# below; every other pair is rejected as WRONG_UNIT.
+TERMINAL_UNITS = frozenset({'E12', 'E14', 'E16'})
+SUCCESSORS = {'E10': 'E11', 'E11': 'E12', 'E13': 'E14', 'E15': 'E16'}
 
 _SHA40_RE = boundary._SHA40_RE  # reuse the E13 exact 40-hex shape
 
@@ -93,6 +97,12 @@ def _reject(code, detail=''):
     return (False, code, str(detail)[:MAX_DIAGNOSTIC])
 
 
+def _valid_id(value):
+    """True only for a bare, non-blank, unpadded string identity."""
+    return (isinstance(value, str) and value != ''
+            and value.strip() == value)
+
+
 def observe(previous, finished, unit, parent, **facts):
     """Build an observation from the E13 boundary completion verdict.
 
@@ -121,9 +131,18 @@ def decide(observation, request):
     when the prior unit holds a verified HOLD, publication matches the
     exact remote and parent, tests completed, the session is settled
     idle with no pending tool, form, permission or writer, and the
-    request names a different unit at checkpoint+1 with a fresh token.
+    request names the exact roadmap successor of the prior unit at
+    checkpoint+1 with a fresh, well-formed token. Malformed, blank,
+    padded or non-string identities (including history entries) are
+    rejected with INVALID_IDENTITY without raising.
     """
     obs, req = observation, request
+    if not all(_valid_id(v) for v in (obs.unit, req.unit,
+                                      req.invocation, req.token)):
+        return _reject(INVALID_IDENTITY, 'identity')
+    if (not all(_valid_id(v) for v in obs.observed_invocations)
+            or not all(_valid_id(v) for v in obs.used_tokens)):
+        return _reject(INVALID_IDENTITY, 'history')
     if not obs.hold_verified:
         return _reject(UNVERIFIED_HOLD, obs.unit)
     if obs.unit in TERMINAL_UNITS or obs.terminal:
@@ -146,7 +165,7 @@ def decide(observation, request):
         return _reject(REPLAY, req.token)
     if req.parent != obs.parent:
         return _reject(STALE_EVIDENCE, req.parent)
-    if req.unit == obs.unit:
+    if req.unit != SUCCESSORS.get(obs.unit):
         return _reject(WRONG_UNIT, req.unit)
     if req.checkpoint != obs.checkpoint + 1:
         return _reject(WRONG_COUNTER, str(req.checkpoint))

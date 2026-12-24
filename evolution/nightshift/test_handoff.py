@@ -209,5 +209,63 @@ class ThreeUnitsOneSessionTests(unittest.TestCase):
             handoff.decide_chain(['E10', 'E11'], ['S1'])
 
 
+class SuccessorAndIdentityTests(unittest.TestCase):
+    """E15: exact successor pairs and identity shape validation."""
+
+    def test_roadmap_pairs_allowed(self):
+        for prev, nxt, cp in (('E10', 'E11', 10), ('E11', 'E12', 11),
+                              ('E13', 'E14', 13), ('E15', 'E16', 15)):
+            verdict = handoff.decide(
+                observation(unit=prev, checkpoint=cp),
+                request(unit=nxt, checkpoint=cp + 1))
+            self.assertTrue(verdict[0], (prev, nxt, verdict))
+            self.assertEqual(verdict[1], handoff.OK)
+
+    def test_other_pairs_rejected(self):
+        for prev, nxt in (('E10', 'E12'), ('E11', 'E13'), ('E13', 'E15'),
+                          ('E13', 'E13'), ('E15', 'E14'), ('E99', 'E14')):
+            verdict = handoff.decide(
+                observation(unit=prev, checkpoint=13),
+                request(unit=nxt, checkpoint=14))
+            self.assertFalse(verdict[0], (prev, nxt, verdict))
+            self.assertEqual(verdict[1], handoff.WRONG_UNIT)
+
+    def test_terminal_e12_e16_rejected(self):
+        for unit in ('E12', 'E16'):
+            verdict = handoff.decide(
+                observation(unit=unit, checkpoint=13),
+                request(unit='E13', checkpoint=14))
+            self.assertFalse(verdict[0], unit)
+            self.assertEqual(verdict[1], handoff.TERMINAL_REARM)
+
+    def test_invalid_identities_rejected(self):
+        for bad in ('', '   ', ' E14', 'E14 ', None, 42):
+            verdict = handoff.decide(observation(), request(unit=bad))
+            self.assertFalse(verdict[0], bad)
+            self.assertEqual(verdict[1], handoff.INVALID_IDENTITY)
+            verdict = handoff.decide(observation(),
+                                     request(invocation=bad))
+            self.assertEqual(verdict[1], handoff.INVALID_IDENTITY)
+            verdict = handoff.decide(observation(), request(token=bad))
+            self.assertEqual(verdict[1], handoff.INVALID_IDENTITY)
+            verdict = handoff.decide(observation(unit=bad), request())
+            self.assertEqual(verdict[1], handoff.INVALID_IDENTITY)
+
+    def test_invalid_history_identities_rejected(self):
+        for bad in ('', ' x', None, 7):
+            verdict = handoff.decide(
+                observation(observed_invocations=('prev', bad)), request())
+            self.assertFalse(verdict[0], bad)
+            self.assertEqual(verdict[1], handoff.INVALID_IDENTITY)
+            verdict = handoff.decide(
+                observation(used_tokens=('first', bad)), request())
+            self.assertEqual(verdict[1], handoff.INVALID_IDENTITY)
+
+    def test_padded_used_identity_is_invalid_not_replay(self):
+        verdict = handoff.decide(observation(), request(token=' tok-1'))
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], handoff.INVALID_IDENTITY)
+
+
 if __name__ == '__main__':
     unittest.main()

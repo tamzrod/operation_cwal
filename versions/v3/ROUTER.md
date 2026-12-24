@@ -4,6 +4,10 @@ For `operation cwal`: verify repository, branch, trusted upstream, single writer
 
 The invocation source is opaque. Use repository-scoped ownership and durable attempt evidence; session counts or idle/question states do not establish competing writes. Do not run host attachment/admission or inspect the caller. No alternate external CURRENT, router, flag or prerequisite.
 
+## Correction branch
+
+On v3-correction only, require tamzrod/operation_cwal, origin/v3-correction and V3-P003 / V3-ROAD-004. Fetch only the exact correction ref. Never resume or register learning or release work. Do not apply their recovery exceptions. Stop for review on any interrupted registration, uncommitted work, wrong branch or mismatch. Follow the bounded correction section of EXECUTE.md.
+
 ## Interrupted release attempt
 Only on v3-release-preparation for V3-P002, after verifying the trusted remote, fetching once and establishing one writer, apply the interruption and retry requirements in EXECUTE.md. Exactly one state-only registration ahead may resume in either case below.
 

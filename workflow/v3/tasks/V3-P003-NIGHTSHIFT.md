@@ -1,0 +1,7 @@
+# V3-P003 Night Shift correction
+
+C01 only. Register V3-ROAD-004-C01-ATTEMPT-1 at the exact correction HEAD before changing code. Follow versions/v3/EXECUTE.md. No changes to learning, release, runtime, host controls or live agents.
+
+Problem: a single historical Attempt line exceeds 50 KiB. Even a short line-limited grep can flood the model. Implement an offline Python 3 standard-library lookup in corrections/nightshift/lookup.py with test_lookup.py alongside. Given a local fixture file and one literal attempt ID, report the exact match offset in bytes and a short UTF-8 excerpt. Include a SHA-256 of the full source for verification. Reject missing, ambiguous, prefix-only or invalid IDs and malformed UTF-8 with bounded errors. Bound the entire encoded result to 1024 bytes, including Unicode, escaping and newline. No arbitrary command execution, Git mutation or network in the lookup. It is evidence only, never a replacement for CURRENT.
+
+Use disposable synthetic fixtures, including a single line over 60 KiB, near-colliding IDs (1 vs 10), duplicate exact IDs, missing IDs and multibyte text. Compare actual bytes emitted by a naive line lookup and the prototype on identical inputs. Never print the long lines into context. Run tests in isolation. Publish the measured results and limitations in workflow/v3/checkpoints/V3-P003-C01.md. Only those three new files and workflow/v3/state.md may change. Keep the checkpoint under 2 KiB. No other task or historical ledger reads needed.

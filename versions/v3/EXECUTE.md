@@ -15,3 +15,5 @@ E12 reviewed. E13 and E14 authorized solely on v3-evolution-01. Each unit finish
 E14 reviewed. Owner authorized E15–E16 only for additional offline corrections. Both finish HOLD. The isolated owner-managed adapter alone may arm E16 in a separate state-only commit after verified E15 publication and settled exit. Final E16 stays on HOLD for independent review.
 
 E16 reviewed. Owner authorized only E17 through E21 on this branch. Each publication finishes HOLD. Only the isolated owner-managed adapter may separately arm the immediate successor after verified publication and settled session exit. E21 ends in independent review. No change to main or other branches, installed hooks, live services or learning.
+
+E21 independently reviewed at 4e64151. Owner authorized E22 through E25 for offline exporter corrections only. Each finishes HOLD. Only the isolated owner-managed adapter may arm the next listed unit separately after verified publication and settled exit. E25 stops for independent review and owner acceptance. No live adoption or cross-branch operations.

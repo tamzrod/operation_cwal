@@ -46,3 +46,12 @@ Owner approved remediation of the pre-PR audit at 754ee6fab72e092ef1fdb6d5d479f0
 - [E19 Bind receipt to draft and verify origin first](../evolution/E19.md)
 - [E20 Integrated pre-PR regression](../evolution/E20.md)
 - [E21 Isolated product candidate](../evolution/E21.md)
+
+## Sixth fixing pass — 2026-12-24
+
+Independent review of 4e64151 reproduced symlinked ancestors, destination collision during publication and checkout sibling writes in disposable fixtures. Owner authorized the following bounded pass. Preserve every prior gate. E25 ends in HOLD for independent acceptance.
+
+- [E22 Reject symlinked export paths](../evolution/E22.md)
+- [E23 Publish exports atomically without replacement](../evolution/E23.md)
+- [E24 Exclude the entire checkout](../evolution/E24.md)
+- [E25 Integrated exporter regression](../evolution/E25.md)

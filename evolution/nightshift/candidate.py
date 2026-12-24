@@ -1,4 +1,4 @@
-"""E21-E24 Isolated product candidate — deterministic offline exporter.
+"""E21-E26 Isolated product candidate — deterministic offline exporter.
 
 Builds a product-only file tree from an explicit allowlist of
 evolution/nightshift offline modules, tests and required baseline
@@ -12,6 +12,11 @@ workflow, roadmap, AGENTS, instructions, installed hooks, branch
 control and .git are never exported. Since E24 any destination
 inside the repository root containing evolution — siblings, hidden
 directories, the root itself and normalized aliases — is refused.
+Since E26 staging creation, writes and cleanup are directory-relative
+operations anchored to the pinned parent and private staging
+descriptors; cleanup verifies ownership before deleting, preserves
+unrelated replacement entries and reports its own failures instead
+of ignoring them.
 Standard library only; no network is ever used.
 """
 import ctypes
@@ -19,9 +24,8 @@ import ctypes.util
 import errno
 import os
 import platform
-import shutil
+import stat
 import sys
-import tempfile
 from pathlib import Path
 
 SOURCE_ROOT = Path(__file__).resolve().parent
@@ -214,6 +218,138 @@ def _pin_parent(parent):
     return descriptor
 
 
+def _identity(info):
+    """(device, inode) identity pair of a stat result or descriptor."""
+    return (info.st_dev, info.st_ino)
+
+
+def _make_staging(parent_fd):
+    """Create a private staging directory relative to the pinned
+    parent descriptor (E26).
+
+    The name is created with mkdir against dir_fd (O_CREAT is
+    invalid with O_DIRECTORY on Linux), never through the
+    destination path, and is then reopened with O_NOFOLLOW and
+    pinned by identity. Returns
+    (name, descriptor, identity); the caller owns the descriptor."""
+    for _ in range(64):
+        name = STAGE_PREFIX + os.urandom(8).hex()
+        try:
+            os.mkdir(name, 0o700, dir_fd=parent_fd)
+        except FileExistsError:
+            continue
+        descriptor = _open_dir_rel(parent_fd, name)
+        return name, descriptor, _identity(os.fstat(descriptor))
+    raise ExportError('staging slot exhaustion refused')
+
+
+def _mkdir_rel(parent_fd, name):
+    """Idempotent mkdir through a directory descriptor."""
+    try:
+        os.mkdir(name, dir_fd=parent_fd)
+    except FileExistsError:
+        pass
+
+
+def _open_dir_rel(parent_fd, name):
+    """Open a child directory relative to a descriptor, no follow."""
+    return os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                   dir_fd=parent_fd)
+
+
+def _write_rel(parent_fd, name, data):
+    """Create-or-refuse and write one blob through a descriptor."""
+    descriptor = os.open(
+        name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+        0o600, dir_fd=parent_fd)
+    try:
+        view = memoryview(data)
+        while view:
+            view = view[os.write(descriptor, view):]
+    finally:
+        os.close(descriptor)
+
+
+def _write_tree(staging_fd, staged):
+    """Write every staged blob relative to the staging descriptor."""
+    for rel in sorted(staged):
+        parts = Path(rel).parts
+        current = staging_fd
+        opened = []
+        try:
+            for part in parts[:-1]:
+                _mkdir_rel(current, part)
+                child = _open_dir_rel(current, part)
+                opened.append(child)
+                current = child
+            _write_rel(current, parts[-1], staged[rel])
+        finally:
+            for child in opened:
+                os.close(child)
+
+
+def _rmtree_fd(descriptor, failures, where):
+    """Delete a directory tree through descriptors only, never
+    following links; every OSError is collected in failures."""
+    try:
+        names = os.listdir(descriptor)
+    except OSError as exc:
+        failures.append('%s: %s' % (where, exc))
+        return
+    for name in sorted(names):
+        try:
+            info = os.stat(name, dir_fd=descriptor,
+                           follow_symlinks=False)
+            if stat.S_ISDIR(info.st_mode):
+                child = _open_dir_rel(descriptor, name)
+                try:
+                    _rmtree_fd(child, failures, name)
+                finally:
+                    os.close(child)
+                os.rmdir(name, dir_fd=descriptor)
+            else:
+                os.unlink(name, dir_fd=descriptor)
+        except OSError as exc:
+            failures.append('%s/%s: %s' % (where, name, exc))
+
+
+def _cleanup_scratch(parent_fd, staging, failures):
+    """Remove this exporter's staging tree relative to the pinned
+    parent descriptor (E26).
+
+    Ownership is verified before any deletion: the entry under the
+    staging name must still carry the identity pinned at creation.
+    A replacement entry is preserved untouched. The parent may have
+    been renamed mid-publication; the pinned descriptor follows it.
+    Failures are reported in `failures`, never silently ignored."""
+    if staging is None:
+        return
+    name, descriptor, identity = staging
+    try:
+        entry = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        failures.append('%s: %s' % (name, exc))
+        return
+    if _identity(entry) != identity:
+        return  # replaced by someone else: preserve it
+    _rmtree_fd(descriptor, failures, name)
+    try:
+        again = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        failures.append('%s: %s' % (name, exc))
+        return
+    if _identity(again) != identity:
+        return  # raced replacement: preserve it
+    try:
+        os.rmdir(name, dir_fd=parent_fd)
+    except OSError as exc:
+        failures.append('%s: %s' % (name, exc))
+
+
 _UNRESOLVED = object()
 _PUBLISH_FN = _UNRESOLVED
 
@@ -232,10 +368,12 @@ def export_candidate(destination):
     a single renameat2 RENAME_NOREPLACE against a pinned parent
     directory descriptor. A raced-in target of any kind — empty
     directory, populated directory, file or link — is refused and
-    left untouched; only this exporter's own scratch is cleaned on
-    errors. Returns a report with exported paths, counts,
-    exclusions and limits. Never touches branches, PRs, state or
-    the network.
+    left untouched; on errors only this exporter's own scratch is
+    cleaned, through descriptors anchored to the pinned parent,
+    with ownership verified before deletion, replacement entries
+    preserved and cleanup failures reported (E26). Returns a
+    report with exported paths, counts, exclusions and limits.
+    Never touches branches, PRs, state or the network.
     """
     target = _checked(Path(destination))
     if target.exists() or target.is_symlink():
@@ -269,26 +407,29 @@ def export_candidate(destination):
     parent_fd = _pin_parent(parent)
     staging = None
     try:
-        staging = Path(tempfile.mkdtemp(prefix=STAGE_PREFIX,
-                                        dir=str(parent)))
-        for rel in sorted(staged):
-            out = staging / rel
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_bytes(staged[rel])
-        publish(parent_fd, staging.name, parent_fd, target.name,
+        staging = _make_staging(parent_fd)
+        _write_tree(staging[1], staged)
+        publish(parent_fd, staging[0], parent_fd, target.name,
                 RENAME_NOREPLACE)
     except PublishError as exc:
-        if staging is not None:
-            shutil.rmtree(staging, ignore_errors=True)
+        failures = []
+        _cleanup_scratch(parent_fd, staging, failures)
         if exc.code == errno.EEXIST:
-            raise ExportError('raced target refused: %s' % destination) \
-                from exc
-        raise ExportError('publication failed: %s' % exc) from exc
-    except BaseException:
-        if staging is not None:
-            shutil.rmtree(staging, ignore_errors=True)
+            message = 'raced target refused: %s' % destination
+        else:
+            message = 'publication failed: %s' % exc
+        if failures:
+            message += '; cleanup failures: %s' % '; '.join(failures)
+        raise ExportError(message) from exc
+    except BaseException as exc:
+        failures = []
+        _cleanup_scratch(parent_fd, staging, failures)
+        if failures:
+            exc.add_note('cleanup failures: %s' % '; '.join(failures))
         raise
     finally:
+        if staging is not None:
+            os.close(staging[1])
         os.close(parent_fd)
     counts = {'modules': len(MODULES), 'tests': len(TESTS),
               'baseline': len(BASELINE), 'fixtures': len(FIXTURES)}

@@ -1,4 +1,4 @@
-"""E21-E25 isolation tests for the product candidate exporter.
+"""E21-E26 isolation tests for the product candidate exporter.
 
 Offline only: disposable fixtures, no network, no real branches or
 PRs. The exported suite is exercised in isolation from a fresh
@@ -6,9 +6,13 @@ directory; the exporter never runs its own tests recursively. E24
 adds synthetic-checkout refusal coverage: nothing inside the
 repository root containing evolution is ever written. E25 adds the
 integrated regression spanning the positive export and the
-E22-E24 findings with no product code change.
+E22-E24 findings with no product code change. E26 adds the scratch
+pinning regression: descriptor-anchored staging and cleanup with
+ownership verification, replacement preservation and reported
+cleanup failures.
 """
 import errno
+import os
 import subprocess
 import sys
 import tempfile
@@ -460,6 +464,161 @@ class AtomicPublishTests(unittest.TestCase):
         with self.assertRaises(candidate.ExportError):
             candidate._pin_parent(self.base / 'absent')
         self.assertTrue(real.is_dir())
+
+
+class ScratchPinningTests(unittest.TestCase):
+    """E26: staging creation, writes and cleanup are directory-
+    relative operations anchored to the pinned parent and staging
+    descriptors. A parent renamed mid-publication loses no owned
+    scratch; replacement entries are preserved; cleanup failures
+    are reported instead of ignored. Separate failure and success
+    controls are included."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='e26-pin-')
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.dest = self.base / 'product'
+
+    def _scratch_names(self, directory):
+        return sorted(p.name for p in directory.iterdir()
+                      if p.name.startswith(candidate.STAGE_PREFIX))
+
+    def test_moved_parent_publish_failure_removes_all_scratch(self):
+        # Failure control: the parent is renamed while publication
+        # is in flight and the publisher then fails. All owned
+        # scratch must disappear from the moved parent.
+        outer = self.base / 'outer'
+        outer.mkdir()
+        dest = outer / 'product'
+
+        def publish(olddirfd, oldpath, newdirfd, newpath, flags):
+            outer.rename(self.base / 'moved')
+            raise candidate.PublishError(errno.EACCES, 'injected')
+
+        with patch.object(candidate, '_publish_function',
+                          lambda: publish):
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(dest)
+        moved = self.base / 'moved'
+        self.assertTrue(moved.is_dir())
+        self.assertFalse((moved / 'product').exists())
+        self.assertEqual(list(moved.iterdir()), [])
+        self.assertEqual(self._scratch_names(self.base), [])
+
+    def test_replaced_staging_entry_is_preserved(self):
+        # Ownership control: the staging name is taken over by a
+        # foreign entry before the publisher fails; cleanup must
+        # preserve the replacement and touch nothing else there.
+        seen = []
+
+        def publish(olddirfd, oldpath, newdirfd, newpath, flags):
+            seen.append(oldpath)
+            os.rename(oldpath, 'taken', src_dir_fd=olddirfd,
+                      dst_dir_fd=olddirfd)
+            os.mkdir(oldpath, 0o700, dir_fd=olddirfd)
+            holder = os.open(oldpath, os.O_RDONLY | os.O_DIRECTORY,
+                             dir_fd=olddirfd)
+            try:
+                candidate._write_rel(holder, 'foreign.txt', b'foreign')
+            finally:
+                os.close(holder)
+            raise candidate.PublishError(errno.EACCES, 'injected')
+
+        with patch.object(candidate, '_publish_function',
+                          lambda: publish):
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(self.dest)
+        self.assertEqual(len(seen), 1)
+        name = seen[0]
+        self.assertTrue(name.startswith(candidate.STAGE_PREFIX))
+        replacement = self.base / name
+        self.assertEqual((replacement / 'foreign.txt').read_bytes(),
+                         b'foreign')
+        # The renamed original stays under its new foreign name:
+        # ownership is name-and-identity based, so it is not
+        # deleted through a name it no longer holds.
+        self.assertTrue((self.base / 'taken' / 'boundary.py')
+                        .is_file())
+
+    def test_cleanup_failure_is_reported_not_ignored(self):
+        # Failure control: the parent becomes unwritable during
+        # publication, so the staging entry cannot be removed;
+        # the failure must surface instead of being ignored.
+        def publish(olddirfd, oldpath, newdirfd, newpath, flags):
+            self.base.chmod(0o500)
+            raise candidate.PublishError(errno.EACCES, 'injected')
+
+        try:
+            with patch.object(candidate, '_publish_function',
+                              lambda: publish):
+                with self.assertRaises(candidate.ExportError) as caught:
+                    candidate.export_candidate(self.dest)
+            self.assertIn('cleanup failures', str(caught.exception))
+            self.assertEqual(len(self._scratch_names(self.base)), 1)
+        finally:
+            self.base.chmod(0o700)
+
+    def test_cleanup_helper_success_control(self):
+        # Success control: a full staging tree written through
+        # descriptors is removed completely, with no failures.
+        parent_fd = os.open(str(self.base), os.O_RDONLY
+                            | os.O_DIRECTORY)
+        try:
+            staging = candidate._make_staging(parent_fd)
+            candidate._write_tree(staging[1], {
+                'boundary.py': b'ours',
+                'tests/fixtures/transition.py': b'fixture',
+            })
+            failures = []
+            candidate._cleanup_scratch(parent_fd, staging, failures)
+            os.close(staging[1])
+            self.assertEqual(failures, [])
+            self.assertEqual(self._scratch_names(self.base), [])
+        finally:
+            os.close(parent_fd)
+
+    def test_cleanup_helper_preserves_foreign_replacement(self):
+        # Ownership control: a same-named replacement planted
+        # after staging creation is preserved untouched.
+        parent_fd = os.open(str(self.base), os.O_RDONLY
+                            | os.O_DIRECTORY)
+        try:
+            name, descriptor, identity = candidate._make_staging(
+                parent_fd)
+            candidate._write_rel(descriptor, 'marker.py', b'ours')
+            os.rename(str(self.base / name), str(self.base / 'aside'))
+            os.mkdir(name, 0o700, dir_fd=parent_fd)
+            holder = os.open(name, os.O_RDONLY | os.O_DIRECTORY,
+                             dir_fd=parent_fd)
+            try:
+                candidate._write_rel(holder, 'foreign.txt', b'foreign')
+            finally:
+                os.close(holder)
+            failures = []
+            candidate._cleanup_scratch(
+                parent_fd, (name, descriptor, identity), failures)
+            os.close(descriptor)
+            self.assertEqual(failures, [])
+            replacement = self.base / name
+            self.assertEqual((replacement / 'foreign.txt').read_bytes(),
+                             b'foreign')
+            self.assertEqual(
+                (self.base / 'aside' / 'marker.py').read_bytes(),
+                b'ours')
+        finally:
+            os.close(parent_fd)
+
+    def test_normal_publish_success_control(self):
+        # Success control: the ordinary export still publishes the
+        # whole tree atomically and leaves no scratch behind.
+        report = candidate.export_candidate(self.dest)
+        self.assertEqual(report['counts']['total'], 29)
+        self.assertEqual(len(report['paths']), 29)
+        self.assertTrue((self.dest / 'boundary.py').is_file())
+        self.assertTrue(
+            (self.dest / 'tests/fixtures/transition.py').is_file())
+        self.assertEqual(self._scratch_names(self.base), [])
 
 
 class ExportedSuiteTests(unittest.TestCase):

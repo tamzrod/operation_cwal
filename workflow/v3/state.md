@@ -8,13 +8,13 @@ Scope: V3-ROAD-005; significant findings, isolated fixes and regression tests
 Baseline: 68f1b149d2cdc1a7dc87dfbca99588fd4d6dc7f9
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 4
+Checkpoint: 5
 
 ## CURRENT
 Task: V3-P004-EVOLUTION
 Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
-Microtask: E05 Publication hook upgrade and rollback
-Attempt: V3-ROAD-005-E05-ATTEMPT-1 registered at 5d07eb8abb998c904eafc3afbd466c9899794e4e
-Next action: Execute E05 only.
+Microtask: E06 Malformed ordinal and registration boundaries
+Attempt: NONE
+Next action: Execute E06 only.

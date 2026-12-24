@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E06 Malformed ordinal and registration boundaries
-Attempt: NONE
+Attempt: V3-ROAD-005-E06-ATTEMPT-1 registered at 7814473764a27cb67f33e7ff76b9d2b926f35eaa
 Next action: Execute E06 only.

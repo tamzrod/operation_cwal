@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E12 Integrated second-pass verification
-Attempt: NONE
+Attempt: V3-ROAD-005-E12-ATTEMPT-1 registered at 68d307a9b6c6d7bca7390ca6aa11841381525864
 Next action: Execute E12 only.

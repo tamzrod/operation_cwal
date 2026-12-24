@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E36 Verify matched runners and challenge readiness
-Attempt: NONE
+Attempt: V3-ROAD-005-E36-ATTEMPT-1 registered at b2f4708dea89389b63ba138b4da1c29546cd0d66
 Next action: Execute E36 only.

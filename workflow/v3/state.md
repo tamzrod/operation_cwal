@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E29 Bind publication to the owned export tree
-Attempt: NONE
+Attempt: V3-ROAD-005-E29-ATTEMPT-1 registered at 88796380742e65d6fef0860a6e3f384a306037a7
 Next action: Execute E29 only.

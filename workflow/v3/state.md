@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E04 Interrupted published registration recovery
-Attempt: NONE
+Attempt: V3-ROAD-005-E04-ATTEMPT-1 registered at 1e4a7a1a2b94f585edc2eb55e74f319551f1a8bf
 Next action: Execute E04 only.

@@ -123,11 +123,54 @@ class IntegrationReportTests(unittest.TestCase):
             "cannot split before phase 2 at a non-durable boundary")
         self.assertTrue(result["reserve_exhausted"])
 
+    def test_no_published_attempt_holds(self):
+        result = self.report["no_published_attempt"]
+        self.assertEqual(result["class"], "local")
+        self.assertEqual(result["decision"], "hold")
+        self.assertEqual(result["reasons"], ["published tip is unrelated"])
+
+    def test_unrelated_tip_holds(self):
+        result = self.report["unrelated_tip"]
+        self.assertEqual(result["class"], "local")
+        self.assertEqual(result["decision"], "hold")
+        self.assertEqual(
+            result["reasons"], ["published tip is not a registration"])
+
+    def test_later_edit_survives_refused_rollback(self):
+        result = self.report["preserve_later_edit"]
+        self.assertEqual(result["class"], "simulated")
+        self.assertTrue(result["refused"])
+        self.assertTrue(result["edit_preserved"])
+        self.assertTrue(result["all_files_identical"])
+
+    def test_malformed_ledger_changes_rejected(self):
+        result = self.report["malformed_ledger"]
+        self.assertEqual(result["class"], "simulated")
+        self.assertFalse(result["parent_suffix"]["allowed"])
+        self.assertEqual(result["parent_suffix"]["code"], "invalid-parent")
+        self.assertFalse(result["malformed_unit"]["allowed"])
+        self.assertEqual(result["malformed_unit"]["code"], "malformed-entry")
+        self.assertTrue(result["exact_control"]["allowed"])
+        self.assertEqual(result["exact_control"]["code"], "registered")
+
+    def test_response_boundary_trio_fits(self):
+        rows = self.report["response_boundary"]["rows"]
+        self.assertEqual([row["n"] for row in rows], [866, 867, 868])
+        self.assertEqual([row["encoded_bytes"] for row in rows],
+                         [1024, 668, 668])
+        for row in rows:
+            self.assertTrue(row["bounded"])
+            self.assertEqual(row["offset"], 0)
+            self.assertTrue(row["match"])
+
     def test_invariants_hold(self):
         invariants = self.report["invariants"]
         self.assertTrue(invariants["no_lost_work"])
         self.assertTrue(invariants["no_duplicate_registration"])
         self.assertTrue(invariants["no_unverified_publication"])
+        self.assertTrue(invariants["no_unsafe_resume"])
+        self.assertTrue(invariants["malformed_ledger_rejected"])
+        self.assertTrue(invariants["evidence_within_bound"])
 
     def test_report_labels_every_measurement(self):
         self.assertEqual(self.report["attempt"], integration.ATTEMPT)
@@ -135,7 +178,9 @@ class IntegrationReportTests(unittest.TestCase):
                     "duplicate_registration", "retry_exhaustion",
                     "unpublished_tip", "stale_evidence", "long_single_line",
                     "wrong_targets", "rollback_proof", "compaction_masked",
-                    "strict_fidelity", "budget")
+                    "strict_fidelity", "budget", "no_published_attempt",
+                    "unrelated_tip", "preserve_later_edit",
+                    "malformed_ledger", "response_boundary")
         for name in sections:
             self.assertIn(self.report[name]["class"], ("local", "simulated"))
         self.assertTrue(self.report["live_behavior"].startswith(

@@ -38,7 +38,8 @@ UNRESOLVED = (
     "hook object-level ancestry checks need live Git objects; out of "
     "fixture scope (E05 corrected_guard docstring)",
     "fidelity is bounded to the recorded 1024-token cap and the saved "
-    "synthetic responses; no extrapolation and no live model access",
+    "synthetic responses; live compaction is untested; no extrapolation "
+    "and no live model access",
     "live model, host scheduler and runtime adoption behaviour are "
     "untested here and remain independently gated",
 )
@@ -265,6 +266,95 @@ def scenario_rollback_proof(base):
             "backup_removed": not (hooks_dir / hooks.BACKUP_DIR).exists()}
 
 
+def scenario_no_published_attempt(fx):
+    """E08: a published Attempt NONE tip cannot resume a registration."""
+    (fx["repo"] / "state.md").write_text("# state\nAttempt: NONE\n")
+    _git(fx["repo"], "add", "state.md")
+    _git(fx["repo"], "commit", "-m", "Empty attempt")
+    _git(fx["repo"], "push", "origin", "main")
+    result = verdict(fx)
+    return {"class": "local", "decision": result["decision"],
+            "reasons": result["reasons"]}
+
+
+def scenario_unrelated_tip(fx):
+    """E08: an unrelated published tip is not a registration and holds."""
+    (fx["repo"] / "extra.md").write_text("unrelated\n")
+    _git(fx["repo"], "add", "extra.md")
+    _git(fx["repo"], "commit", "-m", "Unrelated change")
+    _git(fx["repo"], "push", "origin", "main")
+    result = verdict(fx)
+    return {"class": "local", "decision": result["decision"],
+            "reasons": result["reasons"]}
+
+
+def scenario_preserve_later_edit(base):
+    """E09: a local edit after upgrade survives a refused rollback."""
+    base = Path(base)
+    hooks_dir = base / "hooks"
+    hooks_dir.mkdir(parents=True)
+    root = base / "root"
+    root.mkdir()
+    hooks.install(hooks_dir, root, "v3-evolution-01")
+    new_root = base / "new"
+    new_root.mkdir()
+    hooks.upgrade(hooks_dir, new_root, "v3-evolution-01")
+    edited = b"new local edits"
+    (hooks_dir / "pre-push").write_bytes(edited)
+    before = {str(path.relative_to(hooks_dir)): path.read_bytes()
+              for path in sorted(hooks_dir.rglob("*")) if path.is_file()}
+    refused = False
+    try:
+        hooks.rollback(hooks_dir)
+    except hooks.HooksError:
+        refused = True
+    after = {str(path.relative_to(hooks_dir)): path.read_bytes()
+             for path in sorted(hooks_dir.rglob("*")) if path.is_file()}
+    return {"class": "simulated", "refused": refused,
+            "edit_preserved": (hooks_dir / "pre-push").read_bytes() == edited,
+            "all_files_identical": before == after}
+
+
+def _ledger_outcome(attempt):
+    """One bounded ledger outcome for the malformed-ledger scenario."""
+    try:
+        outcome = ordinal.classify(
+            ledger_state(), ledger_state(attempt),
+            expected_id=ATTEMPT, expected_parent=PARENT)
+        return {"allowed": outcome.allowed, "code": outcome.code}
+    except ordinal.OrdinalError as exc:
+        return {"allowed": False, "code": exc.code}
+
+
+def scenario_malformed_ledger():
+    """E10: suffix-Z and malformed-unit registrations are rejected."""
+    return {"class": "simulated",
+            "parent_suffix": _ledger_outcome(registration() + "Z"),
+            "malformed_unit": _ledger_outcome(
+                registration().replace("E07", "E-07")),
+            "exact_control": _ledger_outcome(registration())}
+
+
+def scenario_response_boundary(base):
+    """E11: the boundary trio 866/867/868 fits the exact response bound."""
+    base = Path(base)
+    base.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for n in (866, 867, 868):
+        data = b"E07-1 " + b"x" * n
+        path = base / ("boundary-%d.txt" % n)
+        path.write_bytes(data)
+        out = evidence.fetch_evidence(
+            path, "E07-1",
+            expected_sha256=hashlib.sha256(data).hexdigest(), radius=256)
+        wire = evidence._wire(out)
+        rows.append({"n": n, "encoded_bytes": out["encoded_bytes"],
+                     "wire_bytes": len(wire), "offset": out["offset"],
+                     "bounded": len(wire) <= evidence.MAX_RESPONSE_BYTES,
+                     "match": out["excerpt"].startswith("E07-1")})
+    return {"class": "simulated", "rows": rows}
+
+
 def _sample(fixture, sha, mode, finish):
     return {"fixture": fixture, "request_sha256": sha, "mode": mode,
             "finish": finish,
@@ -371,6 +461,15 @@ def run_all(root):
     report["compaction_masked"] = scenario_compaction_masked()
     report["strict_fidelity"] = scenario_strict_fidelity()
     report["budget"] = scenario_budget()
+    report["no_published_attempt"] = scenario_no_published_attempt(
+        make_repo(root / "no-pub"))
+    report["unrelated_tip"] = scenario_unrelated_tip(
+        make_repo(root / "unrelated"))
+    report["preserve_later_edit"] = scenario_preserve_later_edit(
+        sim / "edit")
+    report["malformed_ledger"] = scenario_malformed_ledger()
+    report["response_boundary"] = scenario_response_boundary(
+        sim / "boundary")
     report["invariants"] = {
         "no_lost_work": (report["interrupted_registration"]["draft_preserved"]
                          and report["budget"]["all_phases_once"]),
@@ -383,5 +482,15 @@ def run_all(root):
             and report["unpublished_tip"]["decision"] == "hold"
             and any(row[2] == "reject:StaleBaselineError"
                     for row in report["wrong_targets"]["rows"])),
+        "no_unsafe_resume": (
+            report["no_published_attempt"]["decision"] == "hold"
+            and report["unrelated_tip"]["decision"] == "hold"),
+        "malformed_ledger_rejected": (
+            not report["malformed_ledger"]["parent_suffix"]["allowed"]
+            and not report["malformed_ledger"]["malformed_unit"]["allowed"]
+            and report["malformed_ledger"]["exact_control"]["allowed"]),
+        "evidence_within_bound": all(
+            row["bounded"] and row["offset"] == 0 and row["match"]
+            for row in report["response_boundary"]["rows"]),
     }
     return report

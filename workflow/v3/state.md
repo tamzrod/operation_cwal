@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E28 Combined exporter failure regression
-Attempt: NONE
+Attempt: V3-ROAD-005-E28-ATTEMPT-1 registered at 5f9e66c40f606ff28e1ea3c0a65aacd03cd8f151
 Next action: Execute E28 only.

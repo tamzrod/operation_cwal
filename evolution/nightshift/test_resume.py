@@ -24,6 +24,12 @@ class ResumeFixture(unittest.TestCase):
                   cwd=self.repo)
         (self.repo / 'state.md').write_text('# state\nAttempt: NONE\n')
         self._git('add', 'state.md', cwd=self.repo)
+        self._commit('Base state', cwd=self.repo)
+        parent = self._git('rev-parse', 'HEAD', cwd=self.repo).strip()
+        (self.repo / 'state.md').write_text(
+            '# state\nAttempt: ' + ATTEMPT + ' registered at ' + parent
+            + '\n')
+        self._git('add', 'state.md', cwd=self.repo)
         self._commit('Register ' + ATTEMPT, cwd=self.repo)
         self._git('push', '-u', 'origin', 'main', cwd=self.repo)
         self.draft_bytes = b'attempt draft bytes\n'
@@ -262,6 +268,128 @@ class RejectedState(ResumeFixture):
         held = self.verdict()
         self.assertIn('remote is not the trusted one', held['reasons'])
         self.assertNotIn('publication is not exact', held['reasons'])
+
+
+class PublishedRegistration(ResumeFixture):
+    """E08: eligibility is bound to the actual published registration."""
+
+    def _variant_repo(self, name, tip_line, extra_file=None,
+                      base_line='Attempt: NONE', commits=2):
+        """One disposable repo publishing a single registration variant."""
+        upstream = self.base / (name + '.git')
+        repo = self.base / name
+        self._git('init', '--bare', '-b', 'main', str(upstream))
+        self._git('init', '-b', 'main', str(repo))
+        self._git('remote', 'add', 'origin', str(upstream), cwd=repo)
+        (repo / 'state.md').write_text('# state\n' + base_line + '\n')
+        self._git('add', 'state.md', cwd=repo)
+        self._commit('Base state', cwd=repo)
+        if commits == 2:
+            parent = self._git('rev-parse', 'HEAD', cwd=repo).strip()
+            line = tip_line(parent) if callable(tip_line) else tip_line
+            (repo / 'state.md').write_text('# state\n' + line + '\n')
+            self._git('add', 'state.md', cwd=repo)
+            if extra_file is not None:
+                (repo / extra_file).write_text('extra\n')
+                self._git('add', extra_file, cwd=repo)
+            self._commit('Register ' + ATTEMPT, cwd=repo)
+        self._git('push', '-u', 'origin', 'main', cwd=repo)
+        (repo / 'draft-e04.bin').write_bytes(self.draft_bytes)
+        return upstream, repo
+
+    def _held(self, upstream, repo):
+        observation = self.make_observation()
+        observation['registration']['upstream'] = str(upstream)
+        observation['registrations'] = [observation['registration']]
+        held = resume.evaluate(repo, observation,
+                               str(upstream), 'main', repo)
+        self.assertEqual(held['decision'], 'hold')
+        return held
+
+    def test_matched_control_published_registration_resumes(self):
+        result = self.verdict()
+        self.assertEqual(result['decision'], 'resume')
+        self.assertEqual(result['reasons'], [])
+
+    def test_legacy_attempt_none_root_tip_holds(self):
+        # Original finding reproduced: the first eligible fixture was a
+        # single root commit publishing Attempt NONE and it resumed.
+        upstream, repo = self._variant_repo('legacy', 'Attempt: NONE',
+                                            commits=1)
+        held = self._held(upstream, repo)
+        self.assertEqual(held['reasons'], ['published tip has no parent'])
+
+    def test_published_none_after_registration_holds(self):
+        upstream, repo = self._variant_repo(
+            'nonetip', 'Attempt: NONE',
+            base_line='Attempt: ' + ATTEMPT + ' registered at ' + 'f' * 40)
+        held = self._held(upstream, repo)
+        self.assertEqual(held['reasons'], ['published tip is unrelated'])
+
+    def test_unrelated_published_tip_holds(self):
+        # Original finding reproduced: a later unrelated published tip
+        # also resumed under the old checks.
+        (self.repo / 'unrelated.txt').write_text('unrelated\n')
+        self._git('add', 'unrelated.txt', cwd=self.repo)
+        self._commit('unrelated', cwd=self.repo)
+        self._git('push', 'origin', 'main', cwd=self.repo)
+        held = self.verdict()
+        self.assertEqual(held['decision'], 'hold')
+        self.assertEqual(held['reasons'],
+                         ['published tip is not a registration'])
+
+    def test_duplicate_published_registration_holds(self):
+        upstream, repo = self._variant_repo(
+            'dup',
+            lambda p: ('Attempt: ' + ATTEMPT + ' registered at ' + p
+                       + '\nAttempt: ' + ATTEMPT + ' registered at ' + p))
+        held = self._held(upstream, repo)
+        self.assertEqual(held['reasons'], ['duplicate registration'])
+
+    def test_malformed_published_registration_holds(self):
+        upstream, repo = self._variant_repo(
+            'malformed', lambda p: 'Attempt: ' + ATTEMPT)
+        held = self._held(upstream, repo)
+        self.assertEqual(held['reasons'], ['registration is malformed'])
+
+    def test_foreign_published_registration_holds(self):
+        upstream, repo = self._variant_repo(
+            'foreign',
+            lambda p: 'Attempt: V3-ROAD-005-E03-ATTEMPT-1 registered at ' + p)
+        held = self._held(upstream, repo)
+        self.assertEqual(held['reasons'],
+                         ['published registration is foreign'])
+
+    def test_stale_published_registration_holds(self):
+        upstream, repo = self._variant_repo(
+            'stale',
+            lambda p: 'Attempt: ' + ATTEMPT + ' registered at ' + '0' * 40)
+        held = self._held(upstream, repo)
+        self.assertEqual(held['reasons'], ['registration is stale'])
+
+    def test_extra_files_in_registration_commit_hold(self):
+        upstream, repo = self._variant_repo(
+            'extra', lambda p: 'Attempt: ' + ATTEMPT + ' registered at ' + p,
+            extra_file='notes.txt')
+        held = self._held(upstream, repo)
+        self.assertEqual(held['reasons'],
+                         ['published tip changes extra files'])
+
+    def test_multiple_parent_published_tip_holds(self):
+        self._git('checkout', '-b', 'side', cwd=self.repo)
+        (self.repo / 'side.txt').write_text('side\n')
+        self._git('add', 'side.txt', cwd=self.repo)
+        self._commit('side', cwd=self.repo)
+        self._git('checkout', 'main', cwd=self.repo)
+        (self.repo / 'main2.txt').write_text('main\n')
+        self._git('add', 'main2.txt', cwd=self.repo)
+        self._commit('main tip', cwd=self.repo)
+        self._git('merge', 'side', '-m', 'merge', cwd=self.repo)
+        self._git('push', 'origin', 'main', cwd=self.repo)
+        held = self.verdict()
+        self.assertEqual(held['decision'], 'hold')
+        self.assertEqual(held['reasons'],
+                         ['published tip has multiple parents'])
 
 
 class Preservation(ResumeFixture):

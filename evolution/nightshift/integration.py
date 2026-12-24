@@ -54,7 +54,12 @@ def _git(base, *args, cwd=None):
 
 
 def make_repo(base):
-    """Build one disposable local Git fixture; return its paths and bytes."""
+    """Build one disposable local Git fixture; return its paths and bytes.
+
+    The fixture publishes a real two-commit registration: a base state
+    with Attempt NONE, then a state-only commit registering ATTEMPT at
+    that base SHA, which is the published HEAD.
+    """
     base = Path(base)
     base.mkdir(parents=True, exist_ok=True)
     upstream = base / "upstream.git"
@@ -63,6 +68,11 @@ def make_repo(base):
     _git(base, "init", "-b", "main", str(repo))
     _git(repo, "remote", "add", "origin", str(upstream))
     (repo / "state.md").write_text("# state\nAttempt: NONE\n")
+    _git(repo, "add", "state.md")
+    _git(repo, "commit", "-m", "Base state")
+    parent = _git(repo, "rev-parse", "HEAD").strip()
+    (repo / "state.md").write_text(
+        "# state\nAttempt: " + ATTEMPT + " registered at " + parent + "\n")
     _git(repo, "add", "state.md")
     _git(repo, "commit", "-m", "Register " + ATTEMPT)
     _git(repo, "push", "-u", "origin", "main")

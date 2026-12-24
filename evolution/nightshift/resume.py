@@ -1,11 +1,15 @@
-"""E04 candidate: conservative read-only recovery eligibility.
+"""E04/E08 candidate: conservative read-only recovery eligibility.
 
 Models the Night Shift C03 interrupted-attempt scenario on a
 disposable Git fixture: a real local checkout with a local bare
 upstream, a published state-only registration commit and exactly one
-approved untracked draft. The module never mutates anything: it runs
+approved untracked draft. Eligibility is bound to the actual
+published HEAD: exactly one parent and a state-only change from
+Attempt NONE to one exact registered attempt at that parent SHA.
+The module never mutates anything: it runs
 only whitelisted read-only Git probes (rev-parse, remote get-url,
-ls-remote, status), reads files without rewriting them and compares
+ls-remote, status, rev-list, diff-tree, show), reads files without
+rewriting them and compares
 completion receipts byte-exactly against the files on disk. The verdict
 is 'resume' (continue the registered attempt in place) or 'hold' (stop
 for independent review) with explicit reasons; identity and counters
@@ -24,10 +28,14 @@ MAX_RETRIES = 3
 CLEAN_EFFECT = "none"
 UNCONFIRMED_EFFECTS = ("write-unconfirmed", "conflict")
 PENDING_FIELDS = ("tools", "forms", "permissions", "inbox")
+STATE_FILE = "state.md"
 
 _SHA40 = re.compile(r'\A[0-9a-f]{40}\Z')
 _SHA256 = re.compile(r'\A[0-9a-f]{64}\Z')
-_READ_ONLY_GIT = ("rev-parse", "remote", "ls-remote", "status")
+_READ_ONLY_GIT = ("rev-parse", "remote", "ls-remote", "status",
+                  "rev-list", "diff-tree", "show")
+_ATTEMPT_LINE = re.compile(r'\AAttempt:[ \t]*(.*?)[ \t]*\Z')
+_REGISTRATION_LINE = re.compile(r'\A(.+?) registered at ([0-9a-f]{40})\Z')
 
 
 class ResumeError(ValueError):
@@ -100,6 +108,65 @@ def _file_digest(path):
     except OSError:
         return None
     return digest.hexdigest()
+
+
+def _attempt_payloads(text):
+    """Every Attempt: line payload of one state text, in file order."""
+    return [match.group(1) for line in text.splitlines()
+            for match in [_ATTEMPT_LINE.match(line)] if match]
+
+
+def _published_registration(repo, head, attempt):
+    """Validate the published registration tip; return bounded reasons.
+
+    Uses only read-only Git probes. The published HEAD must have
+    exactly one parent, change only STATE_FILE, and move the Attempt
+    ledger from NONE to exactly one registration naming this attempt
+    and the real parent SHA. Every deviation yields one fixed reason;
+    messages are never fixture-derived.
+    """
+    reasons = []
+    parents = _git(repo, "rev-list", "--parents", "-n", "1",
+                   head).split()
+    if len(parents) < 2:
+        reasons.append("published tip has no parent")
+        return reasons
+    if len(parents) > 2:
+        reasons.append("published tip has multiple parents")
+        return reasons
+    parent = parents[1]
+    changed = _git(repo, "diff-tree", "--no-commit-id", "--name-only",
+                   "-r", parent, head).splitlines()
+    changed = [name for name in changed if name]
+    if STATE_FILE not in changed:
+        reasons.append("published tip is not a registration")
+        return reasons
+    if len(changed) != 1:
+        reasons.append("published tip changes extra files")
+    try:
+        base = _attempt_payloads(
+            _git(repo, "show", parent + ":" + STATE_FILE))
+        tip = _attempt_payloads(
+            _git(repo, "show", head + ":" + STATE_FILE))
+    except ResumeError:
+        reasons.append("published registration is missing")
+        return reasons
+    if base != ["NONE"] or tip == ["NONE"]:
+        reasons.append("published tip is unrelated")
+        return reasons
+    if len(tip) != 1:
+        reasons.append("duplicate registration" if tip
+                       else "published registration is missing")
+        return reasons
+    match = _REGISTRATION_LINE.match(tip[0])
+    if match is None:
+        reasons.append("registration is malformed")
+        return reasons
+    if match.group(1) != attempt:
+        reasons.append("published registration is foreign")
+    if match.group(2) != parent:
+        reasons.append("registration is stale")
+    return reasons
 
 
 def _require(observation):
@@ -190,6 +257,8 @@ def evaluate(repo, observation, trusted_remote, branch, approved_root):
         reasons.append("duplicate attempt registration")
     if not registration["published"]:
         reasons.append("registration is not published")
+    if pub["remote_sha"] == pub["head"]:
+        reasons.extend(_published_registration(repo, pub["head"], attempt))
     effect = observation["effect"]
     if effect != CLEAN_EFFECT:
         reasons.append("effect is unconfirmed"

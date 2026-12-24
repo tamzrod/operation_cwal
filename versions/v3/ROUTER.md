@@ -4,10 +4,6 @@ For `operation cwal`: verify repository, branch, trusted upstream, single writer
 
 The invocation source is opaque. Use repository-scoped ownership and durable attempt evidence; session counts or idle/question states do not establish competing writes. Do not run host attachment/admission or inspect the caller. No alternate external CURRENT, router, flag or prerequisite.
 
-## Interrupted release attempt
-Only on v3-release-preparation for V3-P002, after verifying the trusted remote, fetching once and establishing one writer, apply the interruption and retry requirements in EXECUTE.md. Exactly one state-only registration ahead may resume in either case below.
+## Evolution only
 
-- Clean checkout with no recovery snapshot — run `python3 -B versions/v3/recovery.py --clean`. Require the printed SHA to equal HEAD.
-- Dirty checkout with a preserved snapshot — run `python3 -B versions/v3/recovery.py` and verify the snapshot as before.
-
-Require exit 0 and the printed attempt to match active CURRENT. Stop on any mismatch or uncertain outcome. Never switch modes to bypass a failed check. Resume the registered attempt without registering it again.
+Require v3-evolution-01 with trusted origin/v3-evolution-01, package V3-P004 and V3-ROAD-005. Fetch only refs/heads/v3-evolution-01. No interrupted-attempt exception here. Never inspect other worktrees or infer a successor from history.

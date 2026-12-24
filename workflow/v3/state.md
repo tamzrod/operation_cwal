@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E31 Combined publication and cleanup regression
-Attempt: NONE
+Attempt: V3-ROAD-005-E31-ATTEMPT-1 registered at 6b42af851a5696a735b4efc54f1caf56e408037e
 Next action: Execute E31 only.

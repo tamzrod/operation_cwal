@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E17 Protect verified HOLD and validate types
-Attempt: NONE
+Attempt: V3-ROAD-005-E17-ATTEMPT-1 registered at b15578c727b0bbdef30bda595ad101b37b9b9759
 Next action: Execute E17 only.

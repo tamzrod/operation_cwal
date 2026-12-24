@@ -19,9 +19,15 @@ unrelated replacement entries and reports its own failures instead
 of ignoring them. Since E27 the original lexical __file__ path is
 validated before SOURCE_ROOT resolution: a linked module file, a
 symlinked checkout ancestor or '..' traversal is refused at import
-time, before any export write.
+time, before any export write. Since E29 publication is bound
+to the owned private staging tree: the rename source identity is
+verified at the actual publication boundary against a pinned
+directory descriptor, the final target is verified against the
+pinned tree before success, and substituted, missing or linked
+sources are refused without deleting unverified entries.
 Standard library only; no network is ever used.
 """
+import contextvars
 import ctypes
 import ctypes.util
 import errno
@@ -29,6 +35,7 @@ import os
 import platform
 import stat
 import sys
+from collections import namedtuple
 from pathlib import Path
 
 
@@ -206,12 +213,30 @@ def _publish_function():
         return None
 
     def publish(olddirfd, oldpath, newdirfd, newpath, flags):
+        bind = _PUBLISH_BIND.get()
+        if bind is not None:
+            # E29: bind the rename to the pinned private staging
+            # tree at the actual publication boundary. A
+            # substituted seam, source or flags is refused here,
+            # before the syscall; a check only before calling the
+            # wrapper is never the sole defence.
+            if (olddirfd != bind.parent_fd
+                    or newdirfd != bind.parent_fd
+                    or oldpath != bind.name
+                    or newpath != bind.target
+                    or flags != RENAME_NOREPLACE):
+                raise ExportError('publish seam substitution refused')
+            _verify_source(bind, olddirfd, oldpath)
         ctypes.set_errno(0)
         result = symbol(olddirfd, os.fsencode(oldpath), newdirfd,
                         os.fsencode(newpath), flags)
         if result != 0:
             code = ctypes.get_errno()
             raise PublishError(code, os.strerror(code))
+        if bind is not None:
+            # E29: verify the published target against the pinned
+            # tree before any success is reported.
+            _verify_target(bind, newdirfd, newpath)
 
     return publish
 
@@ -371,6 +396,55 @@ def _cleanup_scratch(parent_fd, staging, failures):
 _UNRESOLVED = object()
 _PUBLISH_FN = _UNRESOLVED
 
+# E29 publication binding. A scoped context variable carries the
+# pinned identity of the owned private staging tree to the real
+# publisher for the duration of one export; export_candidate
+# resets it in a finally clause. The publisher reads it at the
+# actual publication boundary, so wrapping _publish_function and
+# swapping the staged tree cannot turn a foreign directory into
+# a reported 29-file success.
+#
+# Concurrency assumptions: publication runs in one process
+# against a parent directory pinned by descriptor (O_NOFOLLOW,
+# identity-checked). renameat2 RENAME_NOREPLACE is the single
+# atomic boundary: a competing destination entry can never be
+# overwritten, merged or removed. Source and target identities
+# are (device, inode) pairs compared with stat against the
+# descriptor-pinned staging identity. Residual races: between a
+# successful verification and a later caller read, an attacker
+# with write access to the parent can still rename entries; the
+# checks bind the exporter's success claim to the tree observed
+# at verification time, never to a name alone, and unverified
+# entries are never deleted.
+_Bind = namedtuple('_Bind', 'parent_fd name identity target')
+_PUBLISH_BIND = contextvars.ContextVar('cwal_publish_bind', default=None)
+
+
+def _verify_source(bind, dirfd, name):
+    """Refuse a missing, linked or substituted staging source."""
+    try:
+        entry = os.stat(name, dir_fd=dirfd, follow_symlinks=False)
+    except OSError as exc:
+        raise ExportError('publish source unusable: %s: %s'
+                          % (name, exc))
+    if not stat.S_ISDIR(entry.st_mode):
+        raise ExportError('publish source not a directory: %s' % name)
+    if _identity(entry) != bind.identity:
+        raise ExportError('publish source identity refused: %s' % name)
+
+
+def _verify_target(bind, dirfd, name):
+    """Verify the published target is the pinned staged tree."""
+    try:
+        entry = os.stat(name, dir_fd=dirfd, follow_symlinks=False)
+    except OSError as exc:
+        raise ExportError('published target unusable: %s: %s'
+                          % (name, exc))
+    if not stat.S_ISDIR(entry.st_mode):
+        raise ExportError('published target not a directory: %s' % name)
+    if _identity(entry) != bind.identity:
+        raise ExportError('published target identity refused: %s' % name)
+
 
 def export_candidate(destination):
     """Export the allowlisted product tree into a fresh directory.
@@ -392,7 +466,13 @@ def export_candidate(destination):
     preserved and cleanup failures reported (E26). A linked module
     file, a symlinked checkout ancestor or traversal in the module
     path itself is refused at import before any resolution or write
-    (E27). Returns a report with exported paths, counts, exclusions
+    (E27). Since E29 the rename source is bound to the owned
+    private staging tree by a pinned directory identity verified
+    at the actual publication boundary, the final target is
+    verified against that pinned tree before success, and a
+    substituted, missing or linked source is refused without
+    returning a false success or deleting unverified entries.
+    Returns a report with exported paths, counts, exclusions
     and limits.
     Never touches branches, PRs, state or the network.
     """
@@ -430,8 +510,17 @@ def export_candidate(destination):
     try:
         staging = _make_staging(parent_fd)
         _write_tree(staging[1], staged)
-        publish(parent_fd, staging[0], parent_fd, target.name,
-                RENAME_NOREPLACE)
+        bind = _Bind(parent_fd, staging[0], staging[2], target.name)
+        token = _PUBLISH_BIND.set(bind)
+        try:
+            publish(parent_fd, staging[0], parent_fd, target.name,
+                    RENAME_NOREPLACE)
+            # E29: the final target is verified against the pinned
+            # tree before success, even when the publisher wrapper
+            # itself published something else.
+            _verify_target(bind, parent_fd, target.name)
+        finally:
+            _PUBLISH_BIND.reset(token)
     except PublishError as exc:
         failures = []
         _cleanup_scratch(parent_fd, staging, failures)

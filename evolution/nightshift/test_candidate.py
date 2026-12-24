@@ -1,9 +1,10 @@
-"""E21/E22 isolation tests for the product candidate exporter.
+"""E21/E22/E23 isolation tests for the product candidate exporter.
 
 Offline only: disposable fixtures, no network, no real branches or
 PRs. The exported suite is exercised in isolation from a fresh
 directory; the exporter never runs its own tests recursively.
 """
+import errno
 import subprocess
 import sys
 import tempfile
@@ -237,6 +238,139 @@ class SymlinkTraversalTests(unittest.TestCase):
         self.assertTrue((self.dest / 'boundary.py').is_file())
         self.assertTrue((self.dest / 'tests/fixtures/transition.py')
                         .is_file())
+
+
+class AtomicPublishTests(unittest.TestCase):
+    """E23: private same-filesystem staging and one atomic
+    renameat2 RENAME_NOREPLACE publication. Raced-in targets of
+    any kind are refused and left untouched; failures clean only
+    the exporter's own scratch; unsupported platforms fail closed;
+    the parent directory identity is pinned for publication."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='e23-atomic-')
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.dest = self.base / 'product'
+
+    def assertNoScratch(self):
+        leftovers = [p.name for p in self.base.iterdir()
+                     if p.name.startswith(candidate.STAGE_PREFIX)]
+        self.assertEqual(leftovers, [])
+
+    def _raced(self, mutate):
+        """Patch the publisher so mutate() plants a competing
+        entry at the destination immediately before the rename."""
+        real = candidate._publish_function()
+        self.assertIsNotNone(real)
+
+        def publish(olddirfd, oldpath, newdirfd, newpath, flags):
+            mutate()
+            return real(olddirfd, oldpath, newdirfd, newpath, flags)
+
+        return patch.object(candidate, '_publish_function',
+                            lambda: publish)
+
+    def test_success_publishes_whole_tree_without_scratch(self):
+        report = candidate.export_candidate(self.dest)
+        self.assertEqual(report['counts']['total'],
+                         len(report['paths']))
+        self.assertTrue(self.dest.is_dir())
+        self.assertTrue((self.dest / 'boundary.py').is_file())
+        self.assertEqual(
+            (self.dest / 'tests/fixtures/transition.py').read_bytes(),
+            candidate.FIXTURES['tests/fixtures/transition.py']
+            .read_bytes())
+        self.assertNoScratch()
+
+    def test_unsupported_platform_fails_closed(self):
+        with patch.object(candidate, '_publish_function',
+                          lambda: None):
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(self.dest)
+        self.assertFalse(self.dest.exists())
+        self.assertNoScratch()
+
+    def test_raced_file_refused_and_preserved(self):
+        with self._raced(lambda: self.dest.write_text('competing')):
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(self.dest)
+        self.assertEqual(self.dest.read_text(), 'competing')
+        self.assertNoScratch()
+
+    def test_raced_empty_directory_refused_and_preserved(self):
+        def mutate():
+            self.dest.mkdir()
+
+        with self._raced(mutate):
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(self.dest)
+        self.assertTrue(self.dest.is_dir())
+        self.assertEqual(list(self.dest.iterdir()), [])
+        self.assertNoScratch()
+
+    def test_raced_populated_directory_refused_and_preserved(self):
+        def mutate():
+            self.dest.mkdir()
+            (self.dest / 'keep.txt').write_text('keep')
+
+        with self._raced(mutate):
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(self.dest)
+        self.assertEqual((self.dest / 'keep.txt').read_text(), 'keep')
+        self.assertFalse((self.dest / 'boundary.py').exists())
+        self.assertNoScratch()
+
+    def test_raced_symlink_refused_and_preserved(self):
+        elsewhere = self.base / 'elsewhere'
+        elsewhere.mkdir()
+
+        def mutate():
+            self.dest.symlink_to(elsewhere, target_is_directory=True)
+
+        with self._raced(mutate):
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(self.dest)
+        self.assertTrue(self.dest.is_symlink())
+        self.assertEqual(list(elsewhere.iterdir()), [])
+        self.assertNoScratch()
+
+    def test_injected_publish_failure_cleans_owned_scratch(self):
+        def publish(olddirfd, oldpath, newdirfd, newpath, flags):
+            raise candidate.PublishError(errno.EACCES, 'injected')
+
+        with patch.object(candidate, '_publish_function',
+                          lambda: publish):
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(self.dest)
+        self.assertFalse(self.dest.exists())
+        self.assertNoScratch()
+
+    def test_pinned_parent_survives_path_swap(self):
+        outer = self.base / 'outer'
+        outer.mkdir()
+        dest = outer / 'product'
+
+        def mutate():
+            outer.rename(self.base / 'moved')
+            outer.mkdir()
+
+        with self._raced(mutate):
+            candidate.export_candidate(dest)
+        self.assertTrue((self.base / 'moved' / 'product'
+                         / 'boundary.py').is_file())
+        self.assertEqual(list(outer.iterdir()), [])
+
+    def test_pin_parent_refuses_symlink_and_missing(self):
+        real = self.base / 'real'
+        real.mkdir()
+        link = self.base / 'link'
+        link.symlink_to(real, target_is_directory=True)
+        with self.assertRaises(candidate.ExportError):
+            candidate._pin_parent(link)
+        with self.assertRaises(candidate.ExportError):
+            candidate._pin_parent(self.base / 'absent')
+        self.assertTrue(real.is_dir())
 
 
 class ExportedSuiteTests(unittest.TestCase):

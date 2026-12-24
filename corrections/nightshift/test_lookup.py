@@ -120,8 +120,7 @@ class LookupTest(unittest.TestCase):
         # Excerpt is valid UTF-8 and the whole result stays bounded.
         result['excerpt'].encode('utf-8').decode('utf-8')
         self.assertLessEqual(result['encoded_bytes'], lu.MAX_RESULT_BYTES)
-        checked = {k: v for k, v in result.items() if k != 'encoded_bytes'}
-        self.assertEqual(len(json.dumps(checked, separators=(',', ':'))
+        self.assertEqual(len(json.dumps(result, separators=(',', ':'))
                              .encode('utf-8')) + 1, result['encoded_bytes'])
 
     def test_result_bound_with_wide_context(self):
@@ -147,6 +146,24 @@ class LookupTest(unittest.TestCase):
         with self.assertRaises(lu.LedgerLookupError) as ctx:
             lu.lookup(os.path.join(self.dir, 'absent.txt'), ID_1)
         self.assertEqual(str(ctx.exception), 'unreadable fixture')
+
+    def test_cli_size_includes_metadata_escaping_and_newline(self):
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              'lookup.py')
+        key = 'V3-ROAD-004-C01-ATTEMPT-1'
+        for n in (137, 138, 139, 140, 141, 142):
+            with self.subTest(n=n):
+                data = b' ' + key.encode() + b' ' + bytes([1]) * n
+                path = self.fixture('escapes.txt', data)
+                proc = subprocess.run([sys.executable, '-B', script, path, key],
+                                      capture_output=True, check=True, timeout=10)
+                self.assertEqual(proc.stderr, b'')
+                self.assertLessEqual(len(proc.stdout), lu.MAX_RESULT_BYTES)
+                self.assertTrue(proc.stdout.endswith(b'\n'))
+                result = json.loads(proc.stdout)
+                self.assertEqual(result['encoded_bytes'], len(proc.stdout))
+                self.assertIn(key, result['excerpt'])
+                self.assertEqual(result['offset'], 1)
 
     def test_cli_exit_codes(self):
         path = self.fixture('cli.txt', b'row ' + ID_1.encode() + b' end\n')

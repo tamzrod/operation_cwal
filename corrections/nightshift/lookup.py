@@ -110,6 +110,10 @@ def _excerpt(path, offset, id_len, radius):
     return ''
 
 
+def _wire(result):
+    return json.dumps(result, ensure_ascii=True, separators=(',', ':')).encode('ascii') + b'\n'
+
+
 def lookup(path, attempt_id, chunk_size=DEFAULT_CHUNK, radius=DEFAULT_RADIUS):
     """Return the bounded result dict for one exact attempt-ID match.
 
@@ -137,17 +141,17 @@ def lookup(path, attempt_id, chunk_size=DEFAULT_CHUNK, radius=DEFAULT_RADIUS):
         'excerpt': _excerpt(path, offset, len(id_bytes), radius),
         'source_sha256': source_sha,
     }
-    encoded = json.dumps(result, ensure_ascii=True,
-                         separators=(',', ':')).encode('ascii') + b'\n'
-    while len(encoded) > MAX_RESULT_BYTES and radius > 0:
+    while True:
+        # Account for the size field itself, including decimal digit changes.
+        result['encoded_bytes'] = 0
+        while (size := len(_wire(result))) != result['encoded_bytes']:
+            result['encoded_bytes'] = size
+        if size <= MAX_RESULT_BYTES:
+            return result
+        if not radius:
+            raise LedgerLookupError('result bound exceeded')
         radius //= 2
         result['excerpt'] = _excerpt(path, offset, len(id_bytes), radius)
-        encoded = json.dumps(result, ensure_ascii=True,
-                             separators=(',', ':')).encode('ascii') + b'\n'
-    if len(encoded) > MAX_RESULT_BYTES:
-        raise LedgerLookupError('result bound exceeded')
-    result['encoded_bytes'] = len(encoded)
-    return result
 
 
 def main(argv):
@@ -159,7 +163,7 @@ def main(argv):
     except LedgerLookupError as exc:
         print(json.dumps({'error': str(exc)}))
         return 1
-    print(json.dumps(result, separators=(',', ':')))
+    sys.stdout.buffer.write(_wire(result))
     return 0
 
 

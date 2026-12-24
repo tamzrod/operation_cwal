@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E10 Reject malformed ledger changes
-Attempt: NONE
+Attempt: V3-ROAD-005-E10-ATTEMPT-1 registered at 69d0ce2ed5394c06ce1a3839225303641de2e76f
 Next action: Execute E10 only.

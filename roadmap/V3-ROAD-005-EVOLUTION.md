@@ -29,3 +29,10 @@ E10–E12 ran in one session before 49cfb87. All six review cases passed indepen
 
 - [E13 One registration per invocation](../evolution/E13.md)
 - [E14 Independent handoff regression](../evolution/E14.md)
+
+## Fourth fixing pass — 2026-12-24
+
+Independent review at a332f5f reproduced four invalid approvals. Owner authorized correction only. Keep E14 terminal for its original series. A separate owner arm opens E15. Preserve the explicit HOLD between units, verified exit and separate E16 state-only arm. No adoption, merge or learning.
+
+- [E15 Exact successor and identity checks](../evolution/E15.md)
+- [E16 Independent handoff acceptance](../evolution/E16.md)

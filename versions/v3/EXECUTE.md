@@ -11,3 +11,5 @@ At significant progress, replace current actionable fields, save detailed eviden
 Verify exact origin https://github.com/tamzrod/operation_cwal.git for fetch and push. Follow the branch-specific task record. Use only the registered unit's paths. One unit per invocation. Stop after publishing it. No self-approval, no extra runs, no cross-branch operations, no live adoption or changes to host systems. E07 reviewed. Owner authorized E08–E12 for repairs only. Final E12 HOLD requires independent review and owner acceptance before adoption.
 
 E12 reviewed. E13 and E14 authorized solely on v3-evolution-01. Each unit finishes with HOLD. No worker may re-arm state, launch a successor, or write after publication. Only the owner-managed adapter may publish the separate state-only E14 arm after E13 verification and settled exit. E14 stays on HOLD for independent review.
+
+E14 reviewed. Owner authorized E15–E16 only for additional offline corrections. Both finish HOLD. The isolated owner-managed adapter alone may arm E16 in a separate state-only commit after verified E15 publication and settled exit. Final E16 stays on HOLD for independent review.

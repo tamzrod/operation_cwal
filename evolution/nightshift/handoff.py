@@ -1,0 +1,184 @@
+"""E14 standalone offline handoff decision over the E13 boundary.
+
+Extends the E13 one-registration-per-invocation boundary verifier
+(boundary.py) with a separate handoff decision: after a unit has
+finished in a verified HOLD and published cleanly, exactly one
+state-only re-arm may be granted to a fresh, distinct invocation.
+Reusing the completed session, replaying a request token, stale or
+foreign evidence, a wrong unit or counter, direct continuation and a
+re-arm of the terminal unit are rejected with bounded codes.
+
+Only synthetic authenticated observations are accepted: every fact
+(hold verification, publication tips, test completion, settling and
+quiescence) is supplied by the caller as data; this module performs no
+Git, no shell and no network access and never mutates its inputs.
+``observe`` folds the real boundary verdict into an observation so the
+handoff decision always rests on the verified E13 completion.
+
+UNTESTED (documented limits): live Git objects and real remote
+publication, real host sessions and invocation identity, the live
+model, scheduler or writer supervisors, and any adoption or release.
+Diagnostics stay within boundary.MAX_DIAGNOSTIC characters.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Tuple
+
+import boundary
+
+MAX_DIAGNOSTIC = boundary.MAX_DIAGNOSTIC
+PACKAGE = 'V3-P004'
+BRANCH = 'v3-evolution-01'
+
+# Fixed diagnostic codes.
+OK = 'ok'
+UNVERIFIED_HOLD = 'unverified-hold'
+TERMINAL_REARM = 'terminal-rearm'
+FOREIGN_EVIDENCE = 'foreign-evidence'
+PUBLICATION_MISMATCH = 'publication-mismatch'
+TESTS_INCOMPLETE = 'tests-incomplete'
+NOT_SETTLED = 'not-settled'
+SESSION_REUSE = 'session-reuse'
+REPLAY = 'replay'
+STALE_EVIDENCE = 'stale-evidence'
+WRONG_UNIT = 'wrong-unit'
+WRONG_COUNTER = 'wrong-counter'
+DIRECT_CONTINUATION = 'direct-continuation'
+
+# The E14 unit is the terminal unit of this roadmap; no re-arm after it.
+TERMINAL_UNITS = frozenset({'E14'})
+
+_SHA40_RE = boundary._SHA40_RE  # reuse the E13 exact 40-hex shape
+
+
+@dataclass(frozen=True)
+class Observation:
+    """One synthetic authenticated observation of a finished unit."""
+
+    unit: str
+    hold_verified: bool
+    parent: str
+    local_tip: str
+    remote_tip: str
+    tests_ok: bool
+    settled_idle: bool
+    pending: Tuple[str, ...] = ()
+    observed_invocations: Tuple[str, ...] = ()
+    used_tokens: Tuple[str, ...] = ()
+    checkpoint: int = 0
+    package: str = PACKAGE
+    branch: str = BRANCH
+    terminal: bool = False
+
+
+@dataclass(frozen=True)
+class HandoffRequest:
+    """One proposed state-only re-arm from a fresh invocation."""
+
+    invocation: str
+    unit: str
+    checkpoint: int
+    parent: str
+    state_only: bool
+    token: str
+
+
+def _allow(code=OK, detail=''):
+    return (True, code, str(detail)[:MAX_DIAGNOSTIC])
+
+
+def _reject(code, detail=''):
+    return (False, code, str(detail)[:MAX_DIAGNOSTIC])
+
+
+def observe(previous, finished, unit, parent, **facts):
+    """Build an observation from the E13 boundary completion verdict.
+
+    ``previous`` and ``finished`` are state texts; ``hold_verified``
+    is True only when boundary.verify_completion allows the
+    registered -> finished transition for ``unit`` at ``parent``.
+    Remaining keyword facts default to the rejecting values so an
+    unauthenticated observation never grants a handoff.
+    """
+    verdict = boundary.verify_completion(previous, finished, unit, parent)
+    known = {f.name for f in Observation.__dataclass_fields__.values()}
+    unknown = set(facts) - known
+    if unknown:
+        raise TypeError('unknown observation facts: ' + ','.join(sorted(unknown)))
+    base = dict(unit=unit, hold_verified=bool(verdict[0]), parent=parent,
+                local_tip='', remote_tip='', tests_ok=False,
+                settled_idle=False, checkpoint=0)
+    base.update(facts)
+    return Observation(**base)
+
+
+def decide(observation, request):
+    """Decide one handoff re-arm; pure and replayable.
+
+    Grants exactly one state-only re-arm to a fresh invocation only
+    when the prior unit holds a verified HOLD, publication matches the
+    exact remote and parent, tests completed, the session is settled
+    idle with no pending tool, form, permission or writer, and the
+    request names a different unit at checkpoint+1 with a fresh token.
+    """
+    obs, req = observation, request
+    if not obs.hold_verified:
+        return _reject(UNVERIFIED_HOLD, obs.unit)
+    if obs.unit in TERMINAL_UNITS or obs.terminal:
+        return _reject(TERMINAL_REARM, obs.unit)
+    if obs.package != PACKAGE or obs.branch != BRANCH:
+        return _reject(FOREIGN_EVIDENCE, obs.package + '/' + obs.branch)
+    if not (_SHA40_RE.match(obs.parent or '')
+            and _SHA40_RE.match(obs.local_tip or '')
+            and _SHA40_RE.match(obs.remote_tip or '')
+            and obs.local_tip == obs.remote_tip):
+        return _reject(PUBLICATION_MISMATCH,
+                       'local=%s remote=%s' % (obs.local_tip, obs.remote_tip))
+    if not obs.tests_ok:
+        return _reject(TESTS_INCOMPLETE, obs.unit)
+    if not obs.settled_idle or obs.pending:
+        return _reject(NOT_SETTLED, ','.join(obs.pending) or 'idle')
+    if req.invocation in obs.observed_invocations:
+        return _reject(SESSION_REUSE, req.invocation)
+    if req.token in obs.used_tokens:
+        return _reject(REPLAY, req.token)
+    if req.parent != obs.parent:
+        return _reject(STALE_EVIDENCE, req.parent)
+    if req.unit == obs.unit:
+        return _reject(WRONG_UNIT, req.unit)
+    if req.checkpoint != obs.checkpoint + 1:
+        return _reject(WRONG_COUNTER, str(req.checkpoint))
+    if not req.state_only:
+        return _reject(DIRECT_CONTINUATION, req.unit)
+    return _allow()
+
+
+def decide_chain(units, invocations):
+    """Replay the E10-E12 three-units-in-one-session regression.
+
+    ``units`` are the units executed in order and ``invocations`` the
+    invocation ids that executed them. The handoff before unit j is
+    decided after unit j-1 finished, against the invocations observed
+    so far. A session that reuses one invocation across units is
+    rejected from the first handoff onward; distinct invocations are
+    each allowed exactly once. Returns (unit, allowed, code) tuples.
+    """
+    if len(units) != len(invocations) or len(units) < 2:
+        raise ValueError('chain needs matching units/invocations')
+    verdicts = []
+    for j in range(1, len(units)):
+        history = tuple(invocations[:j])
+        obs = Observation(
+            unit=units[j - 1], hold_verified=True, parent='a' * 40,
+            local_tip='b' * 40, remote_tip='b' * 40, tests_ok=True,
+            settled_idle=True, observed_invocations=history,
+            used_tokens=tuple('T%d' % k for k in range(j)),
+            checkpoint=j - 1)
+        req = HandoffRequest(invocation=invocations[j], unit=units[j],
+                             checkpoint=j, parent='a' * 40,
+                             state_only=True, token='T%d' % j)
+        allowed, code, _ = decide(obs, req)
+        verdicts.append((units[j], allowed, code))
+    return verdicts

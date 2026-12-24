@@ -1,0 +1,213 @@
+"""Independent regression tests for the E14 handoff decision.
+
+Pure offline verdicts on synthetic authenticated observations; no
+Git, no shell, no network and no host interaction. Negative controls
+differ from the clean positive in exactly one aspect each. The
+E10-E12 three-units-in-one-session regression is replayed through
+handoff.decide_chain.
+"""
+import unittest
+
+import boundary
+import handoff
+
+UNIT = 'E13'
+SUCCESSOR = 'E14'
+PARENT = 'a' * 40
+TIP = 'b' * 40
+FRESH = 'inv-2'
+OLD = 'inv-1'
+TOKEN = 'tok-2'
+OLD_TOKEN = 'tok-1'
+
+
+def observation(**over):
+    """One clean authenticated observation; defaults reject nothing."""
+    base = dict(unit=UNIT, hold_verified=True, parent=PARENT,
+                local_tip=TIP, remote_tip=TIP, tests_ok=True,
+                settled_idle=True, pending=(),
+                observed_invocations=(OLD,), used_tokens=(OLD_TOKEN,),
+                checkpoint=13)
+    base.update(over)
+    return handoff.Observation(**base)
+
+
+def request(**over):
+    """One fresh state-only re-arm request for the successor unit."""
+    base = dict(invocation=FRESH, unit=SUCCESSOR, checkpoint=14,
+                parent=PARENT, state_only=True, token=TOKEN)
+    base.update(over)
+    return handoff.HandoffRequest(**base)
+
+
+def state(attempt, execution, checkpoint, next_action, microtask=UNIT):
+    """Synthetic V3-P004 state text matching the real layout."""
+    return ('# CWAL V3 evolution state\n'
+            'Version: 3\n'
+            'Package ID: V3-P004\n'
+            'Branch: v3-evolution-01\n'
+            'Status: TASK_IN_PROGRESS\n'
+            'Execution: ' + execution + '\n'
+            'Checkpoint: ' + checkpoint + '\n'
+            '\n'
+            '## CURRENT\n'
+            'Microtask: ' + microtask + ' Independent handoff regression\n'
+            'Attempt: ' + attempt + '\n'
+            'Next action: ' + next_action + '\n')
+
+
+def registered():
+    return state('V3-ROAD-005-E13-ATTEMPT-1 registered at ' + PARENT,
+                 'ARMED_AUTONOMOUS', '13', 'Execute E13 only.')
+
+
+def finished():
+    return state('V3-ROAD-005-E13-ATTEMPT-1 registered at ' + PARENT
+                 + ' completed', 'HOLD', '14', 'STOP for independent review.')
+
+
+class HandoffDecisionTests(unittest.TestCase):
+
+    def test_clean_handoff_allowed(self):
+        verdict = handoff.decide(observation(), request())
+        self.assertTrue(verdict[0], verdict)
+        self.assertEqual(verdict[1], handoff.OK)
+
+    def test_unverified_hold_rejected(self):
+        verdict = handoff.decide(observation(hold_verified=False),
+                                 request())
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], handoff.UNVERIFIED_HOLD)
+
+    def test_publication_mismatch_rejected(self):
+        drifted = handoff.decide(observation(remote_tip='c' * 40),
+                                 request())
+        self.assertFalse(drifted[0])
+        self.assertEqual(drifted[1], handoff.PUBLICATION_MISMATCH)
+        stale_parent = handoff.decide(observation(parent='a' * 39),
+                                      request())
+        self.assertEqual(stale_parent[1], handoff.PUBLICATION_MISMATCH)
+
+    def test_tests_incomplete_rejected(self):
+        verdict = handoff.decide(observation(tests_ok=False), request())
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], handoff.TESTS_INCOMPLETE)
+
+    def test_not_settled_rejected(self):
+        busy = handoff.decide(observation(settled_idle=False), request())
+        self.assertEqual(busy[1], handoff.NOT_SETTLED)
+        pending = handoff.decide(
+            observation(pending=('tool-call', 'writer-lock')), request())
+        self.assertEqual(pending[1], handoff.NOT_SETTLED)
+        self.assertIn('writer-lock', pending[2])
+
+    def test_session_reuse_rejected(self):
+        verdict = handoff.decide(observation(),
+                                 request(invocation=OLD))
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], handoff.SESSION_REUSE)
+
+    def test_replay_rejected(self):
+        verdict = handoff.decide(observation(), request(token=OLD_TOKEN))
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], handoff.REPLAY)
+
+    def test_stale_evidence_rejected(self):
+        verdict = handoff.decide(observation(),
+                                 request(parent='c' * 40))
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], handoff.STALE_EVIDENCE)
+
+    def test_foreign_evidence_rejected(self):
+        foreign = handoff.decide(observation(package='V3-P002'), request())
+        self.assertEqual(foreign[1], handoff.FOREIGN_EVIDENCE)
+        other_branch = handoff.decide(
+            observation(branch='v3-release-preparation'), request())
+        self.assertEqual(other_branch[1], handoff.FOREIGN_EVIDENCE)
+
+    def test_wrong_unit_rejected(self):
+        verdict = handoff.decide(observation(),
+                                 request(unit=UNIT))
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], handoff.WRONG_UNIT)
+
+    def test_wrong_counter_rejected(self):
+        skipped = handoff.decide(observation(), request(checkpoint=15))
+        self.assertEqual(skipped[1], handoff.WRONG_COUNTER)
+        same = handoff.decide(observation(), request(checkpoint=13))
+        self.assertEqual(same[1], handoff.WRONG_COUNTER)
+
+    def test_direct_continuation_rejected(self):
+        verdict = handoff.decide(observation(),
+                                 request(state_only=False))
+        self.assertFalse(verdict[0])
+        self.assertEqual(verdict[1], handoff.DIRECT_CONTINUATION)
+
+    def test_terminal_e14_rearm_rejected(self):
+        terminal = handoff.decide(observation(unit='E14'), request())
+        self.assertFalse(terminal[0])
+        self.assertEqual(terminal[1], handoff.TERMINAL_REARM)
+        flagged = handoff.decide(observation(terminal=True), request())
+        self.assertEqual(flagged[1], handoff.TERMINAL_REARM)
+
+    def test_diagnostics_bounded(self):
+        for over in ({'pending': ('x' * 400,)},):
+            verdict = handoff.decide(observation(**over), request())
+            self.assertLessEqual(len(verdict[2]), boundary.MAX_DIAGNOSTIC)
+
+
+class ObserveIntegrationTests(unittest.TestCase):
+    """observe() folds the real E13 boundary verdict into the fact."""
+
+    def test_verified_completion_observed(self):
+        obs = handoff.observe(registered(), finished(), UNIT, PARENT,
+                              local_tip=TIP, remote_tip=TIP, tests_ok=True,
+                              settled_idle=True, checkpoint=14)
+        self.assertTrue(obs.hold_verified)
+        verdict = handoff.decide(obs, request(checkpoint=15))
+        self.assertTrue(verdict[0], verdict)
+
+    def test_unverified_completion_observed(self):
+        unsafe = finished().replace('Execution: HOLD',
+                                    'Execution: ARMED_AUTONOMOUS')
+        obs = handoff.observe(registered(), unsafe, UNIT, PARENT)
+        self.assertFalse(obs.hold_verified)
+        verdict = handoff.decide(obs, request())
+        self.assertEqual(verdict[1], handoff.UNVERIFIED_HOLD)
+
+    def test_unknown_fact_rejected(self):
+        with self.assertRaises(TypeError):
+            handoff.observe(registered(), finished(), UNIT, PARENT,
+                            bogus=True)
+
+
+class ThreeUnitsOneSessionTests(unittest.TestCase):
+    """E10-E12 regression: one session must not execute three units."""
+
+    def test_single_session_rejected(self):
+        verdicts = handoff.decide_chain(['E10', 'E11', 'E12'],
+                                        ['S1', 'S1', 'S1'])
+        self.assertEqual(len(verdicts), 2)
+        self.assertEqual([v[1] for v in verdicts], [False, False])
+        self.assertEqual({v[2] for v in verdicts}, {handoff.SESSION_REUSE})
+
+    def test_distinct_invocations_allowed(self):
+        verdicts = handoff.decide_chain(['E10', 'E11', 'E12'],
+                                        ['S1', 'S2', 'S3'])
+        self.assertEqual(len(verdicts), 2)
+        self.assertTrue(all(v[1] for v in verdicts), verdicts)
+        self.assertEqual([v[2] for v in verdicts], [handoff.OK, handoff.OK])
+
+    def test_partial_reuse_rejected_from_reuse_point(self):
+        verdicts = handoff.decide_chain(['E10', 'E11', 'E12'],
+                                        ['S1', 'S2', 'S2'])
+        self.assertEqual([v[1] for v in verdicts], [True, False])
+        self.assertEqual(verdicts[1][2], handoff.SESSION_REUSE)
+
+    def test_chain_shape_validated(self):
+        with self.assertRaises(ValueError):
+            handoff.decide_chain(['E10', 'E11'], ['S1'])
+
+
+if __name__ == '__main__':
+    unittest.main()

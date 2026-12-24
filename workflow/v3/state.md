@@ -8,13 +8,13 @@ Scope: V3-ROAD-005; significant findings, isolated fixes and regression tests
 Baseline: 68f1b149d2cdc1a7dc87dfbca99588fd4d6dc7f9
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 8
+Checkpoint: 9
 
 ## CURRENT
 Task: V3-P004-EVOLUTION
 Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
-Microtask: E09 Preserve hook edits on rollback
-Attempt: V3-ROAD-005-E09-ATTEMPT-1 registered at e1ecfc78e7caafb80c32233c3b1a8124f751a3c0
-Next action: Execute E09 only.
+Microtask: E10 Reject malformed ledger changes
+Attempt: NONE
+Next action: Execute E10 only.

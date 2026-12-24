@@ -11,10 +11,12 @@ The hook manager installs, upgrades and rolls back synthetic hook files in
 a fixture directory only: branch, exact upstream and state identity is
 verified from a state fixture, unknown existing files and partial backups
 are refused, rollback is byte-exact from a complete receipted snapshot and
-reinstallation is idempotent. Standard library only; no installed-hook
-access, no live Git config changes, no network. Every input is a
-disposable temporary fixture and nothing outside the given directory is
-touched.
+reinstallation is idempotent. Rollback additionally persists the expected
+post-upgrade digests and refuses any later edit, removal or symlink of a
+managed hook before changing any file or backup (E09). Standard library
+only; no installed-hook access, no live Git config changes, no network.
+Every input is a disposable temporary fixture and nothing outside the
+given directory is touched.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ STATE_PATH = "workflow/v3/state.md"
 MANAGED = ("pre-commit", "pre-push")
 BACKUP_DIR = ".v3-publication.bak"
 RECEIPT = "receipt.json"
+EXPECTED = "expected.json"
 ZERO = "0" * 40
 MODE = 0o755
 
@@ -250,12 +253,23 @@ def _snapshot(hooks_dir, current):
     return receipt
 
 
+def _record_expected(hooks_dir, scripts):
+    """Persist the expected post-upgrade digests beside the snapshot."""
+    digest = {name: {"sha256": hashlib.sha256(data).hexdigest(),
+                     "size": len(data)}
+              for name, data in scripts.items()}
+    (hooks_dir / BACKUP_DIR / EXPECTED).write_text(
+        json.dumps(digest, sort_keys=True))
+
+
 def upgrade(hooks_dir, root, branch):
     """Snapshot the current install, then install the corrected hooks.
 
     The directory must already hold a complete managed install; unknown
     files, symlinks and missing hooks are refused. Returns
-    (backed_up, written) tuples of managed hook names.
+    (backed_up, written) tuples of managed hook names. The expected
+    post-upgrade digests are persisted in the backup so a later rollback
+    can prove the live hooks were not edited after the upgrade.
     """
     hooks_dir = _check_dir(hooks_dir)
     for name in MANAGED:
@@ -269,6 +283,7 @@ def upgrade(hooks_dir, root, branch):
     for name in MANAGED:
         _write(hooks_dir / name, scripts[name])
         written.append(name)
+    _record_expected(hooks_dir, scripts)
     return tuple(MANAGED), tuple(written)
 
 
@@ -277,12 +292,15 @@ def _verify_backup(backup):
     if not backup.is_dir():
         raise HooksError("missing backup")
     entries = sorted(p.name for p in backup.iterdir())
-    if entries != sorted([*MANAGED, RECEIPT]):
+    if entries != sorted([*MANAGED, RECEIPT, EXPECTED]):
         raise HooksError("partial or unknown backup contents")
     for name in MANAGED:
         _regular(backup / name)
-    receipt = json.loads((backup / RECEIPT).read_text())
-    if set(receipt) != set(MANAGED):
+    try:
+        receipt = json.loads((backup / RECEIPT).read_text())
+    except (OSError, ValueError) as exc:
+        raise HooksError("unreadable backup receipt") from exc
+    if not isinstance(receipt, dict) or set(receipt) != set(MANAGED):
         raise HooksError("invalid backup receipt")
     for name in MANAGED:
         data = (backup / name).read_bytes()
@@ -292,20 +310,65 @@ def _verify_backup(backup):
             raise HooksError("backup receipt mismatch: " + name)
 
 
+def _load_expected(backup):
+    """Load and validate the persisted expected post-upgrade digests."""
+    path = backup / EXPECTED
+    if not path.exists():
+        raise HooksError("missing expected post-upgrade digests")
+    _regular(path)
+    try:
+        digest = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        raise HooksError("unreadable expected digest record") from exc
+    if not isinstance(digest, dict) or set(digest) != set(MANAGED):
+        raise HooksError("invalid expected digest record")
+    for name in MANAGED:
+        entry = digest[name]
+        if (not isinstance(entry, dict)
+                or not re.fullmatch(r"[0-9a-f]{64}",
+                                    str(entry.get("sha256", "")))
+                or not isinstance(entry.get("size"), int)):
+            raise HooksError("invalid expected digest entry: " + name)
+    return digest
+
+
+def _verify_live_matches_upgrade(hooks_dir, digest):
+    """Require every live hook to still match its post-upgrade digest.
+
+    An edit, a missing file or a symlink after the upgrade means the
+    install is no longer the one the snapshot describes; rollback must
+    refuse before changing any file or backup.
+    """
+    for name in MANAGED:
+        path = hooks_dir / name
+        if not path.exists():
+            raise HooksError("missing managed hook after upgrade: " + name)
+        _regular(path)
+        data = path.read_bytes()
+        entry = digest[name]
+        if (entry["sha256"] != hashlib.sha256(data).hexdigest()
+                or entry["size"] != len(data)):
+            raise HooksError("hook edited after upgrade: " + name)
+
+
 def rollback(hooks_dir):
     """Restore the snapshot byte-exactly, then remove it.
 
-    Refuses a missing backup, partial or unknown backup contents and any
-    receipt/digest mismatch; on refusal the live hooks are left untouched.
-    On success the restored bytes equal the snapshot bytes exactly and the
-    backup directory is gone.
+    Refuses a missing backup, partial or unknown backup contents, any
+    receipt/digest mismatch and any live hook that was edited, removed
+    or symlinked after the upgrade; on refusal no file and no backup is
+    changed. On success the live hooks first provably still match the
+    persisted expected post-upgrade digests, the restored bytes equal the
+    snapshot bytes exactly and the backup directory is gone.
     """
     hooks_dir = _check_dir(hooks_dir)
     backup = hooks_dir / BACKUP_DIR
     _verify_backup(backup)
+    digest = _load_expected(backup)
+    _verify_live_matches_upgrade(hooks_dir, digest)
     for name in MANAGED:
         data = (backup / name).read_bytes()
         _write(hooks_dir / name, data)
-    for name in (*MANAGED, RECEIPT):
+    for name in (*MANAGED, RECEIPT, EXPECTED):
         (backup / name).unlink()
     backup.rmdir()

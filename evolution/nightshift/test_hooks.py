@@ -264,6 +264,116 @@ class UpgradeRollbackTests(FixtureCase):
         with self.assertRaises(hooks.HooksError):
             hooks.rollback(self.hooks_dir)
 
+    def backup_bytes(self, name):
+        return (self.hooks_dir / hooks.BACKUP_DIR / name).read_bytes()
+
+    def test_rollback_refuses_hook_edited_after_upgrade(self):
+        new_root = self.root / "new"
+        new_root.mkdir()
+        hooks.upgrade(self.hooks_dir, new_root, BRANCH)
+        for name in hooks.MANAGED:
+            with self.subTest(name=name):
+                path = self.hooks_dir / name
+                original = path.read_bytes()
+                edited = original + b"# local edit\n"
+                path.write_bytes(edited)
+                with self.assertRaises(hooks.HooksError):
+                    hooks.rollback(self.hooks_dir)
+                self.assertEqual(path.read_bytes(), edited)
+                for other in hooks.MANAGED:
+                    if other != name:
+                        self.assertEqual(self.read(other),
+                                         hooks.hook_script(
+                                             new_root, BRANCH, other,
+                                             self.hooks_dir.resolve()))
+                for other in hooks.MANAGED:
+                    self.assertEqual(self.backup_bytes(other),
+                                     self.old_bytes[other])
+                path.write_bytes(original)
+
+    def test_rollback_refuses_missing_hook_after_upgrade(self):
+        new_root = self.root / "new"
+        new_root.mkdir()
+        hooks.upgrade(self.hooks_dir, new_root, BRANCH)
+        (self.hooks_dir / "pre-push").unlink()
+        with self.assertRaises(hooks.HooksError):
+            hooks.rollback(self.hooks_dir)
+        self.assertEqual(self.read("pre-commit"),
+                         hooks.hook_script(new_root, BRANCH, "pre-commit",
+                                           self.hooks_dir.resolve()))
+        self.assertTrue((self.hooks_dir / hooks.BACKUP_DIR).is_dir())
+        self.assertEqual(self.backup_bytes("pre-push"),
+                         self.old_bytes["pre-push"])
+
+    def test_rollback_refuses_symlinked_hook_after_upgrade(self):
+        new_root = self.root / "new"
+        new_root.mkdir()
+        hooks.upgrade(self.hooks_dir, new_root, BRANCH)
+        outside = self.root / "outside"
+        outside.write_text("#!/bin/sh\n")
+        path = self.hooks_dir / "pre-commit"
+        path.unlink()
+        os.symlink(outside, path)
+        with self.assertRaises(hooks.HooksError):
+            hooks.rollback(self.hooks_dir)
+        self.assertTrue(path.is_symlink())
+        self.assertEqual(outside.read_text(), "#!/bin/sh\n")
+        self.assertTrue((self.hooks_dir / hooks.BACKUP_DIR).is_dir())
+        self.assertEqual(self.backup_bytes("pre-commit"),
+                         self.old_bytes["pre-commit"])
+
+    def test_rollback_refuses_unknown_file_after_upgrade(self):
+        new_root = self.root / "new"
+        new_root.mkdir()
+        hooks.upgrade(self.hooks_dir, new_root, BRANCH)
+        (self.hooks_dir / "stray").write_text("x")
+        with self.assertRaises(hooks.HooksError):
+            hooks.rollback(self.hooks_dir)
+        self.assertEqual((self.hooks_dir / "stray").read_text(), "x")
+        self.assertTrue((self.hooks_dir / hooks.BACKUP_DIR).is_dir())
+
+    def test_rollback_refuses_missing_expected_digests(self):
+        new_root = self.root / "new"
+        new_root.mkdir()
+        hooks.upgrade(self.hooks_dir, new_root, BRANCH)
+        before = {name: self.read(name) for name in hooks.MANAGED}
+        (self.hooks_dir / hooks.BACKUP_DIR / hooks.EXPECTED).unlink()
+        with self.assertRaises(hooks.HooksError):
+            hooks.rollback(self.hooks_dir)
+        self.assertEqual({name: self.read(name) for name in hooks.MANAGED},
+                         before)
+        self.assertTrue((self.hooks_dir / hooks.BACKUP_DIR).is_dir())
+
+    def test_rollback_refuses_corrupt_expected_digests(self):
+        new_root = self.root / "new"
+        new_root.mkdir()
+        hooks.upgrade(self.hooks_dir, new_root, BRANCH)
+        before = {name: self.read(name) for name in hooks.MANAGED}
+        (self.hooks_dir / hooks.BACKUP_DIR / hooks.EXPECTED).write_text(
+            "not json")
+        with self.assertRaises(hooks.HooksError):
+            hooks.rollback(self.hooks_dir)
+        self.assertEqual({name: self.read(name) for name in hooks.MANAGED},
+                         before)
+        self.assertTrue((self.hooks_dir / hooks.BACKUP_DIR).is_dir())
+
+    def test_clean_rollback_then_reinstall_and_reupgrade(self):
+        new_root = self.root / "new"
+        new_root.mkdir()
+        hooks.upgrade(self.hooks_dir, new_root, BRANCH)
+        hooks.rollback(self.hooks_dir)
+        self.assertEqual({name: self.read(name) for name in hooks.MANAGED},
+                         self.old_bytes)
+        self.assertEqual(
+            hooks.install(self.hooks_dir, self.old_root, BRANCH), [])
+        self.assertEqual({name: self.read(name) for name in hooks.MANAGED},
+                         self.old_bytes)
+        hooks.upgrade(self.hooks_dir, new_root, BRANCH)
+        hooks.rollback(self.hooks_dir)
+        self.assertEqual({name: self.read(name) for name in hooks.MANAGED},
+                         self.old_bytes)
+        self.assertFalse((self.hooks_dir / hooks.BACKUP_DIR).exists())
+
     def test_upgrade_refuses_stale_backup(self):
         new_root = self.root / "new"
         new_root.mkdir()

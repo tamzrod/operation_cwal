@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E01 Budget split and phase safety
-Attempt: NONE
+Attempt: V3-ROAD-005-E01-ATTEMPT-1 registered at 7ac7b9b8f20b21d09dc67826644225b12aa07a87
 Next action: Execute E01 only.

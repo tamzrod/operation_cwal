@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E24 Exclude the entire checkout
-Attempt: NONE
+Attempt: V3-ROAD-005-E24-ATTEMPT-1 registered at 439d167fb22dca74912e54929d0b6cc4b2adcb7a
 Next action: Execute E24 only.

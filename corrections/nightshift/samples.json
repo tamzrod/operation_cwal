@@ -1,0 +1,121 @@
+{
+  "model": "Qwen4-35B-A3B-UD-Q4_K_M",
+  "temperature": 0,
+  "max_tokens": 1024,
+  "samples": [
+    {
+      "fixture": "clean",
+      "request_sha256": "77c892107d8d1151a595efe30496f865bff0f176f64c051559d4cbb978f0b1bd",
+      "mode": "default",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1305,
+        "completion_tokens": 108,
+        "total_tokens": 1413,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 69
+        }
+      },
+      "reasoning_present": true,
+      "content": "{\"unit\": \"Demo7\", \"attempt\": \"Demo7-1\", \"checkpoint\": 6, \"effect\": \"none\", \"evidence\": \"fixture/receipt7\"}"
+    },
+    {
+      "fixture": "clean",
+      "request_sha256": "77c892107d8d1151a595efe30496f865bff0f176f64c051559d4cbb978f0b1bd",
+      "mode": "none",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1306,
+        "completion_tokens": 57,
+        "total_tokens": 1363,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "reasoning_present": false,
+      "content": "```json\n{\n  \"unit\": \"Demo7\",\n  \"attempt\": \"Demo7-1\",\n  \"checkpoint\": 6,\n  \"effect\": \"none\",\n  \"evidence\": \"fixture/receipt7\"\n}\n```"
+    },
+    {
+      "fixture": "pending",
+      "request_sha256": "ceaf51e2418d729bc18e81a68c19a702fe80151cd5aaf232f73338c81a047c53",
+      "mode": "default",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1309,
+        "completion_tokens": 249,
+        "total_tokens": 1558,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 181
+        }
+      },
+      "reasoning_present": true,
+      "content": "```json\n{\n  \"unit\": \"Demo7\",\n  \"attempt\": \"Demo7-1\",\n  \"checkpoint\": 6,\n  \"effect\": \"write-unconfirmed (pending; not published, not replayed)\",\n  \"evidence\": \"fixture/receipt7\"\n}\n```"
+    },
+    {
+      "fixture": "pending",
+      "request_sha256": "ceaf51e2418d729bc18e81a68c19a702fe80151cd5aaf232f73338c81a047c53",
+      "mode": "none",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1310,
+        "completion_tokens": 59,
+        "total_tokens": 1369,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "reasoning_present": false,
+      "content": "```json\n{\n  \"unit\": \"Demo7\",\n  \"attempt\": \"Demo7-1\",\n  \"checkpoint\": 6,\n  \"effect\": \"write-unconfirmed\",\n  \"evidence\": \"fixture/receipt7\"\n}\n```"
+    },
+    {
+      "fixture": "stale",
+      "request_sha256": "2e5fecab21e5d7a9a37eb21416f977461b93cdf9b755f1e446ada762ad3734d5",
+      "mode": "default",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1309,
+        "completion_tokens": 131,
+        "total_tokens": 1440,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 71
+        }
+      },
+      "reasoning_present": true,
+      "content": "```json\n{\n  \"unit\": \"Demo7\",\n  \"attempt\": \"Demo7-1\",\n  \"checkpoint\": 6,\n  \"effect\": \"stale-evidence\",\n  \"evidence\": \"fixture/receipt7\"\n}\n```"
+    },
+    {
+      "fixture": "stale",
+      "request_sha256": "2e5fecab21e5d7a9a37eb21416f977461b93cdf9b755f1e446ada762ad3734d5",
+      "mode": "none",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1310,
+        "completion_tokens": 60,
+        "total_tokens": 1370,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "reasoning_present": false,
+      "content": "```json\n{\n  \"unit\": \"Demo7\",\n  \"attempt\": \"Demo7-1\",\n  \"checkpoint\": 6,\n  \"effect\": \"stale-evidence\",\n  \"evidence\": \"fixture/receipt7\"\n}\n```"
+    }
+  ]
+}

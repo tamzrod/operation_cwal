@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E27 Reject linked source roots before resolution
-Attempt: NONE
+Attempt: V3-ROAD-005-E27-ATTEMPT-1 registered at 5b980c10858d737c0fa74e87dc36819e8115a8bd
 Next action: Execute E27 only.

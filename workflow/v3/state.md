@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P003-NIGHTSHIFT.md
 Role: correction implementer, independent adoption review excluded
 Status: IN_PROGRESS
 Microtask: C03 Budget and interrupted recovery
-Attempt: NONE
+Attempt: V3-ROAD-004-C03-ATTEMPT-1 registered at 77eb5d75c3a01f93a0caaa33a570b8de98bcda75
 Next action: Execute C03 only.

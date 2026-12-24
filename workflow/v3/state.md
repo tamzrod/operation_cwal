@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E23 Publish exports atomically without replacement
-Attempt: NONE
+Attempt: V3-ROAD-005-E23-ATTEMPT-1 registered at 47215c251decf12eec05f2ef1159f52376a847e8
 Next action: Execute E23 only.

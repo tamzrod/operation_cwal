@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E20 Integrated pre-PR regression
-Attempt: NONE
+Attempt: V3-ROAD-005-E20-ATTEMPT-1 registered at 1bb9cb0803bd954036443ddcc8ab32ae9d62bb4a
 Next action: Execute E20 only.

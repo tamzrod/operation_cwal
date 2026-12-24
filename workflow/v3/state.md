@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E08 Verify the published registration
-Attempt: NONE
+Attempt: V3-ROAD-005-E08-ATTEMPT-1 registered at 7033b7683d252e1738705e26ed7acb264bfbc6e0
 Next action: Execute E08 only.

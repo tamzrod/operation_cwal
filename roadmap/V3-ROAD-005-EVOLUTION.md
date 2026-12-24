@@ -11,3 +11,14 @@ Owner direction 2026-12-24. Resolve significant open findings, test only in evol
 - [E07 Integrated candidate and handback report](../evolution/E07.md)
 
 Baseline inputs copied from the published correction commit e8df5911b0356c71a2f7ef2e190e131c26fb18f9. I01 published at 16950a96f2e197076073a67bb466a335a1bee5e4 with 91 offline tests. Those fixtures did not exercise real Git recovery or long-context inference. Never infer release readiness from the count. Preserve CP193 historical R1 and M09 review obligations. Original incident evidence or versioned owner disposition is still required for production. Do not modify the deployed guard, live harness, main, learning, release or downstream projects. After E07 HOLD, review the tested tree, inspect unresolved risks, verify rollback and revalidate any changed base before a separate merge decision.
+
+
+## Second fixing pass — owner authorized 2026-12-24
+
+Independent review of 900276ae146121a3f14e578f064bc786c8a0a37e reproduced six failures after 145 original tests passed. No adoption or learning. Retain the first seven checkpoints. Complete these repairs in sequence and stop for independent review.
+
+- [E08 Verify the published registration](../evolution/E08.md)
+- [E09 Preserve hook edits on rollback](../evolution/E09.md)
+- [E10 Reject malformed ledger changes](../evolution/E10.md)
+- [E11 Fit exact evidence boundaries](../evolution/E11.md)
+- [E12 Integrated second-pass verification](../evolution/E12.md)

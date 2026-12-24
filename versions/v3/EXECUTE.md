@@ -8,4 +8,4 @@ At significant progress, replace current actionable fields, save detailed eviden
 
 ## Evolution 01 only
 
-Verify exact origin https://github.com/tamzrod/operation_cwal.git for fetch and push. Follow the branch-specific task record. Use only the registered unit's paths. One unit per invocation. Stop after publishing it. No self-approval, no extra runs, no cross-branch operations, no live adoption or changes to host systems. Final E07 HOLD requires independent review and owner acceptance.
+Verify exact origin https://github.com/tamzrod/operation_cwal.git for fetch and push. Follow the branch-specific task record. Use only the registered unit's paths. One unit per invocation. Stop after publishing it. No self-approval, no extra runs, no cross-branch operations, no live adoption or changes to host systems. E07 reviewed. Owner authorized E08–E12 for repairs only. Final E12 HOLD requires independent review and owner acceptance before adoption.

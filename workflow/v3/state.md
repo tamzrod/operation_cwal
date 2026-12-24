@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E13 One registration per invocation
-Attempt: NONE
+Attempt: V3-ROAD-005-E13-ATTEMPT-1 registered at c20102f29b972cad99a529df11e09ce4d4a322d4
 Next action: Execute E13 only.

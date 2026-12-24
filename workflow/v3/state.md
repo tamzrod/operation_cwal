@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P003-NIGHTSHIFT.md
 Role: correction implementer, independent adoption review excluded
 Status: IN_PROGRESS
 Microtask: C02 Compaction fidelity and reasoning budget
-Attempt: NONE
+Attempt: V3-ROAD-004-C02-ATTEMPT-1 registered at f7cf4b89bc85927409adea409e2683e432185d93
 Next action: Execute C02 only.

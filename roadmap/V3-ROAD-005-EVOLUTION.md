@@ -36,3 +36,13 @@ Independent review at a332f5f reproduced four invalid approvals. Owner authorize
 
 - [E15 Exact successor and identity checks](../evolution/E15.md)
 - [E16 Independent handoff acceptance](../evolution/E16.md)
+
+## Fifth fixing pass — 2026-12-24
+
+Owner approved remediation of the pre-PR audit at 754ee6fab72e092ef1fdb6d5d479f00679098c41. Preserve all previous gates. Every unit finishes HOLD. A separate verified arm is required for each successor. Final candidate is an isolated offline export for independent review against main 68f1b149d2cdc1a7dc87dfbca99588fd4d6dc7f9. No PR, merge, live adoption or learning.
+
+- [E17 Protect verified HOLD and validate types](../evolution/E17.md)
+- [E18 Bind completion to registered identity](../evolution/E18.md)
+- [E19 Bind receipt to draft and verify origin first](../evolution/E19.md)
+- [E20 Integrated pre-PR regression](../evolution/E20.md)
+- [E21 Isolated product candidate](../evolution/E21.md)

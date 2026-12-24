@@ -13,3 +13,5 @@ Verify exact origin https://github.com/tamzrod/operation_cwal.git for fetch and 
 E12 reviewed. E13 and E14 authorized solely on v3-evolution-01. Each unit finishes with HOLD. No worker may re-arm state, launch a successor, or write after publication. Only the owner-managed adapter may publish the separate state-only E14 arm after E13 verification and settled exit. E14 stays on HOLD for independent review.
 
 E14 reviewed. Owner authorized E15–E16 only for additional offline corrections. Both finish HOLD. The isolated owner-managed adapter alone may arm E16 in a separate state-only commit after verified E15 publication and settled exit. Final E16 stays on HOLD for independent review.
+
+E16 reviewed. Owner authorized only E17 through E21 on this branch. Each publication finishes HOLD. Only the isolated owner-managed adapter may separately arm the immediate successor after verified publication and settled session exit. E21 ends in independent review. No change to main or other branches, installed hooks, live services or learning.

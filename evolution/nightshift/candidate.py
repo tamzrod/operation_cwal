@@ -1,4 +1,4 @@
-"""E21-E26 Isolated product candidate — deterministic offline exporter.
+"""E21-E27 Isolated product candidate — deterministic offline exporter.
 
 Builds a product-only file tree from an explicit allowlist of
 evolution/nightshift offline modules, tests and required baseline
@@ -16,7 +16,10 @@ Since E26 staging creation, writes and cleanup are directory-relative
 operations anchored to the pinned parent and private staging
 descriptors; cleanup verifies ownership before deleting, preserves
 unrelated replacement entries and reports its own failures instead
-of ignoring them.
+of ignoring them. Since E27 the original lexical __file__ path is
+validated before SOURCE_ROOT resolution: a linked module file, a
+symlinked checkout ancestor or '..' traversal is refused at import
+time, before any export write.
 Standard library only; no network is ever used.
 """
 import ctypes
@@ -28,7 +31,52 @@ import stat
 import sys
 from pathlib import Path
 
-SOURCE_ROOT = Path(__file__).resolve().parent
+
+class ExportError(RuntimeError):
+    """Raised when the export would violate an isolation rule."""
+
+
+class PublishError(RuntimeError):
+    """Atomic no-replace publication failed at the OS boundary."""
+
+    def __init__(self, code, message):
+        super().__init__('renameat2 errno %s: %s' % (code, message))
+        self.code = code
+
+
+def _checked(path):
+    """Validate the original lexical components of a path (E22).
+
+    Checks the untouched lexical form before any resolution: a
+    '..' component is refused outright, and every ancestor plus the
+    path itself must exist as a non-symlink component, so symlinked
+    ancestors, the path itself and dangling links are all rejected.
+    Returns the path unchanged when clean.
+    """
+    path = Path(path)
+    if '..' in path.parts:
+        raise ExportError('traversal refused: %s' % path)
+    for ancestor in reversed(list(path.parents)):
+        if ancestor.is_symlink():
+            raise ExportError('symlinked path refused: %s' % ancestor)
+    if path.is_symlink():
+        raise ExportError('symlinked path refused: %s' % path)
+    return path
+
+
+def _validated_source_root(file):
+    """Validate the untouched lexical module path before resolution
+    (E27).
+
+    A '..' component, a symlinked module file or any symlinked
+    ancestor — including the checkout root itself — is refused at
+    import time, before SOURCE_ROOT is resolved and before any
+    export write, including fixture and baseline reads.
+    """
+    return _checked(Path(file)).resolve().parent
+
+
+SOURCE_ROOT = _validated_source_root(__file__)
 _EVOLUTION = SOURCE_ROOT.parent
 CHECKOUT_ROOT = _EVOLUTION.parent  # E24: repo root containing evolution
 
@@ -85,20 +133,10 @@ LIMITS = ('offline, standard library only; product-only tree staged '
           'from their own output; no live state, workflow, roadmap, '
           'AGENTS, instructions, installed hooks, branch control '
           'or .git; no destination inside the repository root '
-          'containing evolution is ever written; transition.py '
-          'exported strictly as a test fixture under tests/fixtures')
-
-
-class ExportError(RuntimeError):
-    """Raised when the export would violate an isolation rule."""
-
-
-class PublishError(RuntimeError):
-    """Atomic no-replace publication failed at the OS boundary."""
-
-    def __init__(self, code, message):
-        super().__init__('renameat2 errno %s: %s' % (code, message))
-        self.code = code
+          'containing evolution is ever written; linked or '
+          'traversed module source paths are refused before '
+          'resolution; transition.py exported strictly as a test '
+          'fixture under tests/fixtures')
 
 
 def _plan():
@@ -123,26 +161,6 @@ def _inside(path, root):
         return True
     except ValueError:
         return False
-
-
-def _checked(path):
-    """Validate the original lexical components of a path (E22).
-
-    Checks the untouched lexical form before any resolution: a
-    '..' component is refused outright, and every ancestor plus the
-    path itself must exist as a non-symlink component, so symlinked
-    ancestors, the path itself and dangling links are all rejected.
-    Returns the path unchanged when clean.
-    """
-    path = Path(path)
-    if '..' in path.parts:
-        raise ExportError('traversal refused: %s' % path)
-    for ancestor in reversed(list(path.parents)):
-        if ancestor.is_symlink():
-            raise ExportError('symlinked path refused: %s' % ancestor)
-    if path.is_symlink():
-        raise ExportError('symlinked path refused: %s' % path)
-    return path
 
 
 def _load_renameat2():
@@ -371,8 +389,11 @@ def export_candidate(destination):
     left untouched; on errors only this exporter's own scratch is
     cleaned, through descriptors anchored to the pinned parent,
     with ownership verified before deletion, replacement entries
-    preserved and cleanup failures reported (E26). Returns a
-    report with exported paths, counts, exclusions and limits.
+    preserved and cleanup failures reported (E26). A linked module
+    file, a symlinked checkout ancestor or traversal in the module
+    path itself is refused at import before any resolution or write
+    (E27). Returns a report with exported paths, counts, exclusions
+    and limits.
     Never touches branches, PRs, state or the network.
     """
     target = _checked(Path(destination))

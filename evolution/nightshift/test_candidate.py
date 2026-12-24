@@ -1,4 +1,4 @@
-"""E21-E26 isolation tests for the product candidate exporter.
+"""E21-E27 isolation tests for the product candidate exporter.
 
 Offline only: disposable fixtures, no network, no real branches or
 PRs. The exported suite is exercised in isolation from a fresh
@@ -9,10 +9,15 @@ integrated regression spanning the positive export and the
 E22-E24 findings with no product code change. E26 adds the scratch
 pinning regression: descriptor-anchored staging and cleanup with
 ownership verification, replacement preservation and reported
-cleanup failures.
+cleanup failures. E27 adds the linked-source-root refusal: the
+original lexical __file__ is validated before SOURCE_ROOT
+resolution, so a real import through a linked module file or a
+linked checkout root is refused at import with no writes.
 """
 import errno
+import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -331,6 +336,118 @@ class SymlinkTraversalTests(unittest.TestCase):
         self.assertTrue((self.dest / 'boundary.py').is_file())
         self.assertTrue((self.dest / 'tests/fixtures/transition.py')
                         .is_file())
+
+
+class LinkedSourceRootTests(unittest.TestCase):
+    """E27 refusals: the original lexical __file__ is validated
+    before SOURCE_ROOT resolution. A linked module file, a linked
+    checkout ancestor or '..' traversal is refused at import time
+    before any export write, while direct imports and disposable
+    source copies keep working."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='e27-linked-')
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+
+    def _load(self, path, name):
+        spec = importlib.util.spec_from_file_location(name, str(path))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def _snapshot(self):
+        entries = []
+        for root, dirs, files in os.walk(self.base, followlinks=False):
+            for name in dirs + files:
+                entries.append(
+                    str((Path(root) / name).relative_to(self.base)))
+        return sorted(entries)
+
+    def test_direct_import_control_loads_real_module(self):
+        module = self._load(candidate.SOURCE_ROOT / 'candidate.py',
+                            'e27-direct-control')
+        self.assertEqual(module.SOURCE_ROOT, candidate.SOURCE_ROOT)
+        self.assertTrue(callable(module.export_candidate))
+
+    def test_linked_module_file_refused_at_import(self):
+        real = self.base / 'real'
+        real.mkdir()
+        shutil.copyfile(candidate.SOURCE_ROOT / 'candidate.py',
+                        real / 'candidate.py')
+        alias = self.base / 'alias'
+        alias.mkdir()
+        (alias / 'candidate.py').symlink_to(real / 'candidate.py')
+        before = self._snapshot()
+        # The partial module raises its own ExportError class object,
+        # which is not the parent module's class.
+        with self.assertRaises(RuntimeError) as caught:
+            self._load(alias / 'candidate.py', 'e27-linked-file')
+        refused = caught.exception
+        self.assertEqual(type(refused).__name__, 'ExportError')
+        self.assertIn('symlinked path refused', str(refused))
+        self.assertIn('candidate.py', str(refused))
+        self.assertEqual(self._snapshot(), before)
+
+    def test_linked_checkout_ancestor_refused_at_import(self):
+        real = self.base / 'real'
+        (real / 'evolution' / 'nightshift').mkdir(parents=True)
+        shutil.copyfile(candidate.SOURCE_ROOT / 'candidate.py',
+                        real / 'evolution' / 'nightshift'
+                        / 'candidate.py')
+        outer = self.base / 'outer'
+        outer.symlink_to(real, target_is_directory=True)
+        before = self._snapshot()
+        with self.assertRaises(RuntimeError) as caught:
+            self._load(outer / 'evolution' / 'nightshift'
+                       / 'candidate.py', 'e27-linked-root')
+        self.assertEqual(type(caught.exception).__name__, 'ExportError')
+        self.assertIn('symlinked path refused', str(caught.exception))
+        self.assertEqual(self._snapshot(), before)
+
+    def test_traversal_module_path_refused_before_resolution(self):
+        traversed = (self.base / 'nightshift' / '..' / 'nightshift'
+                     / 'candidate.py')
+        with self.assertRaises(candidate.ExportError) as caught:
+            candidate._validated_source_root(str(traversed))
+        self.assertIn('traversal refused', str(caught.exception))
+        self.assertEqual(self._snapshot(), [])
+
+    def test_disposable_copy_imports_and_exports(self):
+        checkout = self.base / 'checkout'
+        nightshift = checkout / 'evolution' / 'nightshift'
+        shutil.copytree(candidate.SOURCE_ROOT, nightshift,
+                        ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copyfile(candidate.FIXTURES['tests/fixtures/transition.py'],
+                        checkout / 'evolution' / 'transition.py')
+        module = self._load(nightshift / 'candidate.py', 'e27-copy')
+        self.assertEqual(module.SOURCE_ROOT, nightshift)
+        dest = self.base / 'product'
+        report = module.export_candidate(dest)
+        expected = sorted(list(module.MODULES) + list(module.TESTS)
+                          + list(module.BASELINE) + list(module.FIXTURES))
+        self.assertEqual(report['paths'], expected)
+        self.assertEqual(report['counts']['total'], len(expected))
+        self.assertTrue((dest / 'tests/fixtures/transition.py')
+                        .is_file())
+        boundary = (dest / module.BOUNDARY).read_bytes()
+        self.assertEqual(boundary.count(module.BOUNDARY_NEW.encode()), 1)
+
+    def test_linked_root_refused_leaves_real_tree_untouched(self):
+        real = self.base / 'real'
+        shutil.copytree(candidate.SOURCE_ROOT, real / 'nightshift',
+                        ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copyfile(candidate.FIXTURES['tests/fixtures/transition.py'],
+                        real / 'transition.py')
+        alias = self.base / 'alias'
+        alias.symlink_to(real, target_is_directory=True)
+        before = self._snapshot()
+        with self.assertRaises(RuntimeError) as caught:
+            self._load(alias / 'nightshift' / 'candidate.py', 'e27-alias')
+        self.assertEqual(type(caught.exception).__name__, 'ExportError')
+        self.assertIn('symlinked path refused', str(caught.exception))
+        self.assertEqual(self._snapshot(), before)
+        self.assertFalse(list(real.rglob('.e23-stage-*')))
 
 
 class AtomicPublishTests(unittest.TestCase):

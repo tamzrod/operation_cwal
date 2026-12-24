@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E22 Reject symlinked export paths
-Attempt: NONE
+Attempt: V3-ROAD-005-E22-ATTEMPT-1 registered at 5191ad08e964e4604aa3289b3b1532e8252acbc9
 Next action: Execute E22 only.

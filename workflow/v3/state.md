@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E35 Wire E33 planning and evidence into contender execution
-Attempt: NONE
+Attempt: V3-ROAD-005-E35-ATTEMPT-1 registered at 356c9727b70d0ecfde18fee28a9735632d495b1f
 Next action: Execute E35 only.

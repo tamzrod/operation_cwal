@@ -161,6 +161,67 @@ class MultibyteEdges(EvidenceFixture):
                          b'E03-1')
 
 
+class ExactBoundaryFit(EvidenceFixture):
+    """E11: the response bound holds at the exact serializing sizes."""
+
+    def _fetch(self, name, data, **kwargs):
+        path = self.fixture(name, data)
+        result = evidence.fetch_evidence(path, 'E03-1', **kwargs)
+        wire = wire_of(result)
+        self.assertTrue(wire.endswith(b'\n'))
+        self.assertEqual(result['encoded_bytes'], len(wire))
+        self.assertLessEqual(len(wire), evidence.MAX_RESPONSE_BYTES)
+        self.assertEqual(result['source_sha256'],
+                         hashlib.sha256(data).hexdigest())
+        self.assertIn('E03-1', result['excerpt'])
+        self.assertEqual(result['excerpt'].encode('utf-8').decode('utf-8'),
+                         result['excerpt'])
+        return result
+
+    def test_sizes_around_the_exact_boundary(self):
+        # n=866 serializes to exactly 1024 bytes at radius=256; n=867
+        # exceeds it by the renamed evidence_id key and must recompute a
+        # smaller excerpt from the same verified source instead of
+        # failing with 'result bound exceeded'.
+        data = lambda n: b'E03-1 ' + b'x' * n  # noqa: E731
+        digest = lambda n: hashlib.sha256(data(n)).hexdigest()  # noqa: E731
+        exact = self._fetch('boundary-866.txt', data(866), radius=256,
+                            expected_sha256=digest(866))
+        self.assertEqual(exact['offset'], 0)
+        self.assertEqual(exact['encoded_bytes'], 1024)
+        shrunk = self._fetch('boundary-867.txt', data(867), radius=256,
+                             expected_sha256=digest(867))
+        self.assertEqual(shrunk['offset'], 0)
+        self.assertLess(shrunk['encoded_bytes'], exact['encoded_bytes'])
+        grown = self._fetch('boundary-868.txt', data(868), radius=256,
+                            expected_sha256=digest(868))
+        self.assertEqual(grown['offset'], 0)
+        self.assertLessEqual(grown['encoded_bytes'],
+                             evidence.MAX_RESPONSE_BYTES)
+
+    def test_escaped_multibyte_text_fits(self):
+        # Multibyte characters expand to \uXXXX escapes; the bound must
+        # cover the escaped serialization including the newline, with the
+        # excerpt recomputed until it fits and staying valid UTF-8.
+        body = ('hit \u20ac\U0001f600 E03-1 ' + '\u00e9' * 900).encode('utf-8')
+        result = self._fetch('escaped-multibyte.txt', body, radius=256)
+        self.assertEqual(result['offset'], body.index(b'E03-1'))
+        self.assertNotIn('\ufffd', result['excerpt'])
+
+    def test_stale_source_rejected_while_shrinking(self):
+        # A source that needs recomputation must still fail on a stale
+        # digest rather than return a smaller excerpt.
+        data = b'E03-1 ' + b'x' * 867
+        recorded = hashlib.sha256(data).hexdigest()
+        path = self.fixture('stale-boundary.txt', data)
+        with open(path, 'ab') as fh:
+            fh.write(b'grown\n')
+        with self.assertRaises(evidence.EvidenceError) as ctx:
+            evidence.fetch_evidence(path, 'E03-1', radius=256,
+                                    expected_sha256=recorded)
+        self.assertEqual(str(ctx.exception), 'stale digest')
+
+
 class MalformedInputs(EvidenceFixture):
     def test_malformed_utf8_rejected(self):
         path = self.fixture('malformed.txt', b'ok E03-1 ok \xff\xfe tail')

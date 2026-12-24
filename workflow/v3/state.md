@@ -8,13 +8,13 @@ Scope: V3-ROAD-005; significant findings, isolated fixes and regression tests
 Baseline: 68f1b149d2cdc1a7dc87dfbca99588fd4d6dc7f9
 Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
-Checkpoint: 10
+Checkpoint: 11
 
 ## CURRENT
 Task: V3-P004-EVOLUTION
 Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
-Microtask: E11 Fit exact evidence boundaries
-Attempt: V3-ROAD-005-E11-ATTEMPT-1 registered at 16f7d6641dca4a5e53878d46f6c65b754976a1a5
-Next action: Execute E11 only.
+Microtask: E12 Integrated second-pass verification
+Attempt: NONE
+Next action: Execute E12 only.

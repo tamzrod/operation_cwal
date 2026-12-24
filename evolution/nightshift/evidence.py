@@ -73,8 +73,11 @@ def fetch_evidence(path, evidence_id, expected_sha256=None,
       the entire source; a mismatch means the saved output changed after
       the digest was recorded and fails with 'stale digest';
     - the returned dict serializes (escapes, metadata and newline
-      included) to at most MAX_RESPONSE_BYTES bytes; the excerpt radius
-      shrinks until the bound holds.
+      included) to at most MAX_RESPONSE_BYTES bytes. E11: when the bound
+      is exceeded, a smaller excerpt is recomputed from the same
+      verified source — the lookup is re-run at the halved radius and
+      the digest is re-verified on every recomputation — until it fits;
+      only an exhausted radius fails with 'result bound exceeded'.
     """
     if expected_sha256 is not None and not (
             isinstance(expected_sha256, str) and _SHA_RE.match(expected_sha256)):
@@ -94,13 +97,13 @@ def fetch_evidence(path, evidence_id, expected_sha256=None,
             'source_sha256': hit['source_sha256'],
             'excerpt': hit['excerpt'],
         }
-        while True:
-            # Account for the size field itself, including digit changes.
-            result['encoded_bytes'] = 0
-            while (size := len(_wire(result))) != result['encoded_bytes']:
-                result['encoded_bytes'] = size
-            if size <= MAX_RESPONSE_BYTES:
-                return result
-            if not limit:
-                raise EvidenceError('result bound exceeded')
-            limit //= 2
+        # Account for the size field itself, including digit changes.
+        result['encoded_bytes'] = 0
+        while (size := len(_wire(result))) != result['encoded_bytes']:
+            result['encoded_bytes'] = size
+        if size <= MAX_RESPONSE_BYTES:
+            return result
+        if not limit:
+            raise EvidenceError('result bound exceeded')
+        # Recompute a smaller excerpt from the same verified source.
+        limit //= 2

@@ -10,7 +10,10 @@ The module never mutates anything: it runs
 only whitelisted read-only Git probes (rev-parse, remote get-url,
 ls-remote, status, rev-list, diff-tree, show), reads files without
 rewriting them and compares
-completion receipts byte-exactly against the files on disk. The verdict
+completion receipts byte-exactly against the files on disk. E19: the
+origin URL is verified against the trusted remote before any ls-remote
+or other remote contact, and a completed receipt attests only the
+exact one approved draft with matching current bytes and attempt. The verdict
 is 'resume' (continue the registered attempt in place) or 'hold' (stop
 for independent review) with explicit reasons; identity and counters
 are echoed unchanged.
@@ -55,22 +58,32 @@ def _git(repo, *args):
     return done.stdout
 
 
-def probe(repo, branch):
-    """Read-only snapshot of the real local Git state of one checkout."""
+def probe(repo, branch, trusted_remote=None):
+    """Read-only snapshot of the real local Git state of one checkout.
+
+    E19: origin is verified against trusted_remote before any remote
+    contact. When the URL does not match (or trusted_remote is given
+    and differs) no ls-remote is run; remote_sha stays empty and the
+    snapshot reports trusted=False. With trusted_remote=None the probe
+    keeps its historical local-only behaviour for direct callers.
+    """
     toplevel = _git(repo, "rev-parse", "--show-toplevel").strip()
     head = _git(repo, "rev-parse", "HEAD").strip()
     if not _SHA40.match(head):
         raise ResumeError('unborn head')
     local_branch = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
     remote_url = _git(repo, "remote", "get-url", "origin").strip()
-    listing = _git(repo, "ls-remote", "origin", "refs/heads/" + branch)
-    remote_sha = listing.split("\t")[0].split()[0] if listing.strip() else ""
+    trusted = trusted_remote is None or remote_url == trusted_remote
+    remote_sha = ""
+    if trusted:
+        listing = _git(repo, "ls-remote", "origin", "refs/heads/" + branch)
+        remote_sha = listing.split("\t")[0].split()[0] if listing.strip() else ""
     status = _git(repo, "status", "--porcelain", "-uall").splitlines()
     tracked = [ln for ln in status if not ln.startswith("?? ")]
     untracked = sorted(ln[3:] for ln in status if ln.startswith("?? "))
     return {"toplevel": toplevel, "head": head, "branch": local_branch,
             "remote_url": remote_url, "remote_sha": remote_sha,
-            "tracked": tracked, "untracked": untracked}
+            "trusted": trusted, "tracked": tracked, "untracked": untracked}
 
 
 def _confined_regular_file(root, approved_root, name):
@@ -232,15 +245,17 @@ def evaluate(repo, observation, trusted_remote, branch, approved_root):
         if not isinstance(value, str) or not value:
             raise ResumeError(name + " must be a non-empty string")
     approved_root = Path(approved_root)
-    pub = probe(repo, branch)
+    pub = probe(repo, branch, trusted_remote)
     root = Path(pub["toplevel"])
     reasons = []
-    if pub["remote_url"] != trusted_remote:
+    if not pub["trusted"]:
         reasons.append("remote is not the trusted one")
     if pub["branch"] != branch:
         reasons.append("local branch is not the registered one")
-    if not _SHA40.match(pub["remote_sha"]) or pub["remote_sha"] != pub["head"]:
-        reasons.append("publication is not exact")
+    if pub["trusted"]:
+        if (not _SHA40.match(pub["remote_sha"])
+                or pub["remote_sha"] != pub["head"]):
+            reasons.append("publication is not exact")
     if pub["tracked"]:
         reasons.append("tracked changes are pending")
     attempt = observation["attempt"]
@@ -257,7 +272,7 @@ def evaluate(repo, observation, trusted_remote, branch, approved_root):
         reasons.append("duplicate attempt registration")
     if not registration["published"]:
         reasons.append("registration is not published")
-    if pub["remote_sha"] == pub["head"]:
+    if pub["trusted"] and pub["remote_sha"] == pub["head"]:
         reasons.extend(_published_registration(repo, pub["head"], attempt))
     effect = observation["effect"]
     if effect != CLEAN_EFFECT:
@@ -284,6 +299,7 @@ def evaluate(repo, observation, trusted_remote, branch, approved_root):
             reasons.append("draft path is not confined")
     completed = 0
     seen = set()
+    draft_names = set(drafts)
     for receipt in observation["receipts"]:
         evidence_id = receipt["evidence_id"]
         if not evidence_id:
@@ -302,6 +318,8 @@ def evaluate(repo, observation, trusted_remote, branch, approved_root):
             reasons.append("receipt path is not confined")
         elif _file_digest(path) != receipt["sha256"]:
             reasons.append("receipt bytes do not match")
+        elif receipt["name"] not in draft_names:
+            reasons.append("receipt does not attest an approved draft")
         else:
             completed += 1
     if not completed:

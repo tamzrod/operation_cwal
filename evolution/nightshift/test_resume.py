@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import resume
 
@@ -390,6 +391,69 @@ class PublishedRegistration(ResumeFixture):
         self.assertEqual(held['decision'], 'hold')
         self.assertEqual(held['reasons'],
                          ['published tip has multiple parents'])
+
+
+class E19Binding(ResumeFixture):
+    """E19: origin verified before contact; receipts bound to the draft."""
+
+    def _spy_git(self):
+        return patch.object(resume, '_git', wraps=resume._git)
+
+    def test_untrusted_remote_makes_no_remote_contact(self):
+        with self._spy_git() as calls:
+            held = self.verdict(
+                trusted_remote=str(self.base / 'elsewhere.git'))
+        self.assertEqual(held['decision'], 'hold')
+        self.assertIn('remote is not the trusted one', held['reasons'])
+        self.assertNotIn('publication is not exact', held['reasons'])
+        self.assertFalse(any(c.args[1] == 'ls-remote'
+                             for c in calls.call_args_list))
+
+    def test_trusted_remote_contacts_origin_once(self):
+        with self._spy_git() as calls:
+            result = self.verdict()
+        self.assertEqual(result['decision'], 'resume')
+        listing = [c for c in calls.call_args_list if c.args[1] == 'ls-remote']
+        self.assertEqual(len(listing), 1)
+        self.assertEqual(listing[0].args[2:], ('origin', 'refs/heads/main'))
+
+    def test_unrelated_receipt_does_not_attest_draft(self):
+        observation = self.make_observation()
+        state_sha = hashlib.sha256(
+            (self.repo / 'state.md').read_bytes()).hexdigest()
+        observation['receipts'][0].update(name='state.md', sha256=state_sha)
+        held = self.verdict(observation)
+        self.assertEqual(held['decision'], 'hold')
+        self.assertIn('receipt does not attest an approved draft',
+                      held['reasons'])
+        self.assertIn('no completed receipt', held['reasons'])
+
+    def test_incompleted_draft_receipt_rejected(self):
+        observation = self.make_observation()
+        observation['receipts'][0]['completed'] = False
+        held = self.verdict(observation)
+        self.assertEqual(held['decision'], 'hold')
+        self.assertIn('receipt is not completed', held['reasons'])
+        self.assertIn('no completed receipt', held['reasons'])
+
+    def test_probe_flags_untrusted_without_contact(self):
+        with self._spy_git() as calls:
+            pub = resume.probe(self.repo, 'main',
+                               trusted_remote=str(self.base / 'elsewhere.git'))
+        self.assertFalse(pub['trusted'])
+        self.assertEqual(pub['remote_sha'], '')
+        self.assertFalse(any(c.args[1] == 'ls-remote'
+                             for c in calls.call_args_list))
+
+    def test_probe_trusted_control_reports_remote_sha(self):
+        with self._spy_git() as calls:
+            pub = resume.probe(self.repo, 'main',
+                               trusted_remote=str(self.upstream))
+        self.assertTrue(pub['trusted'])
+        self.assertEqual(pub['remote_sha'],
+                         self._git('rev-parse', 'HEAD', cwd=self.repo).strip())
+        self.assertTrue(any(c.args[1] == 'ls-remote'
+                            for c in calls.call_args_list))
 
 
 class Preservation(ResumeFixture):

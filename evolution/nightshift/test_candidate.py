@@ -1,10 +1,12 @@
-"""E21/E22/E23/E24 isolation tests for the product candidate exporter.
+"""E21-E25 isolation tests for the product candidate exporter.
 
 Offline only: disposable fixtures, no network, no real branches or
 PRs. The exported suite is exercised in isolation from a fresh
 directory; the exporter never runs its own tests recursively. E24
 adds synthetic-checkout refusal coverage: nothing inside the
-repository root containing evolution is ever written.
+repository root containing evolution is ever written. E25 adds the
+integrated regression spanning the positive export and the
+E22-E24 findings with no product code change.
 """
 import errno
 import subprocess
@@ -478,6 +480,160 @@ class ExportedSuiteTests(unittest.TestCase):
         self.assertIn('OK', done.stderr)
         self.assertIn('test_boundary', ' '.join(report['paths']))
         self.assertFalse(list(dest.rglob('__pycache__')))
+
+
+class IntegratedExporterRegressionTests(unittest.TestCase):
+    """E25: one integrated offline regression spanning the positive
+    export and the three E22-E24 findings: deterministic byte
+    identity across two exports, the exact 29-path inventory and
+    exclusions, the relocated boundary reference, the isolated
+    exported suite and combined negative controls. Test-only unit;
+    no product code change."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='e25-integrated-')
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+
+    def _no_scratch(self):
+        leftovers = [p.name for p in self.base.iterdir()
+                     if p.name.startswith(candidate.STAGE_PREFIX)]
+        self.assertEqual(leftovers, [])
+
+    def test_two_exports_are_byte_identical(self):
+        first = self.base / 'first'
+        second = self.base / 'second'
+        report_one = candidate.export_candidate(first)
+        report_two = candidate.export_candidate(second)
+        self.assertEqual(report_one, report_two)
+        self.assertEqual(report_one['paths'], report_two['paths'])
+        for rel in report_one['paths']:
+            with self.subTest(rel=rel):
+                self.assertEqual((first / rel).read_bytes(),
+                                 (second / rel).read_bytes())
+        self._no_scratch()
+
+    def test_exact_29_paths_and_exclusions(self):
+        dest = self.base / 'product'
+        report = candidate.export_candidate(dest)
+        self.assertEqual(len(report['paths']), 29)
+        self.assertEqual(report['counts']['total'], 29)
+        actual = sorted(str(p.relative_to(dest))
+                        for p in dest.rglob('*') if p.is_file())
+        self.assertEqual(actual, report['paths'])
+        self.assertEqual(report['exclusions'],
+                         sorted(candidate.SELF_EXCLUDED)
+                         + ['__pycache__'])
+        for name in candidate.SELF_EXCLUDED:
+            self.assertFalse((dest / name).exists())
+        self.assertFalse([p for p in dest.rglob('*')
+                          if '__pycache__' in p.parts])
+        self._no_scratch()
+
+    def test_relocated_boundary_reference_in_both_exports(self):
+        for name in ('first', 'second'):
+            dest = self.base / name
+            candidate.export_candidate(dest)
+            text = (dest / candidate.BOUNDARY).read_text()
+            with self.subTest(export=name):
+                self.assertIn(candidate.BOUNDARY_NEW, text)
+                self.assertNotIn(candidate.BOUNDARY_OLD, text)
+                self.assertTrue((dest / 'tests/fixtures/transition.py')
+                                .is_file())
+        original = (candidate.SOURCE_ROOT / candidate.BOUNDARY).read_text()
+        self.assertIn(candidate.BOUNDARY_OLD, original)
+        self._no_scratch()
+
+    def test_isolated_suite_leaves_export_untouched(self):
+        first = self.base / 'first'
+        second = self.base / 'second'
+        report = candidate.export_candidate(first)
+        candidate.export_candidate(second)
+        self.assertNotIn('candidate.py', report['paths'])
+        self.assertNotIn('test_candidate.py', report['paths'])
+        done = subprocess.run(
+            [sys.executable, '-B', '-m', 'unittest', 'discover',
+             '-s', '.', '-p', 'test_*.py', '-q'],
+            cwd=str(first), capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn('OK', done.stderr)
+        self.assertIn('test_boundary', ' '.join(report['paths']))
+        for rel in report['paths']:
+            with self.subTest(rel=rel):
+                self.assertEqual((first / rel).read_bytes(),
+                                 (second / rel).read_bytes())
+        self.assertFalse(list(first.rglob('__pycache__')))
+        self._no_scratch()
+
+    def test_report_counts_match_tree_and_limits(self):
+        dest = self.base / 'product'
+        report = candidate.export_candidate(dest)
+        self.assertEqual(
+            report['counts'],
+            {'modules': len(candidate.MODULES),
+             'tests': len(candidate.TESTS),
+             'baseline': len(candidate.BASELINE),
+             'fixtures': len(candidate.FIXTURES),
+             'total': len(report['paths'])})
+        self.assertEqual(
+            sum(report['counts'][key]
+                for key in ('modules', 'tests', 'baseline',
+                            'fixtures')),
+            report['counts']['total'])
+        self.assertTrue(report['limits'])
+        for forbidden in ('state', 'workflow', 'roadmap', 'AGENTS',
+                          'instructions', 'hooks', '.git',
+                          'repository root'):
+            self.assertIn(forbidden, report['limits'])
+        self._no_scratch()
+
+    def test_combined_negative_controls(self):
+        checkout = self.base / 'checkout'
+        (checkout / 'evolution' / 'nightshift').mkdir(parents=True)
+        dest = self.base / 'product'
+        report = candidate.export_candidate(dest)
+        self.assertEqual(report['counts']['total'], len(report['paths']))
+        # E21 finding: an existing target is refused, untouched.
+        with self.assertRaises(candidate.ExportError):
+            candidate.export_candidate(dest)
+        self.assertTrue((dest / 'boundary.py').is_file())
+        # E22 finding: symlinked destination ancestor and traversal
+        # are refused before any write.
+        real = self.base / 'real'
+        real.mkdir()
+        link = self.base / 'link'
+        link.symlink_to(real, target_is_directory=True)
+        with self.assertRaises(candidate.ExportError):
+            candidate.export_candidate(link / 'product')
+        self.assertEqual(list(real.iterdir()), [])
+        with self.assertRaises(candidate.ExportError):
+            candidate.export_candidate(str(dest) + '/../product')
+        # E23 finding: a raced-in populated target is refused and
+        # preserved; only exporter scratch is cleaned.
+        raced = self.base / 'raced'
+        real_publish = candidate._publish_function()
+        self.assertIsNotNone(real_publish)
+
+        def publish(olddirfd, oldpath, newdirfd, newpath, flags):
+            raced.mkdir()
+            (raced / 'keep.txt').write_text('keep')
+            return real_publish(olddirfd, oldpath, newdirfd, newpath,
+                                flags)
+
+        with patch.object(candidate, '_publish_function',
+                          lambda: publish):
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(raced)
+        self.assertEqual((raced / 'keep.txt').read_text(), 'keep')
+        self.assertFalse((raced / 'boundary.py').exists())
+        # E24 finding: a destination inside the checkout root is
+        # refused even with similar external prefixes available.
+        with patch.object(candidate, 'CHECKOUT_ROOT', checkout):
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(checkout / 'workflow-out')
+        self.assertFalse((checkout / 'workflow-out').exists())
+        self.assertTrue((dest / 'boundary.py').is_file())
+        self._no_scratch()
 
 
 if __name__ == '__main__':

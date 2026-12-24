@@ -1,4 +1,4 @@
-"""E21 isolation tests for the product candidate exporter.
+"""E21/E22 isolation tests for the product candidate exporter.
 
 Offline only: disposable fixtures, no network, no real branches or
 PRs. The exported suite is exercised in isolation from a fresh
@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -154,6 +155,88 @@ class ExportRefusalTests(unittest.TestCase):
                 with self.assertRaises(candidate.ExportError):
                     candidate.export_candidate(self.dest)
         self.assertFalse(self.dest.exists())
+
+
+class SymlinkTraversalTests(unittest.TestCase):
+    """E22 refusals: symlinked lexical components anywhere in source
+    and destination paths, '..' traversal, and preservation of
+    ordinary exports beside disposable synthetic links."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='e22-symlink-')
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.dest = self.base / 'product'
+
+    def _fake_source(self, **overrides):
+        fake = self.base / 'fake-nightshift'
+        fake.mkdir()
+        plan = {'SOURCE_ROOT': fake, 'MODULES': (), 'TESTS': (),
+                'BASELINE': (), 'FIXTURES': {}}
+        plan.update(overrides)
+        return fake, plan
+
+    def _export_with(self, plan):
+        with ExitStack() as stack:
+            for key, value in plan.items():
+                stack.enter_context(
+                    patch.object(candidate, key, value))
+            with self.assertRaises(candidate.ExportError):
+                candidate.export_candidate(self.dest)
+        self.assertFalse(self.dest.exists())
+
+    def test_destination_symlinked_ancestor_refused(self):
+        real = self.base / 'realdir'
+        real.mkdir()
+        link = self.base / 'link'
+        link.symlink_to(real, target_is_directory=True)
+        with self.assertRaises(candidate.ExportError):
+            candidate.export_candidate(link / 'product')
+        self.assertFalse((real / 'product').exists())
+
+    def test_dangling_destination_symlink_refused(self):
+        dangling = self.base / 'dangling'
+        dangling.symlink_to(self.base / 'nowhere')
+        with self.assertRaises(candidate.ExportError):
+            candidate.export_candidate(dangling)
+        self.assertFalse((self.base / 'nowhere').exists())
+
+    def test_parent_traversal_refused(self):
+        with self.assertRaises(candidate.ExportError):
+            candidate.export_candidate(str(self.dest) + '/../product')
+        self.assertFalse(self.dest.exists())
+
+    def test_symlinked_source_ancestor_refused(self):
+        fake, plan = self._fake_source(MODULES=('link/boundary.py',))
+        (fake / 'real').mkdir()
+        (fake / 'real' / 'boundary.py').write_text('X = 1\n')
+        (fake / 'link').symlink_to(fake / 'real',
+                                   target_is_directory=True)
+        self._export_with(plan)
+
+    def test_symlinked_baseline_parent_refused(self):
+        fake, plan = self._fake_source(BASELINE=('baseline/lookup.py',))
+        real = self.base / 'real-baseline'
+        real.mkdir()
+        (real / 'lookup.py').write_text('X = 1\n')
+        (fake / 'baseline').symlink_to(real, target_is_directory=True)
+        self._export_with(plan)
+
+    def test_dangling_fixture_source_refused(self):
+        fake, plan = self._fake_source()
+        plan['FIXTURES'] = {'tests/fixtures/transition.py':
+                            fake / 'transition.py'}
+        (fake / 'transition.py').symlink_to(self.base / 'absent')
+        self._export_with(plan)
+
+    def test_ordinary_export_survives_unrelated_symlinks(self):
+        (self.base / 'unrelated').symlink_to(self.base)
+        report = candidate.export_candidate(self.dest)
+        self.assertEqual(report['counts']['total'],
+                         len(report['paths']))
+        self.assertTrue((self.dest / 'boundary.py').is_file())
+        self.assertTrue((self.dest / 'tests/fixtures/transition.py')
+                        .is_file())
 
 
 class ExportedSuiteTests(unittest.TestCase):

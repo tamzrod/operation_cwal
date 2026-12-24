@@ -93,15 +93,37 @@ def _inside(path, root):
         return False
 
 
+def _checked(path):
+    """Validate the original lexical components of a path (E22).
+
+    Checks the untouched lexical form before any resolution: a
+    '..' component is refused outright, and every ancestor plus the
+    path itself must exist as a non-symlink component, so symlinked
+    ancestors, the path itself and dangling links are all rejected.
+    Returns the path unchanged when clean.
+    """
+    path = Path(path)
+    if '..' in path.parts:
+        raise ExportError('traversal refused: %s' % path)
+    for ancestor in reversed(list(path.parents)):
+        if ancestor.is_symlink():
+            raise ExportError('symlinked path refused: %s' % ancestor)
+    if path.is_symlink():
+        raise ExportError('symlinked path refused: %s' % path)
+    return path
+
+
 def export_candidate(destination):
     """Export the allowlisted product tree into a fresh directory.
 
-    Refuses an existing or checkout-internal target, symlinked or
-    missing sources, duplicate export paths and self-inclusion.
-    Returns a report with exported paths, counts, exclusions and
-    limits. Never touches branches, PRs, state or the network.
+    Refuses an existing or checkout-internal target, '..'
+    traversal, symlinked source or destination paths (including
+    ancestors and dangling links), missing sources, duplicate
+    export paths and self-inclusion. Returns a report with
+    exported paths, counts, exclusions and limits. Never
+    touches branches, PRs, state or the network.
     """
-    target = Path(destination)
+    target = _checked(Path(destination))
     if target.exists() or target.is_symlink():
         raise ExportError('existing target refused: %s' % destination)
     if _inside(target, SOURCE_ROOT) or _inside(target, _EVOLUTION):
@@ -116,8 +138,7 @@ def export_candidate(destination):
             raise ExportError('self-exclusion refused: %s' % rel)
     staged = {}
     for rel, src in plan:
-        if src.is_symlink():
-            raise ExportError('symlink refused: %s' % rel)
+        _checked(src)
         if not src.is_file():
             raise ExportError('missing source refused: %s' % rel)
         data = src.read_bytes()

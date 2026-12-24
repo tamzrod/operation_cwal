@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E09 Preserve hook edits on rollback
-Attempt: NONE
+Attempt: V3-ROAD-005-E09-ATTEMPT-1 registered at e1ecfc78e7caafb80c32233c3b1a8124f751a3c0
 Next action: Execute E09 only.

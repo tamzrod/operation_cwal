@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P003-NIGHTSHIFT.md
 Role: correction implementer, independent adoption review excluded
 Status: IN_PROGRESS
 Microtask: I01 Integration and handback validation
-Attempt: NONE
+Attempt: V3-ROAD-004-I01-ATTEMPT-1 registered at e8df5911b0356c71a2f7ef2e190e131c26fb18f9
 Next action: Execute I01 only.

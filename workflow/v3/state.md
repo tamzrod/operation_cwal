@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E25 Integrated exporter regression
-Attempt: NONE
+Attempt: V3-ROAD-005-E25-ATTEMPT-1 registered at bf934c1f93af4c7fe7ad5fa55346f9f633e3b5a8
 Next action: Execute E25 only.

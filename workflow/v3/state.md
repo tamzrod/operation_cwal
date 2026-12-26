@@ -19,5 +19,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E47 Arena pause and recovery
-Attempt: NONE
+Attempt: V3-ROAD-005-E47-ATTEMPT-1 registered at c6dc4bf44dc8338760f9f90e296f2538086ced79
 Next action: Execute E47 only.

@@ -19,5 +19,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E44 Arena referee deadlines
-Attempt: NONE
+Attempt: V3-ROAD-005-E44-ATTEMPT-1 registered at 428cb3494ffda3bd7304513e58bd23db4ba2140e
 Next action: Execute E44 only.

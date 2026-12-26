@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E41 Kestrel adaptive planning
-Attempt: NONE
+Attempt: V3-ROAD-005-E41-ATTEMPT-1 registered at 2d59a4ba1ef09606dae0c624217d1c401104bd45
 Next action: Execute E41 only.

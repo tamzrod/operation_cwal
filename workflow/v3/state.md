@@ -7,7 +7,7 @@ Target repository: tamzrod/operation_cwal
 Scope: V3-ROAD-005; significant findings, isolated fixes and regression tests
 Baseline: 68f1b149d2cdc1a7dc87dfbca99588fd4d6dc7f9
 Status: TASK_IN_PROGRESS
-Execution: HOLD
+Execution: ARMED_AUTONOMOUS
 Checkpoint: 48
 
 E43 failure count: 1
@@ -22,4 +22,4 @@ Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E49 Arena post-race analysis
 Attempt: NONE
-Next action: Await owner-managed correction arm.
+Next action: Execute E49 only.

@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E38 Kestrel assumption checks
-Attempt: NONE
+Attempt: V3-ROAD-005-E38-ATTEMPT-1 registered at b0275df6f243a6035e2a8e2bc54e71cf7570a1c6
 Next action: Execute E38 only.

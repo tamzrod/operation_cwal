@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E37 Kestrel contract-based tests
-Attempt: NONE
+Attempt: V3-ROAD-005-E37-ATTEMPT-1 registered at ab5526d680d60be3c1c028cad2541fd18756f4b6
 Next action: Execute E37 only.

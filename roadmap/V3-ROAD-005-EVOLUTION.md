@@ -108,3 +108,14 @@ New challenger after AB02. Preserve Champion E34 and retired Contender E35 at 39
 - [E41 Kestrel adaptive planning](../evolution/E41.md)
 - [E42 Kestrel verification policy](../evolution/E42.md)
 - [E43 Kestrel runner and matched benchmark](../evolution/E43.md)
+
+## P2 Arena improvement — 2026-12-27
+
+Owner approved isolated development after P1. Baseline 99ca28cfd908ce5ff884a1a6a68cac6866becd10. Preserve Kestrel and AB02 decisions and evidence. Implement reusable offline referee, experiment, recovery, telemetry and analysis components. Independent integration review before use. No AB03 launch or live deployment.
+
+- [E44 Arena referee deadlines](../evolution/E44.md)
+- [E45 Arena failure attribution](../evolution/E45.md)
+- [E46 Arena matched experiments](../evolution/E46.md)
+- [E47 Arena pause and recovery](../evolution/E47.md)
+- [E48 Arena dashboard resilience](../evolution/E48.md)
+- [E49 Arena post-race analysis](../evolution/E49.md)

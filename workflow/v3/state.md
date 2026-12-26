@@ -19,5 +19,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E43 Kestrel runner and matched benchmark
-Attempt: NONE
+Attempt: V3-ROAD-005-E43-ATTEMPT-2 registered at 9d7afd3672174a699f33580adb6fb147e6dec178
 Next action: Execute E43 only.

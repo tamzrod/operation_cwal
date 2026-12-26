@@ -10,11 +10,14 @@ Status: TASK_IN_PROGRESS
 Execution: ARMED_AUTONOMOUS
 Checkpoint: 42
 
+E43 failure count: 1
+Prior attempt: V3-ROAD-005-E43-ATTEMPT-1 failed at 37aa69cc1f137aedd8ff7b6da0ed82c938214ff4 (compaction output limit before code changes). Short API guide for attempt 2.
+
 ## CURRENT
 Task: V3-P004-EVOLUTION
 Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E43 Kestrel runner and matched benchmark
-Attempt: V3-ROAD-005-E43-ATTEMPT-1 registered at bc9dabb5d72f119d1baadad4af3e471e4c2faea1
+Attempt: NONE
 Next action: Execute E43 only.

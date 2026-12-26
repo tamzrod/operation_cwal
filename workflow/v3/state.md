@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E42 Kestrel verification policy
-Attempt: NONE
+Attempt: V3-ROAD-005-E42-ATTEMPT-1 registered at 65b1775f33495d0cb5162afbd0b79e501115560f
 Next action: Execute E42 only.

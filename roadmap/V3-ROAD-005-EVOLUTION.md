@@ -96,3 +96,15 @@ CP33 accepted for offline scope. Build a contender for a first matched project p
 - [E36 Verify matched runners and challenge readiness](../evolution/E36.md)
 
 Before AB01 verify active code paths, independent evaluator, equivalent permissions and budgets. No automatic promotion.
+
+## P1 Kestrel — 2026-12-26
+
+New challenger after AB02. Preserve Champion E34 and retired Contender E35 at 39a92a183250388e8997cf544d9a19c76c0c8192. Use A fresh-session discipline and B bounded planning and evidence lessons. Address repeated brittle assertions, missing failure transfer and high reasoning usage. Raw stays independent. No title transfer, scoring changes, P2 or deployment. Offline only. Independent review before trials.
+
+- [E37 Kestrel contract-based tests](../evolution/E37.md)
+- [E38 Kestrel assumption checks](../evolution/E38.md)
+- [E39 Kestrel cross-session lessons](../evolution/E39.md)
+- [E40 Kestrel regression attribution](../evolution/E40.md)
+- [E41 Kestrel adaptive planning](../evolution/E41.md)
+- [E42 Kestrel verification policy](../evolution/E42.md)
+- [E43 Kestrel runner and matched benchmark](../evolution/E43.md)

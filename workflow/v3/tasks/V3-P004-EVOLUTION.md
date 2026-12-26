@@ -1,6 +1,6 @@
-# V3-P004 AB01 contender preparation
+# V3-P004 P1 Kestrel challenger development
 
-Read only the spec matching the active Microtask. Use evolution/E34.md through evolution/E36.md as selected by CURRENT. Run python3 -B evolution/transition.py register then git add workflow/v3/state.md and commit only the registration using the exact message in the spec. Do not push registration separately.
+Read only the spec matching the active Microtask. Use evolution/E37.md through evolution/E43.md as selected by CURRENT. Run python3 -B evolution/transition.py register then git add workflow/v3/state.md and commit only the registration using the exact message in the spec. Do not push registration separately.
 
 Only change or add the specified Python files under evolution/nightshift and the named checkpoint. Use short edits, limit tool responses to 2 KiB and avoid history scans. Standard library, offline tests, disposable fixtures, no installed hooks or live services, no other branches. Run all four separately with untruncated output. One shell call per check, no piping, tail, redirects or combined commands. Read files without out-of-range offsets. Keep disposable fixtures inside tests.
 (cd evolution/nightshift && python3 -B -m unittest discover -s . -p 'test_*.py' -q)

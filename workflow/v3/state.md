@@ -16,5 +16,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E40 Kestrel regression attribution
-Attempt: NONE
+Attempt: V3-ROAD-005-E40-ATTEMPT-1 registered at 5ec44a2336466792cafc36e1a027790b27a1d3ad
 Next action: Execute E40 only.

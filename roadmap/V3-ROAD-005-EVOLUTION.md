@@ -119,3 +119,13 @@ Owner approved isolated development after P1. Baseline 99ca28cfd908ce5ff884a1a6a
 - [E47 Arena pause and recovery](../evolution/E47.md)
 - [E48 Arena dashboard resilience](../evolution/E48.md)
 - [E49 Arena post-race analysis](../evolution/E49.md)
+
+## Kestrel and Arena correction — 2026-12-27
+
+E49 attempt 1 interrupted before publication. Retain the unaccepted implementation and tests as repair inputs. Checkpoint 48 stands. Start a new registered attempt after reconciled handoff. Historical projection under evolution/benchmark/ab02-redacted omits private identities, masks heads and narrative details and preserves observed status fields and numerical usage. No title, live adoption or AB03. Independent acceptance remains pending.
+
+- [E49 Arena post-race analysis](../evolution/E49.md)
+- [E50 Night Shift loop recovery](../evolution/E50.md)
+- [E51 Kestrel project evidence](../evolution/E51.md)
+- [E52 Historical record validation](../evolution/E52.md)
+- [E53 Integrated correction replay](../evolution/E53.md)

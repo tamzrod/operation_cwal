@@ -6,15 +6,15 @@ Trusted upstream: origin/v3-evolution-01
 Target repository: tamzrod/operation_cwal
 Scope: V3-ROAD-005; significant findings, isolated fixes and regression tests
 Baseline: 68f1b149d2cdc1a7dc87dfbca99588fd4d6dc7f9
-Status: COMPLETED
-Execution: HOLD
+Status: TASK_IN_PROGRESS
+Execution: ARMED_AUTONOMOUS
 Checkpoint: 36
 
 ## CURRENT
 Task: V3-P004-EVOLUTION
 Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
-Status: COMPLETED
-Microtask: E36 Verify matched runners and challenge readiness
-Attempt: V3-ROAD-005-E36-ATTEMPT-1 registered at b2f4708dea89389b63ba138b4da1c29546cd0d66 completed
-Next action: STOP for independent review.
+Status: IN_PROGRESS
+Microtask: E37 Kestrel contract-based tests
+Attempt: NONE
+Next action: Execute E37 only.

@@ -20,7 +20,7 @@ def main(action):
     unit=UNITS[n]
     check(old.count("Execution: ")==old.count("Checkpoint: ")==old.count("Microtask: ")==old.count("Attempt: ")==1)
     check("Microtask: "+TITLES[n]+"\n" in old and old.endswith("Next action: Execute "+unit+" only.\n"))
-    reg="Attempt: V3-ROAD-005-"+unit+("-ATTEMPT-3 registered at " if unit=="E49" else "-ATTEMPT-2 registered at " if unit=="E43" else "-ATTEMPT-1 registered at ")+git("rev-parse","@{u}")
+    reg="Attempt: V3-ROAD-005-"+unit+("-ATTEMPT-3 registered at " if unit=="E49" else "-ATTEMPT-2 registered at " if unit in ("E43","E52") else "-ATTEMPT-1 registered at ")+git("rev-parse","@{u}")
     if action=="register":
         check(not git("status","--porcelain") and git("rev-parse","HEAD")==git("rev-parse","@{u}") and "Attempt: NONE\n" in old)
         new=old.replace("Attempt: NONE",reg)

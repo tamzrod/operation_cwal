@@ -23,5 +23,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E50 Night Shift loop recovery
-Attempt: NONE
+Attempt: V3-ROAD-005-E50-ATTEMPT-1 registered at 7dbb1823edc4e53054dfd0ec04b2aba3bbf364a8
 Next action: Execute E50 only.

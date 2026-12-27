@@ -23,5 +23,5 @@ Task record: workflow/v3/tasks/V3-P004-EVOLUTION.md
 Role: candidate implementer only
 Status: IN_PROGRESS
 Microtask: E51 Kestrel project evidence
-Attempt: NONE
+Attempt: V3-ROAD-005-E51-ATTEMPT-1 registered at 5abbfae40b566acbd2f1602d369100f329dc10d2
 Next action: Execute E51 only.

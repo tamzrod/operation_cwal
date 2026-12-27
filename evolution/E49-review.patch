@@ -1,0 +1,205 @@
+--- a/evolution/nightshift/arena_analysis.py
++++ b/evolution/nightshift/arena_analysis.py
+@@ -60,7 +60,7 @@
+ _NUMERIC_KEYS = ("elapsed_ms", "requests", "fresh", "cached", "generated",
+                  "summary_requests", "peak_context", "interventions")
+ LIMITS = (
+-    "offline and synthetic disposable fixtures only; no live data",
++    "offline historical records and synthetic replay only; no live data",
+     "missing files, keys or values stay unknown; never zero-filled",
+     "retries are preserved but excluded from totals; the latest row per "
+     "side/round/head is authoritative",
+@@ -207,7 +207,8 @@
+         return UNKNOWN
+     total = {"rows": len(rows)}
+     for key in _COUNT_KEYS:
+-        total[key + "_total"] = sum(row[key] for row in rows)
++        total[key + "_total"] = sum(row[key] for row in rows
++                                   if not isinstance(row[key], str))
+     total["elapsed_ms_median"] = statistics.median(
+         row["elapsed_ms"] for row in rows)
+     total["elapsed_ms_max"] = max(row["elapsed_ms"] for row in rows)
+@@ -215,11 +216,25 @@
+     return total
+
+
++def _verdict(row):
++    # Official acceptance is independent of provisional performance.
++    section = row.get("section")
++    if section is None:
++        if row.get("dispute"):
++            return "disputed"
++        return "accepted" if row["accepted"] else UNKNOWN
++    if isinstance(section, str):
++        label = section.lower()
++        if label in SECTION_VALUES or label == "void":
++            return label
++    return UNKNOWN
++
++
+ def _side_totals(kept):
+     sides = {}
+     for row in kept:
+         sides.setdefault(row["side"], []).append(row)
+-    return {side: _totals([r for r in rows if r["accepted"]])
++    return {side: _totals([r for r in rows if _verdict(r) != "void"])
+             for side, rows in sorted(sides.items())}
+
+
+@@ -227,7 +242,7 @@
+     """Per-round cross-side timing; comparable needs two or more sides."""
+     by_round = {}
+     for row in kept:
+-        if row["accepted"]:
++        if row["accepted"] and _verdict(row) in ("pass", "accepted"):
+             by_round.setdefault(row["round"], {}).setdefault(
+                 row["side"], []).append(row)
+     rounds = []
+@@ -251,7 +266,7 @@
+     flags = []
+     if not row["accepted"]:
+         flags.append("not-accepted")
+-    if row["manual_review"]:
++    if row["manual_review"] and row["manual_review"] != "owner-approved":
+         flags.append("manual-review")
+     if row["interventions"] > 0:
+         flags.append("interventions")
+@@ -266,7 +281,7 @@
+     """Failure signatures seen at least twice across kept rows."""
+     groups = {}
+     for row in rows:
+-        if _failure_signature(row) == "unspecified" and row["accepted"]:
++        if _verdict(row) in ("accepted", "pass"):
+             continue
+         groups.setdefault(_failure_signature(row), []).append(
+             _label(_key_of(row)))
+@@ -287,9 +302,12 @@
+             incomplete.append({"index": index, "key": row_key(row),
+                                "problems": problems})
+     kept, retries, duplicates = _split_retries(complete)
+-    voids = [{"key": _label(_key_of(row)), "note": "accepted=false; "
+-              "cost excluded from totals"} for row in kept
+-             if not row["accepted"]]
++    verdicts = {}
++    for row in kept:
++        verdicts.setdefault(_verdict(row), []).append(row_key(row))
++    voids = [{"key": row_key(row), "note": "explicit void",
++              "usage": _totals([row])} for row in kept
++             if _verdict(row) == "void"]
+     disputes = [{"key": _label(_key_of(row)), "dispute": row["dispute"]}
+                 for row in kept if row.get("dispute") is not None]
+     reviews = [{"key": _label(_key_of(row)),
+@@ -302,6 +320,9 @@
+         "rows_total": len(raw),
+         "incomplete": incomplete,
+         "voids": voids,
++        "verdicts": verdicts,
++        "review_states": {state: sum(r["manual_review"] == state for r in kept)
++                          for state in REVIEW_STATES},
+         "disputes": disputes,
+         "reviews": reviews,
+         "retries": retries,
+@@ -582,6 +603,10 @@
+                      % (section["rows_total"], section["duplicates"],
+                         len(section["voids"]), len(section["disputes"]),
+                         len(section["retries"]), len(section["incomplete"])))
++        for verdict, keys in sorted(section["verdicts"].items()):
++            lines.append("- %s (%d): %s" % (verdict, len(keys), ", ".join(keys)))
++        for state, count in section["review_states"].items():
++            lines.append("- %s: %d" % (state, count))
+         lines.append("- gaps: %s" % (", ".join(section["gaps"]) or "none"))
+         lines.append("- recurring failures: %d"
+                      % len(section["recurring_failures"]))
+@@ -603,6 +628,9 @@
+                             total["peak_context_max"],
+                             total["interventions_total"],
+                             total["manual_review_total"]))
++        for side, total in section["sides"].items():
++            if total is not UNKNOWN:
++                lines.append("- %s total time (ms): %s" % (side, total["elapsed_ms_total"]))
+         for item in section["comparisons"]:
+             if item["comparable"]:
+                 lines.append("- round %d: comparable across %d sides"
+--- a/evolution/nightshift/test_arena_analysis.py
++++ b/evolution/nightshift/test_arena_analysis.py
+@@ -1,4 +1,4 @@
+-"""E49 arena_analysis offline tests; synthetic disposable fixtures only."""
++"""E49 arena_analysis offline tests; redacted historical and disposable fixtures."""
+
+ import contextlib
+ import io
+@@ -105,7 +105,7 @@
+     def test_sections_stay_separated(self):
+         self._write("rows.jsonl", [
+             _row(round_no=1, elapsed_ms=100),
+-            _row(round_no=2, accepted=False, elapsed_ms=999),
++            _row(round_no=2, accepted=False, section="void", elapsed_ms=999),
+             _row(side="kestrel", round_no=1, elapsed_ms=200,
+                  dispute={"by": "operator", "note": "sync"}),
+         ])
+@@ -241,8 +241,8 @@
+
+     def test_recommendations_link_evidence(self):
+         self._write("rows.jsonl", [
+-            _row(side="side-A", round_no=1, accepted=False),
+-            _row(side="side-B", round_no=1, accepted=False),
++            _row(side="side-A", round_no=1, accepted=False, section="void"),
++            _row(side="side-B", round_no=1, accepted=False, section="void"),
+             _row(side="side-A", round_no=3),
+         ])
+         report = analyze(self.workdir)
+@@ -257,5 +257,54 @@
+         self.assertTrue(void_recs)
+
+
++class HistoricalTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        from pathlib import Path
++        cls.root = Path(__file__).resolve().parents[1] / "benchmark" / "ab02-redacted"
++        cls.report = analyze(cls.root)
++
++    def test_coverage(self):
++        self.assertEqual(self.report["official_through"], 4)
++        for name, count in (("official", 12), ("provisional", 18)):
++            section = self.report[name]
++            self.assertEqual(section["rows_total"], count)
++            self.assertEqual(section["incomplete"], [])
++            self.assertEqual(section["voids"], [])
++
++    def test_verdicts(self):
++        verdicts = self.report["provisional"]["verdicts"]
++        self.assertEqual({k: len(v) for k, v in verdicts.items()},
++                         {"pass": 10, "failed": 4, "review": 3, "disputed": 1})
++        self.assertIn("side=B:round=5:", verdicts["disputed"][0])
++
++    def test_costs(self):
++        for name, file in (("official", "rows"), ("provisional", "provisional")):
++            rows = list(map(json.loads, (self.root / (file + ".jsonl")).read_text().splitlines()))
++            for side in "ABC":
++                totals = self.report[name]["sides"][side]
++                for k in ("elapsed_ms", "requests", "fresh", "cached", "generated"):
++                    self.assertEqual(totals[k + "_total"],
++                                     sum(r[k] for r in rows if r["side"] == side))
++
++    def test_review_states(self):
++        self.assertFalse(check_row(_row(manual_review="invalid"))[0])
++        self.assertEqual(self.report["official"]["review_states"],
++                         {"pending": 11, "owner-approved": 1})
++        self.assertTrue(check_row(_row(manual_review=2))[0])
++
++    def test_unknown_is_not_void(self):
++        from arena_analysis import _section
++        section = _section([_row(accepted=False)], "provisional.jsonl")
++        self.assertEqual(section["voids"], [])
++        self.assertEqual(len(section["verdicts"][UNKNOWN]), 1)
++
++    def test_markdown(self):
++        text = render_markdown(self.report)
++        self.assertIn("pass (10)", text)
++        self.assertIn("disputed (1)", text)
++        self.assertIn("voids: 0", text)
++
++
+ if __name__ == "__main__":
+     unittest.main()

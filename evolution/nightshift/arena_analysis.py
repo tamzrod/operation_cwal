@@ -52,6 +52,8 @@ ROW_KEYS = ("side", "round", "head", "accepted", "elapsed_ms", "requests",
             "fresh", "cached", "generated", "summary_requests",
             "peak_context", "interventions", "manual_review")
 OPTIONAL_ROW_KEYS = ("dispute", "review")
+REVIEW_STATES = ("pending", "owner-approved")
+SECTION_VALUES = ("pass", "failed", "review")
 _COUNT_KEYS = ("elapsed_ms", "requests", "fresh", "cached", "generated",
                "summary_requests", "peak_context", "interventions",
                "manual_review")
@@ -139,9 +141,12 @@ def check_row(row):
                     or value < 0:
                 problems.append("invalid:%s" % key)
         review = row["manual_review"]
-        if not isinstance(review, bool) and not (
-                isinstance(review, (int, float))
-                and not isinstance(review, bool) and review >= 0):
+        if isinstance(review, str):
+            if review not in REVIEW_STATES:
+                problems.append("invalid:manual_review")
+        elif isinstance(review, bool):
+            pass
+        elif not isinstance(review, (int, float)) or review < 0:
             problems.append("invalid:manual_review")
     return (not problems), problems
 

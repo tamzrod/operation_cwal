@@ -60,7 +60,7 @@ _COUNT_KEYS = ("elapsed_ms", "requests", "fresh", "cached", "generated",
 _NUMERIC_KEYS = ("elapsed_ms", "requests", "fresh", "cached", "generated",
                  "summary_requests", "peak_context", "interventions")
 LIMITS = (
-    "offline and synthetic disposable fixtures only; no live data",
+    "offline historical records and synthetic replay only; no live data",
     "missing files, keys or values stay unknown; never zero-filled",
     "retries are preserved but excluded from totals; the latest row per "
     "side/round/head is authoritative",
@@ -207,7 +207,8 @@ def _totals(rows):
         return UNKNOWN
     total = {"rows": len(rows)}
     for key in _COUNT_KEYS:
-        total[key + "_total"] = sum(row[key] for row in rows)
+        total[key + "_total"] = sum(row[key] for row in rows
+                                   if not isinstance(row[key], str))
     total["elapsed_ms_median"] = statistics.median(
         row["elapsed_ms"] for row in rows)
     total["elapsed_ms_max"] = max(row["elapsed_ms"] for row in rows)
@@ -215,11 +216,25 @@ def _totals(rows):
     return total
 
 
+def _verdict(row):
+    # Official acceptance is independent of provisional performance.
+    section = row.get("section")
+    if section is None:
+        if row.get("dispute"):
+            return "disputed"
+        return "accepted" if row["accepted"] else UNKNOWN
+    if isinstance(section, str):
+        label = section.lower()
+        if label in SECTION_VALUES or label == "void":
+            return label
+    return UNKNOWN
+
+
 def _side_totals(kept):
     sides = {}
     for row in kept:
         sides.setdefault(row["side"], []).append(row)
-    return {side: _totals([r for r in rows if r["accepted"]])
+    return {side: _totals([r for r in rows if _verdict(r) != "void"])
             for side, rows in sorted(sides.items())}
 
 
@@ -227,7 +242,7 @@ def _comparisons(kept):
     """Per-round cross-side timing; comparable needs two or more sides."""
     by_round = {}
     for row in kept:
-        if row["accepted"]:
+        if row["accepted"] and _verdict(row) in ("pass", "accepted"):
             by_round.setdefault(row["round"], {}).setdefault(
                 row["side"], []).append(row)
     rounds = []
@@ -251,7 +266,7 @@ def _failure_signature(row):
     flags = []
     if not row["accepted"]:
         flags.append("not-accepted")
-    if row["manual_review"]:
+    if row["manual_review"] and row["manual_review"] != "owner-approved":
         flags.append("manual-review")
     if row["interventions"] > 0:
         flags.append("interventions")
@@ -266,7 +281,7 @@ def _recurring(rows):
     """Failure signatures seen at least twice across kept rows."""
     groups = {}
     for row in rows:
-        if _failure_signature(row) == "unspecified" and row["accepted"]:
+        if _verdict(row) in ("accepted", "pass"):
             continue
         groups.setdefault(_failure_signature(row), []).append(
             _label(_key_of(row)))
@@ -287,9 +302,12 @@ def _section(raw, source):
             incomplete.append({"index": index, "key": row_key(row),
                                "problems": problems})
     kept, retries, duplicates = _split_retries(complete)
-    voids = [{"key": _label(_key_of(row)), "note": "accepted=false; "
-              "cost excluded from totals"} for row in kept
-             if not row["accepted"]]
+    verdicts = {}
+    for row in kept:
+        verdicts.setdefault(_verdict(row), []).append(row_key(row))
+    voids = [{"key": row_key(row), "note": "explicit void",
+              "usage": _totals([row])} for row in kept
+             if _verdict(row) == "void"]
     disputes = [{"key": _label(_key_of(row)), "dispute": row["dispute"]}
                 for row in kept if row.get("dispute") is not None]
     reviews = [{"key": _label(_key_of(row)),
@@ -302,6 +320,9 @@ def _section(raw, source):
         "rows_total": len(raw),
         "incomplete": incomplete,
         "voids": voids,
+        "verdicts": verdicts,
+        "review_states": {state: sum(r["manual_review"] == state for r in kept)
+                          for state in REVIEW_STATES},
         "disputes": disputes,
         "reviews": reviews,
         "retries": retries,
@@ -582,6 +603,10 @@ def render_markdown(report):
                      % (section["rows_total"], section["duplicates"],
                         len(section["voids"]), len(section["disputes"]),
                         len(section["retries"]), len(section["incomplete"])))
+        for verdict, keys in sorted(section["verdicts"].items()):
+            lines.append("- %s (%d): %s" % (verdict, len(keys), ", ".join(keys)))
+        for state, count in section["review_states"].items():
+            lines.append("- %s: %d" % (state, count))
         lines.append("- gaps: %s" % (", ".join(section["gaps"]) or "none"))
         lines.append("- recurring failures: %d"
                      % len(section["recurring_failures"]))
@@ -603,6 +628,9 @@ def render_markdown(report):
                             total["peak_context_max"],
                             total["interventions_total"],
                             total["manual_review_total"]))
+        for side, total in section["sides"].items():
+            if total is not UNKNOWN:
+                lines.append("- %s total time (ms): %s" % (side, total["elapsed_ms_total"]))
         for item in section["comparisons"]:
             if item["comparable"]:
                 lines.append("- round %d: comparable across %d sides"

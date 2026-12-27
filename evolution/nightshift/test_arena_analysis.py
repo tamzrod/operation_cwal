@@ -1,4 +1,4 @@
-"""E49 arena_analysis offline tests; synthetic disposable fixtures only."""
+"""E49 arena_analysis offline tests; redacted historical and disposable fixtures."""
 
 import contextlib
 import io
@@ -105,7 +105,7 @@ class TestSections(_Fixture):
     def test_sections_stay_separated(self):
         self._write("rows.jsonl", [
             _row(round_no=1, elapsed_ms=100),
-            _row(round_no=2, accepted=False, elapsed_ms=999),
+            _row(round_no=2, accepted=False, section="void", elapsed_ms=999),
             _row(side="kestrel", round_no=1, elapsed_ms=200,
                  dispute={"by": "operator", "note": "sync"}),
         ])
@@ -241,8 +241,8 @@ class TestRenderingAndCli(_Fixture):
 
     def test_recommendations_link_evidence(self):
         self._write("rows.jsonl", [
-            _row(side="side-A", round_no=1, accepted=False),
-            _row(side="side-B", round_no=1, accepted=False),
+            _row(side="side-A", round_no=1, accepted=False, section="void"),
+            _row(side="side-B", round_no=1, accepted=False, section="void"),
             _row(side="side-A", round_no=3),
         ])
         report = analyze(self.workdir)
@@ -255,6 +255,55 @@ class TestRenderingAndCli(_Fixture):
         void_recs = [rec for rec in report["recommendations"]
                      if "void" in rec["action"]]
         self.assertTrue(void_recs)
+
+
+class HistoricalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from pathlib import Path
+        cls.root = Path(__file__).resolve().parents[1] / "benchmark" / "ab02-redacted"
+        cls.report = analyze(cls.root)
+
+    def test_coverage(self):
+        self.assertEqual(self.report["official_through"], 4)
+        for name, count in (("official", 12), ("provisional", 18)):
+            section = self.report[name]
+            self.assertEqual(section["rows_total"], count)
+            self.assertEqual(section["incomplete"], [])
+            self.assertEqual(section["voids"], [])
+
+    def test_verdicts(self):
+        verdicts = self.report["provisional"]["verdicts"]
+        self.assertEqual({k: len(v) for k, v in verdicts.items()},
+                         {"pass": 10, "failed": 4, "review": 3, "disputed": 1})
+        self.assertIn("side=B:round=5:", verdicts["disputed"][0])
+
+    def test_costs(self):
+        for name, file in (("official", "rows"), ("provisional", "provisional")):
+            rows = list(map(json.loads, (self.root / (file + ".jsonl")).read_text().splitlines()))
+            for side in "ABC":
+                totals = self.report[name]["sides"][side]
+                for k in ("elapsed_ms", "requests", "fresh", "cached", "generated"):
+                    self.assertEqual(totals[k + "_total"],
+                                     sum(r[k] for r in rows if r["side"] == side))
+
+    def test_review_states(self):
+        self.assertFalse(check_row(_row(manual_review="invalid"))[0])
+        self.assertEqual(self.report["official"]["review_states"],
+                         {"pending": 11, "owner-approved": 1})
+        self.assertTrue(check_row(_row(manual_review=2))[0])
+
+    def test_unknown_is_not_void(self):
+        from arena_analysis import _section
+        section = _section([_row(accepted=False)], "provisional.jsonl")
+        self.assertEqual(section["voids"], [])
+        self.assertEqual(len(section["verdicts"][UNKNOWN]), 1)
+
+    def test_markdown(self):
+        text = render_markdown(self.report)
+        self.assertIn("pass (10)", text)
+        self.assertIn("disputed (1)", text)
+        self.assertIn("voids: 0", text)
 
 
 if __name__ == "__main__":

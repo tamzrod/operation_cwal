@@ -43,6 +43,7 @@ UNKNOWN = "unknown"
 ANALYZER = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                         "arena_analysis.py")
 CLI_TIMEOUT = 120
+PINNED_AB02 = {'provisional.jsonl': '9270c038a83bd9438d626bd4e6e4f765a1d4d5f09b2be29795aeeb4f50660068', 'rows.jsonl': '17504046c6d895ff948140fa344cb0d4144fed506a45de9a9f8a4570b16f545f', 'status.json': 'f2004becc45ebddb73ed57175b31419e31104a1f2d41b1ea853d8fb214251cbd'}
 
 
 class ValidationError(ValueError):
@@ -250,6 +251,9 @@ def _compare_section(section, expected, name):
     if retries != expected["retries"]:
         problems.append(_discrepancy("section:%s:retries" % name,
                                      expected["retries"], retries))
+    if section.get("review_states") != expected["review_states"]:
+        problems.append(_discrepancy("review-states", expected["review_states"],
+                                     section.get("review_states")))
     verdicts = section.get("verdicts")
     if not isinstance(verdicts, dict):
         problems.append(_discrepancy("section:%s:verdicts" % name, "dict",
@@ -429,6 +433,17 @@ def compare_markdown(text, reference):
             problems.append(_discrepancy(
                 "markdown:section:%s:review_states" % name,
                 expected["review_states"], state_counts))
+        for label, keys in expected["verdicts"].items():
+            prefix = "- %s (%s): " % (label, len(keys))
+            found = [line[len(prefix):] for line in block if line.startswith(prefix)]
+            if len(found) != 1 or sorted(found[0].split(", ")) != sorted(keys):
+                problems.append(_discrepancy("markdown:keys:" + label, keys, found))
+        for side, totals in expected["sides"].items():
+            prefix = "- %s total time (ms): " % side
+            times = [line[len(prefix):] for line in block if line.startswith(prefix)]
+            if times != [str(totals["elapsed_ms_total"])]:
+                problems.append(_discrepancy("markdown:elapsed:" + side,
+                                             totals["elapsed_ms_total"], times))
         sides = {}
         for line in block:
             if not line.startswith("| ") or line.startswith("| side") \
@@ -436,6 +451,8 @@ def compare_markdown(text, reference):
                 continue
             cells = [cell.strip() for cell in
                      line.strip().strip("|").split("|")]
+            if cells[0] in sides:
+                problems.append(_discrepancy("markdown:duplicate", 1, cells[0]))
             sides[cells[0]] = cells
         if sorted(sides) != sorted(expected["sides"]):
             problems.append(_discrepancy(
@@ -474,6 +491,10 @@ def run_gate(directory):
                 problems.append(_discrepancy("malformed-raw:%s" % name,
                                              0, section["malformed"]))
         before = fixture_identity(directory)
+        if before != PINNED_AB02 or before != reference["identity"]:
+            problems.append(_discrepancy("fixture-identity", PINNED_AB02, before))
+            result["discrepancies"] = problems
+            return result
         json_outputs = []
         for _attempt in range(2):
             completed = _run_cli(directory, markdown=False)
@@ -485,6 +506,9 @@ def run_gate(directory):
                     "cli:json:stderr", "", completed.stderr.strip()))
             json_outputs.append(completed.stdout)
         markdown_run = _run_cli(directory, markdown=True)
+        again = _run_cli(directory, markdown=True)
+        if again.returncode or again.stderr.strip() or again.stdout != markdown_run.stdout:
+            problems.append(_discrepancy("markdown-rerun", "identical", "different"))
         if markdown_run.returncode != 0:
             problems.append(_discrepancy(
                 "cli:markdown:exit", 0, markdown_run.returncode))
@@ -505,7 +529,9 @@ def run_gate(directory):
             except ValueError as exc:
                 problems.append(_discrepancy("cli:json:parse", "json",
                                              str(exc)))
-        if report is not None:
+        if report is None:
+            problems.append(_discrepancy("cli:json:missing", "object", None))
+        else:
             problems += compare_report(report, reference)
         if markdown_run.returncode == 0:
             problems += compare_markdown(markdown_run.stdout, reference)
